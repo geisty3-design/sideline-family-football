@@ -1,0 +1,7 @@
+.git/
+.gitignore
+.env
+.env.*
+*.log
+android-pixel/build/
+android-pixel/keystore/

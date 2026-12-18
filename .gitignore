@@ -1,0 +1,15 @@
+# Dependencies & local env
+node_modules/
+.env
+.env.*
+
+# Android build intermediates & private signing keystores
+android-pixel/build/
+android-pixel/keystore/
+*.jks
+*.keystore
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log

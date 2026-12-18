@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="live_scoreboard"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_scoreboard_short"
+        android:shortcutLongLabel="@string/shortcut_scoreboard_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.sidelinefamily.football"
+            android:targetClass="com.sidelinefamily.football.LauncherActivity"
+            android:data="https://sideline-family-football-160011858577.us-east1.run.app/?view=scoreboard" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="pull_rosters"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_rosters_short"
+        android:shortcutLongLabel="@string/shortcut_rosters_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.sidelinefamily.football"
+            android:targetClass="com.sidelinefamily.football.LauncherActivity"
+            android:data="https://sideline-family-football-160011858577.us-east1.run.app/?action=directory" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="saved_games"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_games_short"
+        android:shortcutLongLabel="@string/shortcut_games_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.sidelinefamily.football"
+            android:targetClass="com.sidelinefamily.football.LauncherActivity"
+            android:data="https://sideline-family-football-160011858577.us-east1.run.app/?view=games" />
+    </shortcut>
+</shortcuts>

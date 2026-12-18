@@ -1,0 +1,14 @@
+{
+  "name": "sideline-family-football",
+  "version": "1.1.0",
+  "description": "Family American Football scorekeeper from Youth Flag Football to NFL and NCAA D1-D3 live rosters",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "node --check server.js && node --check src/main.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
+    "start": "node server.js",
+    "dev": "node server.js"
+  }
+}

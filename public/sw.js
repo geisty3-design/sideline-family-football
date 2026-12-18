@@ -1,0 +1,66 @@
+const CACHE_NAME = 'sideline-family-pixel-v2.2';
+const APP_SHELL = [
+  '/',
+  '/index.html',
+  '/styles.css',
+  '/manifest.webmanifest',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/src/main.js',
+  '/src/presets.js',
+  '/src/firebase.js',
+  '/src/rostersApi.js',
+  '/src/d2Schools.js',
+  '/firebase-applet-config.js',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  // Never cache live API calls, APK binary downloads, or Firebase/Google Auth requests
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/downloads/') ||
+    url.pathname.startsWith('/.well-known/')
+  ) {
+    return;
+  }
+
+  // Network-first with offline app-shell fallback for unreliable sideline cell signal
+  event.respondWith(
+    fetch(req)
+      .then((networkResp) => {
+        if (networkResp && networkResp.status === 200) {
+          const clone = networkResp.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+        }
+        return networkResp;
+      })
+      .catch(() =>
+        caches.match(req).then((cached) => cached || caches.match('/index.html'))
+      )
+  );
+});

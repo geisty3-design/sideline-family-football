@@ -1,0 +1,287 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: games (/games/{gameId})
+// Schema: FootballGame
+// Fields (29 required, no extraneous keys allowed):
+//   - ownerId: string (required, immutable, size 1..128, matches ^[A-Za-z0-9_-]+$) - Firebase Auth UID of game owner
+//   - ownerName: string (required, size 1..80) - Scorekeeper display name
+//   - title: string (required, size 1..100) - Game title or event label
+//   - levelId: string (required, enum: youth_flag | olympic_flag | youth_tackle | passing_7v7 | middle_school | six_man | eight_man | high_school | arena_indoor | college | backyard | pro_nfl)
+//   - levelLabel: string (required, size 1..60) - Human-readable ruleset label
+//   - status: string (required, enum: live | halftime | final) - Current game state
+//   - isSharedWithFamily: bool (required) - Enables read-only live viewing by signed-in family members via direct gameId
+//   - awayName: string (required, size 1..40) - Away team name
+//   - awayColor: string (required, size == 7, matches ^#[0-9a-fA-F]{6}$) - Away team hex color
+//   - awayScore: int (required, 0..300) - Away team total points
+//   - awayTimeouts: int (required, 0..5) - Away team remaining timeouts
+//   - awayPeriodScores: list<int> (required, size 1..8, each item int 0..150) - Away points per period
+//   - homeName: string (required, size 1..40) - Home team name
+//   - homeColor: string (required, size == 7, matches ^#[0-9a-fA-F]{6}$) - Home team hex color
+//   - homeScore: int (required, 0..300) - Home team total points
+//   - homeTimeouts: int (required, 0..5) - Home team remaining timeouts
+//   - homePeriodScores: list<int> (required, size 1..8, each item int 0..150) - Home points per period
+//   - period: int (required, 1..8) - Current period number
+//   - totalPeriods: int (required, enum: 2 | 4) - Regulation periods (halves or quarters)
+//   - periodMinutes: int (required, 1..30) - Minutes per regulation period
+//   - clockSeconds: int (required, 0..1800) - Remaining seconds on game clock
+//   - possession: string (required, enum: away | home) - Team currently on offense
+//   - down: int (required, 1..4) - Current down
+//   - yardsToGo: int (required, 1..100) - Yards needed for first down or goal
+//   - ballOn: int (required, 1..(fieldLength - 1)) - Ball yard position from away endzone
+//   - fieldLength: int (required, enum: 40 | 50 | 80 | 100) - Playing field length in yards
+//   - playsJson: string (required, size 2..18000) - JSON-encoded play-by-play log
+//   - createdAt: timestamp (required, immutable, must equal request.time on create)
+//   - updatedAt: timestamp (required, must equal request.time on create and update)
+//
+// Collection: rosters (/rosters/{rosterId})
+// Schema: FamilyPlayer
+// Fields (8 required, no extraneous keys allowed):
+//   - ownerId: string (required, immutable, size 1..128, matches ^[A-Za-z0-9_-]+$) - Firebase Auth UID of roster owner
+//   - name: string (required, size 1..50) - Family athlete or player name
+//   - jersey: string (required, size 0..6) - Optional jersey number string
+//   - position: string (required, size 1..30) - Player position or role
+//   - defaultSide: string (required, enum: away | home) - Default team assignment
+//   - levelId: string (required, enum: youth_flag | olympic_flag | youth_tackle | passing_7v7 | middle_school | six_man | eight_man | high_school | arena_indoor | college | backyard | pro_nfl)
+//   - createdAt: timestamp (required, immutable, must equal request.time on create)
+//   - updatedAt: timestamp (required, must equal request.time on create and update)
+//
+// ===============================================================
+// Access Matrix
+// ===============================================================
+//
+// Collection: /games/{gameId}
+//   - get: authenticated owner (resource.data.ownerId == request.auth.uid) OR any authenticated family viewer when resource.data.isSharedWithFamily == true
+//   - list: authenticated owner only (resource.data.ownerId == request.auth.uid), aligned with where('ownerId', '==', user.uid); non-owners cannot enumerate games
+//   - create: authenticated user creating own doc (request.resource.data.ownerId == request.auth.uid) with valid FootballGame schema and server timestamps
+//   - update: authenticated owner only (resource.data.ownerId == request.auth.uid); ownerId and createdAt immutable; valid FootballGame schema and updatedAt == request.time
+//   - delete: authenticated owner only (resource.data.ownerId == request.auth.uid)
+//
+// Collection: /rosters/{rosterId}
+//   - get, list: authenticated owner only (resource.data.ownerId == request.auth.uid), aligned with where('ownerId', '==', user.uid)
+//   - create: authenticated user creating own doc (request.resource.data.ownerId == request.auth.uid) with valid FamilyPlayer schema and server timestamps
+//   - update: authenticated owner only (resource.data.ownerId == request.auth.uid); ownerId and createdAt immutable; valid FamilyPlayer schema and updatedAt == request.time
+//   - delete: authenticated owner only (resource.data.ownerId == request.auth.uid)
+//
+// All other paths and all unauthenticated requests: denied by default.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidOwnerId(uid) {
+      return uid is string
+        && uid.size() >= 1
+        && uid.size() <= 128
+        && uid.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function isValidHexColor(color) {
+      return color is string
+        && color.size() == 7
+        && color.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidLevelId(levelId) {
+      return levelId is string
+        && levelId in [
+          'youth_flag',
+          'olympic_flag',
+          'youth_tackle',
+          'passing_7v7',
+          'middle_school',
+          'six_man',
+          'eight_man',
+          'high_school',
+          'arena_indoor',
+          'college',
+          'backyard',
+          'pro_nfl'
+        ];
+    }
+
+    function isValidPeriodScoreItem(score) {
+      return score is int && score >= 0 && score <= 150;
+    }
+
+    function isValidPeriodScores(scores) {
+      return scores is list
+        && scores.size() >= 1
+        && scores.size() <= 8
+        && (scores.size() < 1 || isValidPeriodScoreItem(scores[0]))
+        && (scores.size() < 2 || isValidPeriodScoreItem(scores[1]))
+        && (scores.size() < 3 || isValidPeriodScoreItem(scores[2]))
+        && (scores.size() < 4 || isValidPeriodScoreItem(scores[3]))
+        && (scores.size() < 5 || isValidPeriodScoreItem(scores[4]))
+        && (scores.size() < 6 || isValidPeriodScoreItem(scores[5]))
+        && (scores.size() < 7 || isValidPeriodScoreItem(scores[6]))
+        && (scores.size() < 8 || isValidPeriodScoreItem(scores[7]));
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidGame(data) {
+      let allowedKeys = [
+        'ownerId',
+        'ownerName',
+        'title',
+        'levelId',
+        'levelLabel',
+        'status',
+        'isSharedWithFamily',
+        'awayName',
+        'awayColor',
+        'awayScore',
+        'awayTimeouts',
+        'awayPeriodScores',
+        'homeName',
+        'homeColor',
+        'homeScore',
+        'homeTimeouts',
+        'homePeriodScores',
+        'period',
+        'totalPeriods',
+        'periodMinutes',
+        'clockSeconds',
+        'possession',
+        'down',
+        'yardsToGo',
+        'ballOn',
+        'fieldLength',
+        'playsJson',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredFields(allowedKeys)
+        && hasOnlyAllowedFields(allowedKeys)
+        && isValidOwnerId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && isValidLevelId(data.levelId)
+        && data.levelLabel is string && data.levelLabel.size() >= 1 && data.levelLabel.size() <= 60
+        && data.status is string && data.status in ['live', 'halftime', 'final']
+        && data.isSharedWithFamily is bool
+        && data.awayName is string && data.awayName.size() >= 1 && data.awayName.size() <= 40
+        && isValidHexColor(data.awayColor)
+        && data.awayScore is int && data.awayScore >= 0 && data.awayScore <= 300
+        && data.awayTimeouts is int && data.awayTimeouts >= 0 && data.awayTimeouts <= 5
+        && isValidPeriodScores(data.awayPeriodScores)
+        && data.homeName is string && data.homeName.size() >= 1 && data.homeName.size() <= 40
+        && isValidHexColor(data.homeColor)
+        && data.homeScore is int && data.homeScore >= 0 && data.homeScore <= 300
+        && data.homeTimeouts is int && data.homeTimeouts >= 0 && data.homeTimeouts <= 5
+        && isValidPeriodScores(data.homePeriodScores)
+        && data.period is int && data.period >= 1 && data.period <= 8
+        && data.totalPeriods is int && data.totalPeriods in [2, 4]
+        && data.periodMinutes is int && data.periodMinutes >= 1 && data.periodMinutes <= 30
+        && data.clockSeconds is int && data.clockSeconds >= 0 && data.clockSeconds <= 1800
+        && data.possession is string && data.possession in ['away', 'home']
+        && data.down is int && data.down >= 1 && data.down <= 4
+        && data.yardsToGo is int && data.yardsToGo >= 1 && data.yardsToGo <= 100
+        && data.fieldLength is int && data.fieldLength in [40, 50, 80, 100]
+        && data.ballOn is int && data.ballOn >= 1 && data.ballOn < data.fieldLength
+        && data.playsJson is string && data.playsJson.size() >= 2 && data.playsJson.size() <= 18000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRosterPlayer(data) {
+      let allowedKeys = [
+        'ownerId',
+        'name',
+        'jersey',
+        'position',
+        'defaultSide',
+        'levelId',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredFields(allowedKeys)
+        && hasOnlyAllowedFields(allowedKeys)
+        && isValidOwnerId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50
+        && data.jersey is string && data.jersey.size() >= 0 && data.jersey.size() <= 6
+        && data.position is string && data.position.size() >= 1 && data.position.size() <= 30
+        && data.defaultSide is string && data.defaultSide in ['away', 'home']
+        && isValidLevelId(data.levelId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /games/{gameId} {
+      allow get: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid || resource.data.isSharedWithFamily == true);
+
+      allow list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidGame(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidGame(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /rosters/{rosterId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidRosterPlayer(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidRosterPlayer(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}

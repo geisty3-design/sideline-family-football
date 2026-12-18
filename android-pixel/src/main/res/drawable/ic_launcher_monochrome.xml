@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Material You Themed Monochrome Icon Layer for Google Pixel Launcher -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-32">
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.6"
+            android:pathData="M28,54 C33,39 75,39 80,54 C75,69 33,69 28,54 Z" />
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round"
+            android:pathData="M45,54 L63,54 M48.5,50.5 L48.5,57.5 M54,50.5 L54,57.5 M59.5,50.5 L59.5,57.5" />
+    </group>
+</vector>

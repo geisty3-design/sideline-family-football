@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="m3_surface_daylight">#F5F8F3</color>
+    <color name="m3_surface_night">#0F1317</color>
+    <color name="pigskin_leather">#C1491D</color>
+
+    <style name="LauncherTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/m3_surface_daylight</item>
+        <item name="android:statusBarColor">@color/m3_surface_daylight</item>
+        <item name="android:navigationBarColor">@color/m3_surface_daylight</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

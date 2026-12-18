@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Centered inside 66dp Adaptive Icon safe circle (21..87) -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-32">
+        <!-- Pigskin Leather Football Body -->
+        <path
+            android:fillColor="#C44D21"
+            android:strokeColor="#FBF7EF"
+            android:strokeWidth="2.4"
+            android:pathData="M28,54 C33,39 75,39 80,54 C75,69 33,69 28,54 Z" />
+        <!-- White Football End Stripes -->
+        <path
+            android:strokeColor="#FBF7EF"
+            android:strokeWidth="2.4"
+            android:strokeLineCap="round"
+            android:pathData="M37,45.5 C39.5,51 39.5,57 37,62.5 M71,45.5 C68.5,51 68.5,57 71,62.5" />
+        <!-- Football Laces -->
+        <path
+            android:strokeColor="#FBF7EF"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:pathData="M45,54 L63,54 M48.5,50.5 L48.5,57.5 M54,50.5 L54,57.5 M59.5,50.5 L59.5,57.5" />
+    </group>
+</vector>

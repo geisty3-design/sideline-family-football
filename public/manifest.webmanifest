@@ -1,0 +1,62 @@
+{
+  "id": "/?source=pixel_pwa",
+  "name": "Sideline Family — Football Scorekeeper",
+  "short_name": "Sideline Family",
+  "description": "Family American Football scorekeeper & complete rulebook from Youth Flag Football to College (D1–D3) and Pro NFL.",
+  "start_url": "/?source=pixel_pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F5F8F3",
+  "theme_color": "#F5F8F3",
+  "categories": ["sports", "utilities", "family"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Live Scoreboard",
+      "short_name": "Scoreboard",
+      "description": "Jump straight to the live scoreboard and clock",
+      "url": "/?view=scoreboard",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Pull NFL & College Rosters",
+      "short_name": "Rosters",
+      "description": "Import NFL or NCAA D1–D3 teams and players",
+      "url": "/?action=directory",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Saved Family Games",
+      "short_name": "Saved Games",
+      "description": "Open your saved season games",
+      "url": "/?view=games",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

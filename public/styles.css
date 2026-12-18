@@ -1,0 +1,2785 @@
+:root {
+  /* Dynamic Team-Reactive Mesh Shader Seeds (updated live by src/main.js) */
+  --away-team-hex: #c44d21;
+  --home-team-hex: #1b5e3a;
+
+  /* Android 18 Spatial Frosted Glass & Expressive Tonal Tokens — Daylight */
+  --m3-surface: hsl(96, 22%, 96%);
+  --m3-surface-low: hsl(96, 18%, 93%);
+  --m3-surface-container: hsl(96, 16%, 89.5%);
+  --m3-surface-high: hsl(96, 15%, 85.5%);
+  --m3-surface-highest: hsl(96, 14%, 81.5%);
+
+  /* Translucent Frosted Glass Layers + Specular Refraction Rim */
+  --a18-glass-panel: hsla(96, 30%, 98%, 0.72);
+  --a18-glass-elevated: hsla(96, 26%, 96%, 0.82);
+  --a18-glass-dock: hsla(96, 28%, 95%, 0.76);
+  --a18-glass-sheet: hsla(96, 26%, 96%, 0.88);
+  --a18-glass-tile: hsla(96, 22%, 93%, 0.78);
+  --a18-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.78), inset 0 0 0 1px rgba(255, 255, 255, 0.42);
+  --a18-mesh-opacity: 0.16;
+
+  --m3-on-surface: hsl(142, 22%, 10%);
+  --m3-on-surface-variant: hsl(136, 11%, 33%);
+  --m3-outline-variant: hsla(138, 16%, 22%, 0.11);
+
+  /* Pigskin Terracotta Primary + Turf Secondary + Referee Flag Tertiary */
+  --m3-primary: hsl(17, 76%, 43%);
+  --m3-primary-hover: hsl(17, 78%, 37%);
+  --m3-on-primary: #ffffff;
+  --m3-primary-container: hsla(18, 84%, 88%, 0.85);
+  --m3-on-primary-container: hsl(16, 84%, 16%);
+
+  --m3-secondary: hsl(144, 52%, 27%);
+  --m3-on-secondary: #ffffff;
+  --m3-secondary-container: hsla(142, 42%, 84%, 0.85);
+  --m3-on-secondary-container: hsl(144, 64%, 13%);
+
+  --m3-tertiary-container: hsla(44, 94%, 82%, 0.88);
+  --m3-on-tertiary-container: hsl(35, 88%, 15%);
+
+  --m3-error: hsl(356, 72%, 45%);
+  --m3-error-container: hsla(356, 84%, 90%, 0.88);
+  --m3-on-error-container: hsl(356, 78%, 20%);
+
+  /* Android 18 Live Activity Stadium Scorebug Chassis */
+  --bug-bg: hsl(210, 28%, 11%);
+  --bug-panel: hsla(210, 24%, 18%, 0.72);
+  --bug-pill: hsla(210, 25%, 96%, 0.09);
+  --bug-pill-hover: hsla(210, 25%, 96%, 0.16);
+  --bug-text: hsl(96, 24%, 97%);
+  --bug-muted: hsl(208, 14%, 72%);
+  --bug-led: hsl(42, 96%, 60%);
+  --bug-running: hsl(142, 76%, 64%);
+
+  --shadow-elevated: 0 12px 32px rgba(14, 22, 17, 0.07), 0 2px 6px rgba(14, 22, 17, 0.03);
+  --shadow-bug: 0 20px 44px rgba(10, 17, 24, 0.2), 0 4px 12px rgba(10, 17, 24, 0.08);
+  --shadow-nav: 0 14px 38px rgba(12, 20, 15, 0.16), 0 3px 10px rgba(12, 20, 15, 0.07);
+
+  /* Android 18 Fluid Geometry & 120Hz Spring Curves */
+  --radius-xl: 30px;
+  --radius-lg: 26px;
+  --radius-md: 20px;
+  --radius-sm: 14px;
+  --radius-pill: 999px;
+
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  --font-display: 'Barlow Condensed', 'Arial Narrow', Impact, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html[data-theme='night'] {
+  /* Android 18 Pixel OLED Night — Disciplined Luminance Caps (Zero purple; crisp OLED contrast) */
+  --m3-surface: hsl(208, 20%, 6%);
+  --m3-surface-low: hsl(208, 18%, 9.5%);
+  --m3-surface-container: hsl(208, 17%, 13.5%);
+  --m3-surface-high: hsl(208, 16%, 17.5%);
+  --m3-surface-highest: hsl(208, 15%, 22%);
+
+  --a18-glass-panel: hsla(208, 20%, 11%, 0.72);
+  --a18-glass-elevated: hsla(208, 19%, 14%, 0.8);
+  --a18-glass-dock: hsla(208, 20%, 13%, 0.74);
+  --a18-glass-sheet: hsla(208, 20%, 11.5%, 0.88);
+  --a18-glass-tile: hsla(208, 18%, 15.5%, 0.76);
+  --a18-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --a18-mesh-opacity: 0.22;
+
+  --m3-on-surface: hsl(96, 18%, 95%);
+  --m3-on-surface-variant: hsl(206, 12%, 70%);
+  --m3-outline-variant: hsla(206, 18%, 84%, 0.11);
+
+  --m3-primary: hsl(18, 88%, 64%);
+  --m3-primary-hover: hsl(18, 90%, 70%);
+  --m3-on-primary: hsl(16, 78%, 12%);
+  --m3-primary-container: hsla(17, 60%, 24%, 0.84);
+  --m3-on-primary-container: hsl(18, 92%, 91%);
+
+  --m3-secondary: hsl(143, 55%, 42%);
+  --m3-on-secondary: hsl(144, 72%, 9%);
+  --m3-secondary-container: hsla(144, 42%, 20%, 0.84);
+  --m3-on-secondary-container: hsl(142, 66%, 87%);
+
+  --m3-tertiary-container: hsla(42, 72%, 23%, 0.85);
+  --m3-on-tertiary-container: hsl(44, 96%, 87%);
+
+  --m3-error: hsl(356, 86%, 68%);
+  --m3-error-container: hsla(356, 56%, 23%, 0.85);
+  --m3-on-error-container: hsl(356, 90%, 90%);
+
+  --bug-bg: hsl(208, 24%, 9.5%);
+  --bug-panel: hsla(208, 20%, 15%, 0.72);
+  --bug-pill: hsla(208, 22%, 96%, 0.08);
+  --bug-pill-hover: hsla(208, 22%, 96%, 0.15);
+
+  --shadow-elevated: 0 14px 36px rgba(0, 0, 0, 0.42);
+  --shadow-bug: 0 22px 48px rgba(0, 0, 0, 0.52);
+  --shadow-nav: 0 16px 44px rgba(0, 0, 0, 0.62);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  background-color: var(--m3-surface);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background-color: var(--m3-surface);
+  color: var(--m3-on-surface);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+  position: relative;
+  overflow-x: hidden;
+  transition: background-color 0.28s var(--ease-standard), color 0.28s var(--ease-standard);
+}
+
+/* ==========================================================================
+   ANDROID 18 MULTI-STOP TEAM-REACTIVE MESH SHADER & PROGRESSIVE BLUR VEILS
+   ========================================================================== */
+.a18-ambient-mesh {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--a18-mesh-opacity);
+  background:
+    radial-gradient(62% 48% at 10% 8%, var(--away-team-hex) 0%, transparent 72%),
+    radial-gradient(62% 48% at 90% 12%, var(--home-team-hex) 0%, transparent 72%),
+    radial-gradient(55% 42% at 50% 96%, color-mix(in srgb, var(--away-team-hex) 50%, var(--home-team-hex)) 0%, transparent 76%);
+  filter: saturate(115%);
+  transition: background 0.5s var(--ease-standard), opacity 0.3s ease;
+}
+
+/* Smooth directional blur falloff so scrolling cards melt cleanly under floating bars */
+.a18-progressive-top-blur {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(78px + env(safe-area-inset-top));
+  pointer-events: none;
+  z-index: 680;
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--m3-surface) 84%, transparent) 0%,
+    color-mix(in srgb, var(--m3-surface) 42%, transparent) 58%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to bottom, #000 38%, rgba(0, 0, 0, 0.55) 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 38%, rgba(0, 0, 0, 0.55) 72%, transparent 100%);
+}
+
+.a18-progressive-bottom-blur {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(104px + env(safe-area-inset-bottom));
+  pointer-events: none;
+  z-index: 780;
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--m3-surface) 86%, transparent) 0%,
+    color-mix(in srgb, var(--m3-surface) 40%, transparent) 58%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to top, #000 36%, rgba(0, 0, 0, 0.5) 70%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, #000 36%, rgba(0, 0, 0, 0.5) 70%, transparent 100%);
+}
+
+/* Android 18 Accessibility: Respect "Reduce transparency & blur" / Battery Saver */
+@media (prefers-reduced-transparency: reduce) {
+  .a18-progressive-top-blur,
+  .a18-progressive-bottom-blur {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  :root {
+    --a18-glass-panel: var(--m3-surface-low);
+    --a18-glass-elevated: var(--m3-surface-container);
+    --a18-glass-dock: var(--m3-surface-container);
+    --a18-glass-sheet: var(--m3-surface-low);
+    --a18-glass-tile: var(--m3-surface-container);
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.hidden {
+  display: none !important;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  transition:
+    transform 0.18s var(--ease-spring),
+    border-radius 0.22s var(--ease-spring),
+    background-color 0.18s var(--ease-standard),
+    color 0.18s var(--ease-standard),
+    box-shadow 0.18s var(--ease-standard),
+    opacity 0.15s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.m3-icon {
+  flex: 0 0 auto;
+}
+
+.icon-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   ANDROID 18 FLOATING TOP BAR + PIXEL LIVE UPDATES CAPSULE
+   ========================================================================== */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 700;
+  padding-top: env(safe-area-inset-top);
+}
+
+.topbar-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0.6rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 0.68rem;
+}
+
+.brand-football {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 15px;
+  background: var(--m3-primary-container);
+  color: var(--m3-primary);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--a18-glass-rim);
+}
+
+html[data-theme='night'] .brand-football {
+  color: var(--m3-on-primary-container);
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1.16rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  color: var(--m3-on-surface);
+}
+
+.brand-subtitle {
+  margin: 0.05rem 0 0;
+  font-size: 0.73rem;
+  font-weight: 500;
+  color: var(--m3-on-surface-variant);
+}
+
+/* Android 18 Pixel Live Updates Status Pill */
+.a18-live-pill {
+  min-height: 36px;
+  padding: 0.25rem 0.85rem;
+  border-radius: var(--radius-pill);
+  background: var(--bug-bg);
+  color: var(--bug-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 18px rgba(0, 0, 0, 0.18);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  animation: livePillPop 0.26s var(--ease-spring);
+}
+
+@keyframes livePillPop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.a18-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bug-led);
+}
+
+.a18-live-dot.running {
+  background: var(--bug-running);
+  box-shadow: 0 0 0 4px hsla(142, 76%, 64%, 0.22);
+}
+
+.a18-live-score {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.a18-live-clock {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--bug-led);
+  font-variant-numeric: tabular-nums;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.m3-icon-chip,
+.m3-tonal-pill {
+  min-height: 40px;
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--radius-pill);
+  background: var(--a18-glass-elevated);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.m3-icon-chip:hover,
+.m3-tonal-pill:hover {
+  background: var(--m3-surface-high);
+}
+
+.m3-tonal-pill.accent-pill {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  font-weight: 700;
+}
+
+.m3-icon-chip.awake-on,
+.m3-icon-chip.is-active {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+
+.signin-btn {
+  min-height: 40px;
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  border-radius: var(--radius-pill);
+  padding: 0.4rem 1.05rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.signin-btn:hover {
+  background: var(--m3-primary-hover);
+}
+
+.user-chip {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: var(--a18-glass-elevated);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--a18-glass-rim);
+  padding: 0.3rem 0.85rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.81rem;
+  font-weight: 600;
+}
+
+.signout-link {
+  background: transparent;
+  color: var(--m3-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.2rem 0.35rem;
+  border-radius: var(--radius-pill);
+}
+
+/* ==========================================================================
+   ANDROID 18 FROSTED FLOATING SNACKBAR / ALERT BANNER
+   ========================================================================== */
+.alert-banner {
+  position: relative;
+  z-index: 710;
+  max-width: 1200px;
+  margin: 0.4rem auto 0;
+  padding: 0.78rem 1.1rem;
+  background: color-mix(in srgb, var(--m3-on-surface) 90%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: var(--m3-surface);
+  border-radius: var(--radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  box-shadow: var(--shadow-elevated);
+}
+
+.alert-message {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding-left: 0.25rem;
+}
+
+.alert-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.standalone-link {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  text-decoration: none;
+  font-size: 0.79rem;
+  font-weight: 700;
+  padding: 0.42rem 0.88rem;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.alert-close {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.82;
+}
+
+/* ==========================================================================
+   MAIN APP SHELL & FLOATING CAPSULE DOCK CLEARANCE
+   ========================================================================== */
+.app-shell {
+  position: relative;
+  z-index: 1;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0.55rem 1rem calc(116px + env(safe-area-inset-bottom));
+}
+
+.view-panel {
+  animation: viewFadeIn 0.26s var(--ease-standard);
+}
+
+@keyframes viewFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   ANDROID 18 FLOATING FROSTED-GLASS CAPSULE NAVIGATION DOCK (MOBILE & DESKTOP)
+   ========================================================================== */
+.m3-bottom-nav {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  max-width: 500px;
+  margin: 0 auto;
+  z-index: 820;
+  background: var(--a18-glass-dock);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  box-shadow: var(--a18-glass-rim), var(--shadow-nav);
+  padding: 0.42rem 0.55rem;
+  border-radius: var(--radius-pill);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.2rem;
+}
+
+.view-tab {
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  padding: 0.22rem 0.2rem;
+  border-radius: var(--radius-pill);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  min-height: 54px;
+}
+
+.view-tab:hover {
+  color: var(--m3-on-surface);
+}
+
+.m3-nav-pill {
+  position: relative;
+  width: 60px;
+  height: 31px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+.m3-nav-pill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: var(--m3-secondary-container);
+  box-shadow: var(--a18-glass-rim);
+  transform: scaleX(0.32);
+  opacity: 0;
+  z-index: -1;
+  transition:
+    transform 0.34s var(--ease-spring),
+    opacity 0.2s var(--ease-standard);
+}
+
+.view-tab.active {
+  color: var(--m3-on-surface);
+}
+
+.view-tab.active .m3-nav-pill {
+  color: var(--m3-on-secondary-container);
+}
+
+.view-tab.active .m3-nav-pill::before {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+.m3-nav-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.view-tab.active .m3-nav-label {
+  font-weight: 800;
+}
+
+.tab-count {
+  position: absolute;
+  top: -3px;
+  right: 3px;
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  font-size: 0.66rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   12 OFFICIAL FOOTBALL DIVISIONS — FROSTED GLASS CAPSULE CHIPS
+   ========================================================================== */
+.level-strip-section {
+  margin-bottom: 0.9rem;
+}
+
+.level-strip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+  padding: 0 0.25rem;
+  flex-wrap: wrap;
+}
+
+.section-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--m3-on-surface-variant);
+}
+
+.rule-summary-text {
+  font-size: 0.77rem;
+  color: var(--m3-on-surface-variant);
+  font-weight: 600;
+}
+
+.level-pills {
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding: 0.12rem 0.1rem 0.45rem;
+  scrollbar-width: none;
+}
+
+.level-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.level-pill {
+  flex: 0 0 auto;
+  background: var(--a18-glass-panel);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border-radius: 19px;
+  padding: 0.5rem 0.95rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.06rem;
+}
+
+.level-pill:hover {
+  background: var(--a18-glass-elevated);
+}
+
+.level-pill.active {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-radius: var(--radius-pill);
+  padding-left: 1.12rem;
+  padding-right: 1.12rem;
+}
+
+.level-pill-sub {
+  font-size: 0.68rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+/* ==========================================================================
+   FROSTED GAME HEADER & CAPSULE CONTROLS
+   ========================================================================== */
+.game-meta-bar {
+  background: var(--a18-glass-panel);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: var(--a18-glass-rim), var(--shadow-elevated);
+  border-radius: var(--radius-lg);
+  padding: 0.72rem 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.95rem;
+  flex-wrap: wrap;
+}
+
+.game-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1 1 260px;
+}
+
+.game-title-input {
+  width: 100%;
+  max-width: 340px;
+  min-height: 42px;
+  background: var(--m3-surface);
+  color: var(--m3-on-surface);
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 0.45rem 1rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  box-shadow: var(--a18-glass-rim);
+}
+
+.sync-chip {
+  font-size: 0.73rem;
+  font-weight: 700;
+  padding: 0.32rem 0.74rem;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.sync-chip.unsaved {
+  background: var(--a18-glass-tile);
+  color: var(--m3-on-surface-variant);
+}
+
+.sync-chip.synced {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+
+.game-meta-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  flex-wrap: wrap;
+}
+
+.primary-btn {
+  min-height: 42px;
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  border-radius: var(--radius-pill);
+  padding: 0.5rem 1.12rem;
+  font-size: 0.83rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.primary-btn:hover {
+  background: var(--m3-primary-hover);
+}
+
+.secondary-btn {
+  min-height: 42px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border-radius: var(--radius-pill);
+  padding: 0.5rem 0.98rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+}
+
+.secondary-btn:hover {
+  background: var(--m3-surface-high);
+}
+
+.directory-cta-btn {
+  min-height: 42px;
+  background: var(--m3-secondary-container);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-secondary-container);
+  border-radius: var(--radius-pill);
+  padding: 0.5rem 1.05rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+}
+
+.directory-cta-btn:hover {
+  filter: brightness(0.97);
+}
+
+.ghost-dark-btn {
+  min-height: 42px;
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  border-radius: var(--radius-pill);
+  padding: 0.5rem 0.85rem;
+  font-size: 0.81rem;
+  font-weight: 600;
+}
+
+.ghost-dark-btn:hover {
+  background: var(--a18-glass-tile);
+  color: var(--m3-on-surface);
+}
+
+.viewer-notice {
+  background: var(--m3-secondary-container);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-secondary-container);
+  border-radius: var(--radius-lg);
+  padding: 0.78rem 1.15rem;
+  margin-bottom: 0.95rem;
+  font-size: 0.86rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.inline-action-btn {
+  min-height: 36px;
+  background: var(--m3-on-secondary-container);
+  color: var(--m3-secondary-container);
+  border-radius: var(--radius-pill);
+  padding: 0.35rem 0.9rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   ANDROID 18 SPATIAL TEAM-MESH LIVE SCOREBUG
+   ========================================================================== */
+.scorebug {
+  position: relative;
+  background:
+    radial-gradient(60% 95% at 0% 50%, color-mix(in srgb, var(--away-team-hex) 34%, transparent) 0%, transparent 72%),
+    radial-gradient(60% 95% at 100% 50%, color-mix(in srgb, var(--home-team-hex) 34%, transparent) 0%, transparent 72%),
+    var(--bug-bg);
+  color: var(--bug-text);
+  border-radius: var(--radius-xl);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--shadow-bug);
+  display: grid;
+  grid-template-columns: 1fr minmax(252px, 314px) 1fr;
+  overflow: hidden;
+  margin-bottom: 1.05rem;
+  transition: background 0.45s var(--ease-standard);
+}
+
+.team-column {
+  position: relative;
+  padding: 1.3rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.team-swatch-bar {
+  position: absolute;
+  top: 20px;
+  bottom: 20px;
+  width: 6px;
+  border-radius: var(--radius-pill);
+}
+
+.away-column .team-swatch-bar {
+  left: 9px;
+}
+
+.home-column .team-swatch-bar {
+  right: 9px;
+}
+
+.team-header-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.home-column .team-header-row {
+  justify-content: flex-end;
+}
+
+.team-identity {
+  display: flex;
+  flex-direction: column;
+}
+
+.team-identity.align-right {
+  text-align: right;
+}
+
+.team-role-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--bug-muted);
+}
+
+.team-name-display {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 2.7vw, 2.08rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.05;
+}
+
+.poss-toggle {
+  background: var(--bug-pill);
+  color: var(--bug-muted);
+  border-radius: var(--radius-pill);
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.5;
+}
+
+.poss-toggle:hover {
+  opacity: 0.88;
+  background: var(--bug-pill-hover);
+}
+
+.poss-toggle.has-ball {
+  opacity: 1;
+  background: hsla(42, 96%, 60%, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: var(--bug-led);
+  transform: scale(1.06);
+}
+
+.score-numeral {
+  font-family: var(--font-display);
+  font-size: clamp(3.65rem, 7.7vw, 5.45rem);
+  font-weight: 800;
+  line-height: 0.94;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  margin: 0.4rem 0;
+  transform-origin: left center;
+}
+
+.home-column .score-numeral {
+  text-align: right;
+  transform-origin: right center;
+}
+
+@keyframes scoreSpringPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.16);
+    color: var(--bug-led);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.score-numeral.score-pop {
+  animation: scoreSpringPop 0.38s var(--ease-spring);
+}
+
+.timeout-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.timeout-row.justify-end {
+  justify-content: flex-end;
+}
+
+.timeout-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--bug-muted);
+}
+
+.timeout-dots {
+  display: inline-flex;
+  gap: 0.32rem;
+}
+
+.to-dot {
+  width: 14px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.16);
+  transition: background-color 0.2s ease, transform 0.2s var(--ease-spring);
+}
+
+.to-dot.available {
+  background: var(--bug-led);
+}
+
+.mini-to-btn {
+  min-height: 30px;
+  background: var(--bug-pill);
+  color: var(--bug-text);
+  border-radius: var(--radius-pill);
+  padding: 0.22rem 0.72rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.mini-to-btn:hover {
+  background: var(--bug-pill-hover);
+}
+
+/* Frosted Center Clock Island */
+.clock-column {
+  background: var(--bug-panel);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  margin: 0.6rem 0;
+  border-radius: var(--radius-lg);
+  padding: 0.95rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.period-status-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.status-tag {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bug-text);
+}
+
+.mercy-tag {
+  background: hsla(42, 96%, 60%, 0.22);
+  color: var(--bug-led);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.16rem 0.56rem;
+  border-radius: var(--radius-pill);
+}
+
+.clocks-dual-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.clock-readout {
+  font-family: var(--font-mono);
+  font-size: clamp(2rem, 4.2vw, 2.65rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--bug-led);
+  background: rgba(0, 0, 0, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  padding: 0.24rem 1.05rem;
+  border-radius: 18px;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+}
+
+.clock-readout.running {
+  color: var(--bug-running);
+}
+
+.playclock-box {
+  background: rgba(0, 0, 0, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  padding: 0.24rem 0.72rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+}
+
+.playclock-caption {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: var(--bug-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.playclock-readout {
+  font-family: var(--font-mono);
+  font-size: 1.08rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: hsl(20, 94%, 67%);
+}
+
+.playclock-readout.running {
+  color: var(--bug-running);
+}
+
+.playclock-readout.expired {
+  color: hsl(356, 90%, 66%);
+}
+
+.clock-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.clock-play-btn {
+  min-height: 38px;
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  border-radius: var(--radius-pill);
+  padding: 0.4rem 1.05rem;
+  font-size: 0.81rem;
+  font-weight: 800;
+}
+
+.clock-step-btn,
+.period-nav-btn {
+  min-height: 34px;
+  background: var(--bug-pill);
+  color: var(--bug-text);
+  border-radius: var(--radius-pill);
+  padding: 0.3rem 0.68rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.clock-step-btn:hover,
+.period-nav-btn:hover {
+  background: var(--bug-pill-hover);
+}
+
+.period-nav-btn.ot-btn {
+  background: hsla(42, 96%, 60%, 0.18);
+  color: var(--bug-led);
+}
+
+.playclock-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.32rem;
+}
+
+.playclock-btn {
+  min-height: 30px;
+  background: var(--bug-pill);
+  color: var(--bug-text);
+  border-radius: var(--radius-pill);
+  padding: 0.22rem 0.62rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.playclock-btn.start {
+  background: hsla(42, 96%, 60%, 0.22);
+  color: var(--bug-led);
+}
+
+.period-controls-row {
+  display: flex;
+  gap: 0.32rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.down-distance-display {
+  margin-top: 0.1rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bug-text);
+  background: var(--bug-pill);
+  padding: 0.25rem 0.9rem;
+  border-radius: var(--radius-pill);
+}
+
+/* ==========================================================================
+   OVERTIME ENGINE & POST-TOUCHDOWN CONVERSION GLASS CARDS
+   ========================================================================== */
+.ot-engine-bar {
+  background: var(--m3-primary-container);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: var(--a18-glass-rim), var(--shadow-elevated);
+  color: var(--m3-on-primary-container);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.2rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.ot-engine-info {
+  flex: 1 1 320px;
+}
+
+.ot-engine-header {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.25rem;
+}
+
+.ot-badge {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 0.16rem 0.65rem;
+  border-radius: var(--radius-pill);
+}
+
+.ot-summary-copy {
+  margin: 0;
+  font-size: 0.82rem;
+  opacity: 0.9;
+}
+
+.ot-live-state {
+  margin: 0.3rem 0 0;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.ot-engine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.pat-prompt-bar {
+  background: var(--m3-tertiary-container);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: var(--a18-glass-rim), var(--shadow-elevated);
+  color: var(--m3-on-tertiary-container);
+  border-radius: var(--radius-lg);
+  padding: 0.9rem 1.15rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.pat-prompt-text {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.pat-buttons-container {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.pat-choice-btn {
+  min-height: 40px;
+  background: var(--m3-on-tertiary-container);
+  color: var(--m3-tertiary-container);
+  border-radius: var(--radius-pill);
+  padding: 0.48rem 0.95rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pat-choice-btn.skip {
+  background: hsla(35, 60%, 20%, 0.12);
+  color: var(--m3-on-tertiary-container);
+}
+
+html[data-theme='night'] .pat-choice-btn.skip {
+  background: hsla(44, 80%, 85%, 0.14);
+}
+
+/* ==========================================================================
+   ANDROID 18 TRANSLUCENT FROSTED-GLASS WORKSPACE PANELS
+   ========================================================================== */
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.controls-stack,
+.feed-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.panel-card {
+  background: var(--a18-glass-panel);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  box-shadow: var(--a18-glass-rim), var(--shadow-elevated);
+  border-radius: var(--radius-lg);
+  padding: 1.18rem 1.24rem;
+}
+
+.panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.panel-heading-lg {
+  margin: 0;
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.panel-caption {
+  margin: 0.18rem 0 0;
+  font-size: 0.8rem;
+  color: var(--m3-on-surface-variant);
+}
+
+.panel-header-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.penalty-flag-btn {
+  min-height: 40px;
+  background: var(--m3-tertiary-container);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-tertiary-container);
+  border-radius: var(--radius-pill);
+  padding: 0.42rem 0.95rem;
+  font-size: 0.81rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.penalty-flag-btn:hover {
+  filter: brightness(0.96);
+}
+
+.undo-btn {
+  min-height: 40px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border-radius: var(--radius-pill);
+  padding: 0.42rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.undo-btn:hover:not(:disabled) {
+  background: var(--m3-surface-high);
+}
+
+/* Frosted Segmented Team Switch */
+.scoring-team-switch {
+  background: var(--a18-glass-tile);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+  padding: 0.32rem;
+  border-radius: var(--radius-pill);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.32rem;
+  margin-bottom: 0.85rem;
+}
+
+.target-team-btn {
+  min-height: 44px;
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  border-radius: var(--radius-pill);
+  padding: 0.5rem 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.target-team-btn.active {
+  background: var(--m3-surface);
+  color: var(--m3-on-surface);
+  box-shadow: var(--a18-glass-rim), 0 3px 10px rgba(0, 0, 0, 0.08);
+}
+
+html[data-theme='night'] .target-team-btn.active {
+  background: var(--m3-surface-highest);
+}
+
+.target-team-btn .dot {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-pill);
+}
+
+/* Player Attribution Chips & Capsule Input */
+.player-tag-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.85rem;
+}
+
+.player-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+}
+
+.player-chip {
+  min-height: 34px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border-radius: var(--radius-pill);
+  padding: 0.28rem 0.78rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.player-chip:hover {
+  background: var(--m3-surface-high);
+}
+
+.player-chip.selected {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+}
+
+.custom-player-inline {
+  position: relative;
+  flex: 1 1 180px;
+  display: flex;
+  align-items: center;
+}
+
+.quick-player-input {
+  width: 100%;
+  min-height: 38px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 0.38rem 2rem 0.38rem 0.9rem;
+  font-size: 0.81rem;
+  font-weight: 500;
+}
+
+.clear-inline-btn {
+  position: absolute;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  font-size: 0.8rem;
+}
+
+/* Active Pulled NFL / College Roster Drawer */
+.active-team-roster-box {
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.85rem;
+  margin-bottom: 0.9rem;
+}
+
+.active-roster-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.55rem;
+}
+
+.active-roster-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.active-roster-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+
+.mini-unit-btn {
+  min-height: 28px;
+  background: var(--m3-surface);
+  color: var(--m3-on-surface-variant);
+  border-radius: var(--radius-pill);
+  padding: 0.2rem 0.62rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.mini-unit-btn.active {
+  background: var(--m3-on-surface);
+  color: var(--m3-surface);
+}
+
+.active-roster-search {
+  min-height: 30px;
+  background: var(--m3-surface);
+  color: var(--m3-on-surface);
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 0.2rem 0.75rem;
+  font-size: 0.76rem;
+  width: 150px;
+}
+
+.active-roster-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-height: 122px;
+  overflow-y: auto;
+}
+
+/* Android 18 Translucent Play Tiles (Morphing Shape & Spring Physics) */
+.scoring-buttons-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
+  gap: 0.62rem;
+  margin-bottom: 0.9rem;
+}
+
+.score-action-btn {
+  min-height: 86px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border-radius: var(--radius-md);
+  padding: 0.8rem 0.92rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.16rem;
+  text-align: left;
+}
+
+.score-action-btn:hover:not(:disabled) {
+  background: var(--m3-surface-high);
+}
+
+.score-action-btn:active:not(:disabled) {
+  border-radius: 12px;
+  transform: scale(0.96);
+}
+
+.score-action-btn.td-primary {
+  background: linear-gradient(
+    140deg,
+    var(--m3-secondary) 0%,
+    color-mix(in srgb, var(--m3-secondary) 78%, #0c331d) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 16px rgba(18, 72, 38, 0.2);
+  color: var(--m3-on-secondary);
+}
+
+html[data-theme='night'] .score-action-btn.td-primary {
+  color: #ffffff;
+}
+
+.score-action-btn.td-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.score-pts-badge {
+  font-family: var(--font-display);
+  font-size: 1.48rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.score-action-name {
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.score-action-note {
+  font-size: 0.71rem;
+  opacity: 0.84;
+}
+
+/* 0-Pt Family Highlights */
+.highlights-strip {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--m3-outline-variant);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.highlights-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+}
+
+.highlight-buttons-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+}
+
+.highlight-chip-btn {
+  min-height: 34px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border-radius: var(--radius-pill);
+  padding: 0.3rem 0.78rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.highlight-chip-btn:hover:not(:disabled) {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+/* ==========================================================================
+   INTERACTIVE GRIDIRON FIELD & CAPSULE DOWN CONTROLS
+   ========================================================================== */
+.no-run-badge {
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-pill);
+}
+
+.field-svg-wrapper {
+  width: 100%;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-bottom: 0.8rem;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.12);
+}
+
+#gridiron-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.yard-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.yard-btn-group,
+.situation-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.36rem;
+}
+
+.yard-btn,
+.sit-btn {
+  min-height: 36px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border-radius: var(--radius-pill);
+  padding: 0.36rem 0.74rem;
+  font-size: 0.77rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.yard-btn:hover,
+.sit-btn:hover {
+  background: var(--m3-surface-high);
+}
+
+.yard-btn.penalty {
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+}
+
+.yard-btn.gain {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+
+.sit-btn.accent {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+}
+
+/* ==========================================================================
+   BOX SCORE & PLAY-BY-PLAY FEED
+   ========================================================================== */
+.boxscore-scroll {
+  overflow-x: auto;
+  margin-top: 0.55rem;
+}
+
+.boxscore-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.boxscore-table th,
+.boxscore-table td {
+  padding: 0.55rem 0.6rem;
+  text-align: center;
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.boxscore-table tr:last-child td {
+  border-bottom: none;
+}
+
+.boxscore-table th:first-child,
+.boxscore-table td:first-child {
+  text-align: left;
+  font-weight: 700;
+}
+
+.boxscore-table th {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--m3-on-surface-variant);
+  text-transform: uppercase;
+}
+
+.boxscore-total {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.play-count-tag {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  font-weight: 700;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface-variant);
+  padding: 0.22rem 0.65rem;
+  border-radius: var(--radius-pill);
+}
+
+.play-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 440px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.play-item {
+  background: var(--m3-surface);
+  box-shadow: var(--a18-glass-rim);
+  border-radius: 17px;
+  padding: 0.65rem 0.88rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+}
+
+.play-item-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+}
+
+.play-meta {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  color: var(--m3-on-surface-variant);
+}
+
+.play-headline {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.play-player-badge {
+  display: inline-block;
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  padding: 0.1rem 0.52rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.73rem;
+  font-weight: 700;
+  margin-left: 0.32rem;
+}
+
+.play-running-score {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 1.75rem 1rem;
+  color: var(--m3-on-surface-variant);
+  font-size: 0.86rem;
+}
+
+/* ==========================================================================
+   ROSTER, SAVED SCOREBOARDS & RULEBOOKS VIEWS
+   ========================================================================== */
+.roster-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  align-items: flex-end;
+  padding-bottom: 1.15rem;
+  margin-bottom: 1.15rem;
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1 1 160px;
+}
+
+.form-field.small {
+  flex: 0 1 120px;
+}
+
+.form-field label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+  padding-left: 0.25rem;
+}
+
+.form-field input,
+.form-field select {
+  min-height: 44px;
+  background: var(--m3-surface);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.85rem;
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.form-field input[type='color'] {
+  padding: 0.25rem;
+  cursor: pointer;
+}
+
+.cards-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0.8rem;
+}
+
+.saved-item-card {
+  background: var(--m3-surface);
+  box-shadow: var(--a18-glass-rim);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.08rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.saved-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.saved-card-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.saved-card-sub {
+  margin: 0.18rem 0 0;
+  font-size: 0.79rem;
+  color: var(--m3-on-surface-variant);
+}
+
+.saved-score-line {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.saved-card-actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.danger-text-btn {
+  min-height: 38px;
+  background: var(--m3-error-container);
+  color: var(--m3-on-error-container);
+  border-radius: var(--radius-pill);
+  padding: 0.35rem 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.rules-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.85rem;
+}
+
+.rule-guide-card {
+  background: var(--m3-surface);
+  box-shadow: var(--a18-glass-rim);
+  border-radius: var(--radius-md);
+  padding: 1.05rem 1.12rem;
+}
+
+.rule-guide-card.highlighted {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.rule-guide-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.06rem;
+  font-weight: 800;
+}
+
+.rule-guide-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--m3-primary);
+  margin-bottom: 0.55rem;
+}
+
+.rule-guide-card.highlighted .rule-guide-meta {
+  color: inherit;
+  opacity: 0.86;
+}
+
+.rule-guide-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  font-size: 0.82rem;
+  color: var(--m3-on-surface-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.rule-guide-card.highlighted .rule-guide-list {
+  color: inherit;
+  opacity: 0.92;
+}
+
+/* ==========================================================================
+   ANDROID 18 FROSTED-GLASS SWIPEABLE BOTTOM SHEETS & DIALOGS
+   ========================================================================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 12, 16, 0.42);
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 950;
+  animation: scrimFade 0.22s ease;
+}
+
+@keyframes scrimFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0.65;
+    transform: translateY(42px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modal-card {
+  background: var(--a18-glass-sheet);
+  backdrop-filter: blur(30px) saturate(165%);
+  -webkit-backdrop-filter: blur(30px) saturate(165%);
+  box-shadow: var(--a18-glass-rim), var(--shadow-bug);
+  color: var(--m3-on-surface);
+  border-radius: var(--radius-xl);
+  width: 100%;
+  max-width: 500px;
+  padding: 0.8rem 1.35rem 1.35rem;
+  animation: sheetSlideUp 0.3s var(--ease-standard);
+  will-change: transform;
+}
+
+.modal-card.modal-wide {
+  max-width: 660px;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-card.modal-directory-xl {
+  max-width: 980px;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-handle {
+  width: 42px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--m3-on-surface-variant);
+  opacity: 0.42;
+  margin: 0 auto 0.8rem;
+  cursor: grab;
+  touch-action: none;
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.24rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.modal-close {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.modal-close:hover {
+  background: var(--m3-surface-high);
+}
+
+/* Penalty Enforcer Sheet Contents */
+.penalty-controls-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding-bottom: 0.8rem;
+  margin-bottom: 0.8rem;
+  border-bottom: 1px solid var(--m3-outline-variant);
+  font-size: 0.83rem;
+}
+
+.spot-foul-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 600;
+}
+
+.spot-yards-input {
+  width: 68px;
+  min-height: 34px;
+  background: var(--m3-surface);
+  color: var(--m3-on-surface);
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 0.25rem 0.7rem;
+  font-weight: 700;
+}
+
+.decline-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.penalty-catalog-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-right: 0.2rem;
+}
+
+.penalty-row-card {
+  background: var(--m3-surface);
+  box-shadow: var(--a18-glass-rim);
+  border-radius: var(--radius-md);
+  padding: 0.8rem 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.penalty-row-info {
+  flex: 1 1 260px;
+}
+
+.penalty-row-title {
+  font-size: 0.89rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.penalty-side-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.14rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--m3-tertiary-container);
+  color: var(--m3-on-tertiary-container);
+}
+
+.penalty-row-desc {
+  margin: 0.2rem 0 0;
+  font-size: 0.77rem;
+  color: var(--m3-on-surface-variant);
+}
+
+.penalty-row-btns {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+/* NFL & NCAA D1-D3 Roster Importer Sheet */
+.dir-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding-bottom: 0.8rem;
+  margin-bottom: 0.8rem;
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.dir-division-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.dir-div-pill {
+  min-height: 36px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border-radius: var(--radius-pill);
+  padding: 0.35rem 0.82rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.dir-div-pill.active {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+}
+
+.dir-search-wrap {
+  flex: 1 1 250px;
+}
+
+.dir-team-search {
+  width: 100%;
+  min-height: 40px;
+  background: var(--m3-surface);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 0.4rem 1rem;
+  font-size: 0.84rem;
+}
+
+.dir-split-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
+  gap: 0.85rem;
+  min-height: 360px;
+  overflow: hidden;
+  flex: 1;
+}
+
+.dir-teams-pane,
+.dir-roster-pane {
+  background: var(--m3-surface);
+  box-shadow: var(--a18-glass-rim);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dir-pane-meta {
+  padding: 0.55rem 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--m3-on-surface-variant);
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.dir-teams-list {
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0.35rem;
+  gap: 0.2rem;
+}
+
+.dir-team-item {
+  background: transparent;
+  color: var(--m3-on-surface);
+  border-radius: var(--radius-pill);
+  padding: 0.55rem 0.8rem;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.dir-team-item:hover {
+  background: var(--m3-surface-low);
+}
+
+.dir-team-item.selected {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.dir-team-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.dir-team-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  flex: 0 0 auto;
+}
+
+.dir-team-name-txt {
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dir-team-div-tag {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  opacity: 0.72;
+  white-space: nowrap;
+}
+
+.dir-roster-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  padding: 0.85rem;
+  gap: 0.7rem;
+}
+
+.dir-selected-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.dir-selected-team-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.dir-team-color-badge {
+  width: 16px;
+  height: 38px;
+  border-radius: var(--radius-pill);
+}
+
+.dir-selected-title {
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 800;
+}
+
+.dir-selected-sub {
+  font-size: 0.76rem;
+  color: var(--m3-on-surface-variant);
+}
+
+.dir-load-matchup-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.dir-player-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.dir-player-search {
+  flex: 1 1 200px;
+  min-height: 38px;
+  background: var(--m3-surface-low);
+  color: var(--m3-on-surface);
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 0.35rem 0.9rem;
+  font-size: 0.81rem;
+}
+
+.dir-players-list {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 0.42rem;
+  align-content: start;
+}
+
+.dir-player-card {
+  background: var(--m3-surface-low);
+  border-radius: var(--radius-sm);
+  padding: 0.48rem 0.65rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.dir-player-card:hover {
+  background: var(--m3-surface-container);
+}
+
+.dir-player-num {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--m3-primary);
+  min-width: 26px;
+}
+
+.dir-player-name {
+  font-weight: 700;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dir-player-pos {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  background: var(--m3-surface-container);
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-pill);
+}
+
+.dir-paste-details {
+  border-top: 1px solid var(--m3-outline-variant);
+  padding-top: 0.5rem;
+  font-size: 0.79rem;
+}
+
+.dir-paste-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--m3-on-surface-variant);
+}
+
+.dir-paste-body {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.dir-paste-textarea {
+  width: 100%;
+  background: var(--m3-surface-low);
+  color: var(--m3-on-surface);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+
+/* Setup, Share & Pixel Installer Sheet Layouts */
+.setup-form,
+.share-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.setup-two-col {
+  display: grid;
+  grid-template-columns: 1fr 90px;
+  gap: 0.65rem;
+}
+
+.setup-three-col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.55rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.share-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.share-url-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.share-url-input {
+  flex: 1;
+  min-height: 42px;
+  background: var(--m3-surface);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 0.4rem 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.pixel-install-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) 195px;
+  gap: 0.9rem;
+  align-items: start;
+  overflow-y: auto;
+}
+
+.pixel-options-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.pixel-option-box {
+  background: var(--m3-surface);
+  box-shadow: var(--a18-glass-rim);
+  border-radius: var(--radius-md);
+  padding: 0.95rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pixel-badge {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.16rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.pixel-badge.alt {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+
+.pixel-opt-heading {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.pixel-download-link {
+  text-decoration: none;
+  margin-top: 0.15rem;
+}
+
+.pixel-steps-list {
+  margin: 0.2rem 0 0;
+  padding-left: 1.15rem;
+  font-size: 0.79rem;
+  color: var(--m3-on-surface-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 0.26rem;
+}
+
+.pixel-qr-col {
+  background: var(--m3-surface);
+  box-shadow: var(--a18-glass-rim);
+  border-radius: var(--radius-md);
+  padding: 0.95rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.5rem;
+}
+
+.pixel-qr-img {
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  padding: 6px;
+}
+
+.pixel-qr-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+/* ==========================================================================
+   RESPONSIVE MOBILE & ANDROID 18 FLOATING BOTTOM SHEET BREAKPOINTS
+   ========================================================================== */
+@media (max-width: 940px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 780px) {
+  .dir-split-grid {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .dir-teams-pane {
+    max-height: 195px;
+  }
+}
+
+@media (max-width: 740px) {
+  .scorebug {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .clock-column {
+    grid-column: 1 / -1;
+    order: -1;
+    margin: 0.65rem 0.65rem 0;
+  }
+
+  .setup-three-col,
+  .pixel-install-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hide-xs {
+    display: none;
+  }
+
+  .m3-icon-chip {
+    width: 40px;
+    padding: 0;
+  }
+
+  /* Android 18 Floating Margin Bottom Sheets on Pixel Phones */
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0 8px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .modal-card,
+  .modal-card.modal-wide,
+  .modal-card.modal-directory-xl {
+    max-width: 100%;
+    max-height: 90dvh;
+    border-radius: var(--radius-xl);
+    padding: 0.72rem 1.1rem 1.2rem;
+  }
+}

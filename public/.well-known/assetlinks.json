@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sidelinefamily.football",
+      "sha256_cert_fingerprints": [
+        "40:17:42:49:58:F9:AD:F5:45:7C:70:26:C3:3A:1B:72:07:A7:FB:9E:35:AF:24:BB:40:C0:11:03:0D:DA:76:06"
+      ]
+    }
+  }
+]

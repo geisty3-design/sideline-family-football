@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "FootballGame": {
+      "title": "Family Football Game",
+      "description": "A live or completed American Football game from Youth Flag Football to NFL with score, clock, field position, period scores, and play-by-play log.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the family scorekeeper who owns this game",
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Display name of the scorekeeper",
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "description": "Game title or event label (e.g., Saturday U10 Flag Game)",
+          "maxLength": 100
+        },
+        "levelId": {
+          "type": "string",
+          "description": "Football ruleset preset identifier",
+          "maxLength": 32,
+          "pattern": "^(youth_flag|olympic_flag|youth_tackle|passing_7v7|middle_school|six_man|eight_man|high_school|arena_indoor|college|backyard|pro_nfl)$"
+        },
+        "levelLabel": {
+          "type": "string",
+          "description": "Human-readable ruleset label",
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "description": "Current game state: live, halftime, or final",
+          "maxLength": 16,
+          "pattern": "^(live|halftime|final)$"
+        },
+        "isSharedWithFamily": {
+          "type": "boolean",
+          "description": "Whether signed-in family members with the direct game ID can view live score updates"
+        },
+        "awayName": {
+          "type": "string",
+          "description": "Away team name",
+          "maxLength": 40
+        },
+        "awayColor": {
+          "type": "string",
+          "description": "Away team hex color",
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "awayScore": {
+          "type": "integer",
+          "description": "Away team total points (0 to 300)"
+        },
+        "awayTimeouts": {
+          "type": "integer",
+          "description": "Away team remaining timeouts (0 to 5)"
+        },
+        "awayPeriodScores": {
+          "type": "array",
+          "description": "Away points scored per period (1 to 8 periods)"
+        },
+        "homeName": {
+          "type": "string",
+          "description": "Home team name",
+          "maxLength": 40
+        },
+        "homeColor": {
+          "type": "string",
+          "description": "Home team hex color",
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "homeScore": {
+          "type": "integer",
+          "description": "Home team total points (0 to 300)"
+        },
+        "homeTimeouts": {
+          "type": "integer",
+          "description": "Home team remaining timeouts (0 to 5)"
+        },
+        "homePeriodScores": {
+          "type": "array",
+          "description": "Home points scored per period (1 to 8 periods)"
+        },
+        "period": {
+          "type": "integer",
+          "description": "Current period number (1 to 8)"
+        },
+        "totalPeriods": {
+          "type": "integer",
+          "description": "Regulation periods (2 halves or 4 quarters)"
+        },
+        "periodMinutes": {
+          "type": "integer",
+          "description": "Minutes per regulation period (1 to 30)"
+        },
+        "clockSeconds": {
+          "type": "integer",
+          "description": "Remaining seconds on period game clock (0 to 1800)"
+        },
+        "possession": {
+          "type": "string",
+          "description": "Team currently on offense: away or home",
+          "maxLength": 8,
+          "pattern": "^(away|home)$"
+        },
+        "down": {
+          "type": "integer",
+          "description": "Current down (1 to 4)"
+        },
+        "yardsToGo": {
+          "type": "integer",
+          "description": "Yards needed for a first down or score (1 to 100)"
+        },
+        "ballOn": {
+          "type": "integer",
+          "description": "Ball yard position from away endzone (1 to 99)"
+        },
+        "fieldLength": {
+          "type": "integer",
+          "description": "Playing field length in yards (40, 50, 80, or 100)"
+        },
+        "playsJson": {
+          "type": "string",
+          "description": "JSON-encoded play-by-play scoring and highlight log",
+          "maxLength": 18000
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "timestamp",
+          "description": "Last update timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerName",
+        "title",
+        "levelId",
+        "levelLabel",
+        "status",
+        "isSharedWithFamily",
+        "awayName",
+        "awayColor",
+        "awayScore",
+        "awayTimeouts",
+        "awayPeriodScores",
+        "homeName",
+        "homeColor",
+        "homeScore",
+        "homeTimeouts",
+        "homePeriodScores",
+        "period",
+        "totalPeriods",
+        "periodMinutes",
+        "clockSeconds",
+        "possession",
+        "down",
+        "yardsToGo",
+        "ballOn",
+        "fieldLength",
+        "playsJson",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FamilyPlayer": {
+      "title": "Family Roster Player",
+      "description": "A family member or favorite player tagged in scoring plays and highlights across games.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the family owner",
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Player name (e.g., Leo, Maya, Uncle Marcus)",
+          "maxLength": 50
+        },
+        "jersey": {
+          "type": "string",
+          "description": "Jersey number (e.g., 12, 7, 88)",
+          "maxLength": 6
+        },
+        "position": {
+          "type": "string",
+          "description": "Player position or role (e.g., QB / Rusher, WR)",
+          "maxLength": 30
+        },
+        "defaultSide": {
+          "type": "string",
+          "description": "Default team assignment: home or away",
+          "maxLength": 8,
+          "pattern": "^(away|home)$"
+        },
+        "levelId": {
+          "type": "string",
+          "description": "Primary football division preset",
+          "maxLength": 32,
+          "pattern": "^(youth_flag|olympic_flag|youth_tackle|passing_7v7|middle_school|six_man|eight_man|high_school|arena_indoor|college|backyard|pro_nfl)$"
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "timestamp",
+          "description": "Last update timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "jersey",
+        "position",
+        "defaultSide",
+        "levelId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/games/{gameId}": {
+      "schema": "FootballGame",
+      "description": "Saved and live-synced family football games across Youth Flag to NFL rulesets"
+    },
+    "/rosters/{rosterId}": {
+      "schema": "FamilyPlayer",
+      "description": "Family athletes and favorite players for one-tap touchdown and highlight tagging"
+    }
+  }
+}

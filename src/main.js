@@ -1,0 +1,3008 @@
+import { onAuthStateChanged } from 'firebase/auth';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  handleFirestoreError,
+  OperationType,
+  signInWithGooglePopup,
+  signOutUser,
+} from './firebase.js';
+import { FOOTBALL_LEVELS, getLevelById } from './presets.js';
+import {
+  fetchTeamRoster,
+  fetchTeamsDirectory,
+  parsePastedCollegeRoster,
+} from './rostersApi.js';
+
+// --- Web Audio Sideline Whistle & Horn (zero external asset files) ---
+let soundEnabled = true;
+let audioCtx = null;
+
+function triggerPixelHaptics(type) {
+  if (!soundEnabled || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
+    return;
+  }
+  try {
+    if (type === 'td') navigator.vibrate([35, 45, 70]);
+    else if (type === 'flag') navigator.vibrate([28, 30, 28]);
+    else if (type === 'horn') navigator.vibrate([85]);
+    else navigator.vibrate([20]);
+  } catch {
+    // Ignore vibration blocks
+  }
+}
+
+function playToneSequence(type) {
+  triggerPixelHaptics(type);
+  if (!soundEnabled || typeof window === 'undefined') return;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  try {
+    if (!audioCtx) audioCtx = new AudioContextClass();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+
+    if (type === 'td') {
+      [261.63, 329.63, 392.0, 523.25].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+        gain.gain.setValueAtTime(0.11, now + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.08);
+        osc.stop(now + idx * 0.08 + 0.36);
+      });
+    } else if (type === 'whistle') {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(2750, now);
+      osc.frequency.exponentialRampToValueAtTime(2480, now + 0.18);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } else if (type === 'flag') {
+      // Double referee whistle for penalty flag
+      [0, 0.2].forEach((offset) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2880, now + offset);
+        gain.gain.setValueAtTime(0.075, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.14);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.15);
+      });
+    } else if (type === 'horn') {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(145, now);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.56);
+    }
+  } catch {
+    // Ignore audio context autoplay blocks
+  }
+}
+
+// --- Application State ---
+function createFreshGameState(levelId = 'youth_flag') {
+  const lvl = getLevelById(levelId);
+  return {
+    cloudId: null,
+    ownerId: null,
+    ownerName: 'Family Scorekeeper',
+    title: 'Saturday Family Game',
+    levelId: lvl.id,
+    levelLabel: lvl.shortName,
+    status: 'live',
+    isSharedWithFamily: false,
+    awayName: 'Tigers',
+    awayColor: '#C44D21',
+    awayScore: 0,
+    awayTimeouts: lvl.timeoutsPerHalf,
+    awayPeriodScores: Array(lvl.totalPeriods).fill(0),
+    homeName: 'Eagles',
+    homeColor: '#1B5E3A',
+    homeScore: 0,
+    homeTimeouts: lvl.timeoutsPerHalf,
+    homePeriodScores: Array(lvl.totalPeriods).fill(0),
+    period: 1,
+    totalPeriods: lvl.totalPeriods,
+    periodMinutes: lvl.periodMinutes,
+    clockSeconds: lvl.periodMinutes * 60,
+    possession: 'away',
+    down: 1,
+    yardsToGo: computeDefaultYardsToGo(lvl, lvl.defaultStartYard, 'away'),
+    ballOn: lvl.defaultStartYard,
+    fieldLength: lvl.fieldLength,
+    plays: [],
+  };
+}
+
+function computeDefaultYardsToGo(lvl, ballOn, possession) {
+  const distToGoal = possession === 'away' ? lvl.fieldLength - ballOn : ballOn;
+  if (lvl.firstDownMode === 'midfield') {
+    const mid = Math.floor(lvl.fieldLength / 2);
+    if (possession === 'away' && ballOn < mid) return mid - ballOn;
+    if (possession === 'home' && ballOn > mid) return ballOn - mid;
+    return Math.max(1, distToGoal);
+  }
+  const step = lvl.firstDownMode === 'yards_15' ? 15 : 10;
+  return Math.max(1, Math.min(step, distToGoal));
+}
+
+let game = createFreshGameState('youth_flag');
+let undoStack = [];
+let scoringTargetSide = 'away';
+let selectedPlayerTag = '';
+let pendingPatSide = null;
+let clockInterval = null;
+
+// Secondary Play / QB Pass / 5-Mississippi Clock
+let playClockTenths = 70; // stored in tenths of a second (e.g., 7.0s = 70, 40s = 400)
+let playClockShowTenths = true;
+let playClockLabel = 'PASS';
+let playClockInterval = null;
+
+// Overtime possession tracking helper (per active OT round)
+let otAwayPossessed = false;
+let otHomePossessed = false;
+
+let currentUser = null;
+let savedGames = [];
+let familyRoster = [];
+let unsubGames = null;
+let unsubRoster = null;
+let unsubSharedGame = null;
+let isSpectatorReadOnly = false;
+let syncDebounceTimer = null;
+
+// Live Pro (NFL) & NCAA D1-D3 Team & Roster Importer State
+let directoryTeams = [];
+let directoryLoading = false;
+let directoryDivisionFilter = 'nfl';
+let directoryTeamQuery = '';
+let directorySelectedTeam = null;
+let directoryRosterPlayers = [];
+let directoryRosterSourceNote = '';
+let directoryRosterLoading = false;
+let directoryCheckedIds = new Set();
+let directoryPlayerQuery = '';
+
+// Active team rosters loaded directly onto Away or Home side of the Live Scoreboard
+let loadedGameRosters = {
+  away: null, // { teamName, divisionLabel, players: [...] }
+  home: null,
+};
+let activeRosterUnitFilter = 'skill';
+let activeRosterSearch = '';
+
+const urlParams = new URLSearchParams(window.location.search);
+let requestedSharedGameId = urlParams.get('game');
+
+const $ = (id) => document.getElementById(id);
+
+function resetPlayClockToDefault(lvl) {
+  stopPlayClock();
+  const preset =
+    lvl.playClockPresets && lvl.playClockPresets[0]
+      ? lvl.playClockPresets[0]
+      : { label: '40s Play Clock', seconds: 40, tenths: false };
+  playClockTenths = preset.seconds * 10;
+  playClockShowTenths = Boolean(preset.tenths);
+  playClockLabel = preset.label.split(' ')[0].toUpperCase();
+}
+
+resetPlayClockToDefault(getLevelById(game.levelId));
+
+function stopPlayClock() {
+  if (playClockInterval) {
+    clearInterval(playClockInterval);
+    playClockInterval = null;
+  }
+}
+
+function togglePlayClock() {
+  if (isSpectatorReadOnly) return;
+  if (playClockInterval) {
+    stopPlayClock();
+    renderPlayClock();
+    return;
+  }
+  if (playClockTenths <= 0) {
+    resetPlayClockToDefault(getLevelById(game.levelId));
+  }
+  playClockInterval = setInterval(() => {
+    if (playClockTenths > 0) {
+      playClockTenths -= 1;
+      if (playClockTenths === 0) {
+        playToneSequence('horn');
+        stopPlayClock();
+      }
+      renderPlayClock();
+    } else {
+      stopPlayClock();
+    }
+  }, 100);
+  renderPlayClock();
+}
+
+function setPlayClockPreset(preset) {
+  if (isSpectatorReadOnly) return;
+  stopPlayClock();
+  playClockTenths = preset.seconds * 10;
+  playClockShowTenths = Boolean(preset.tenths);
+  playClockLabel = preset.label.split(' ')[0].toUpperCase();
+  renderPlayClock();
+}
+
+function showAlert(message, standaloneUrl = null) {
+  const banner = $('alert-banner');
+  const msgEl = $('alert-message');
+  const linkEl = $('open-standalone-link');
+  msgEl.textContent = message;
+  if (standaloneUrl) {
+    linkEl.href = standaloneUrl;
+    linkEl.classList.remove('hidden');
+  } else {
+    linkEl.classList.add('hidden');
+  }
+  banner.classList.remove('hidden');
+}
+
+function hideAlert() {
+  $('alert-banner').classList.add('hidden');
+}
+
+function formatClock(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function getPeriodShortLabel(periodNum, totalPeriods) {
+  if (periodNum > totalPeriods) {
+    const otNum = periodNum - totalPeriods;
+    return otNum === 1 ? 'OT' : `${otNum}OT`;
+  }
+  return totalPeriods === 2 ? `H${periodNum}` : `Q${periodNum}`;
+}
+
+function getPeriodFullLabel(periodNum, totalPeriods, status) {
+  if (status === 'final') return 'FINAL';
+  if (status === 'halftime') return 'HALFTIME';
+  if (periodNum > totalPeriods) {
+    const otNum = periodNum - totalPeriods;
+    return otNum === 1 ? 'OVERTIME' : `${otNum} OVERTIME`;
+  }
+  const ord = ['1ST', '2ND', '3RD', '4TH'][periodNum - 1] || `${periodNum}TH`;
+  return totalPeriods === 2 ? `${ord} HALF` : `${ord} QUARTER`;
+}
+
+function formatYardSpot(ballOn, fieldLength, awayName, homeName) {
+  const mid = fieldLength / 2;
+  if (ballOn === mid) return `Midfield (${mid})`;
+  if (ballOn < mid) return `${awayName.slice(0, 3).toUpperCase()} ${ballOn}`;
+  return `${homeName.slice(0, 3).toUpperCase()} ${fieldLength - ballOn}`;
+}
+
+function formatDownAndDistance() {
+  const lvl = getLevelById(game.levelId);
+  const ord = ['1st', '2nd', '3rd', '4th'][game.down - 1] || '1st';
+  const distToGoal =
+    game.possession === 'away' ? game.fieldLength - game.ballOn : game.ballOn;
+  let toGoText = `${game.yardsToGo}`;
+  if (lvl.firstDownMode === 'midfield' && game.period <= game.totalPeriods) {
+    const mid = game.fieldLength / 2;
+    const beforeMid =
+      (game.possession === 'away' && game.ballOn < mid) ||
+      (game.possession === 'home' && game.ballOn > mid);
+    toGoText = beforeMid ? 'Midfield' : 'Goal';
+  } else if (game.yardsToGo >= distToGoal) {
+    toGoText = 'Goal';
+  }
+  const spot = formatYardSpot(game.ballOn, game.fieldLength, game.awayName, game.homeName);
+  return `${ord} & ${toGoText} • ${spot}`;
+}
+
+function isInFlagNoRunZone() {
+  const lvl = getLevelById(game.levelId);
+  if (!lvl.noRunZones) return false;
+  const mid = game.fieldLength / 2;
+  if (game.possession === 'away') {
+    const nearMid = game.ballOn >= mid - 5 && game.ballOn < mid;
+    const nearGoal = game.ballOn >= game.fieldLength - 5 && game.ballOn < game.fieldLength;
+    return nearMid || nearGoal;
+  }
+  const nearMid = game.ballOn <= mid + 5 && game.ballOn > mid;
+  const nearGoal = game.ballOn <= 5 && game.ballOn > 0;
+  return nearMid || nearGoal;
+}
+
+// --- Snapshot Undo ---
+function pushUndoSnapshot() {
+  const clone = JSON.parse(JSON.stringify(game));
+  undoStack.push(clone);
+  if (undoStack.length > 35) undoStack.shift();
+}
+
+function undoLastAction() {
+  if (isSpectatorReadOnly || undoStack.length === 0) return;
+  const prev = undoStack.pop();
+  const keepCloudId = game.cloudId;
+  game = prev;
+  game.cloudId = keepCloudId;
+  pendingPatSide = null;
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+// --- Clock Engine ---
+function stopClock() {
+  if (clockInterval) {
+    clearInterval(clockInterval);
+    clockInterval = null;
+  }
+  renderClockState();
+}
+
+function toggleClock() {
+  if (isSpectatorReadOnly) return;
+  if (clockInterval) {
+    stopClock();
+    playToneSequence('whistle');
+    scheduleCloudAutoSync();
+    return;
+  }
+  if (game.status === 'final' || game.status === 'halftime') {
+    game.status = 'live';
+  }
+  if (game.clockSeconds <= 0) {
+    game.clockSeconds =
+      game.period > game.totalPeriods && game.levelId === 'pro_nfl'
+        ? 600
+        : game.periodMinutes * 60;
+  }
+  playToneSequence('whistle');
+  clockInterval = setInterval(() => {
+    if (game.clockSeconds > 0) {
+      game.clockSeconds -= 1;
+      if (game.clockSeconds === 120) {
+        playToneSequence('whistle');
+      }
+      if (game.clockSeconds === 0) {
+        playToneSequence('horn');
+        stopClock();
+        scheduleCloudAutoSync();
+      }
+      renderClockState();
+    } else {
+      stopClock();
+    }
+  }, 1000);
+  renderClockState();
+}
+
+// --- Overtime Engine ---
+function getOtNumber() {
+  return Math.max(0, game.period - game.totalPeriods);
+}
+
+function spotOvertimePossession(offenseSide) {
+  if (isSpectatorReadOnly) return;
+  pushUndoSnapshot();
+  const lvl = getLevelById(game.levelId);
+  const otNum = Math.max(1, getOtNumber());
+  const otCfg = lvl.overtimeRule || { mode: 'kansas_10', spotFromGoal: 10 };
+
+  game.possession = offenseSide;
+  scoringTargetSide = offenseSide;
+  game.down = 1;
+
+  if (offenseSide === 'away') otAwayPossessed = true;
+  if (offenseSide === 'home') otHomePossessed = true;
+
+  let distFromTargetGoal = otCfg.spotFromGoal || 10;
+  if (otCfg.mode === 'ncaa' && otNum >= 3) {
+    // NCAA 3OT+: Alternating 2-Pt Shootout from 3-yard line!
+    distFromTargetGoal = 3;
+  } else if (lvl.id === 'olympic_flag' && otNum >= 2) {
+    // Olympic Flag 2OT+: mandatory 2-pt try from 10-yd line
+    distFromTargetGoal = 10;
+  }
+
+  if (otCfg.mode === 'nfl') {
+    // NFL kickoff / Dynamic touchback starts at own 30 (70 yards from opponent goal)
+    game.ballOn = offenseSide === 'away' ? 30 : 70;
+    game.yardsToGo = 10;
+  } else {
+    distFromTargetGoal = Math.min(game.fieldLength - 1, Math.max(1, distFromTargetGoal));
+    game.ballOn =
+      offenseSide === 'away'
+        ? game.fieldLength - distFromTargetGoal
+        : distFromTargetGoal;
+    game.yardsToGo =
+      otCfg.mode === 'ncaa' && otNum <= 2 ? Math.min(10, distFromTargetGoal) : distFromTargetGoal;
+  }
+
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+function startOrAdvanceOvertime() {
+  if (isSpectatorReadOnly) return;
+  stopClock();
+  stopPlayClock();
+  const lvl = getLevelById(game.levelId);
+  pushUndoSnapshot();
+
+  if (game.period <= game.totalPeriods) {
+    game.period = game.totalPeriods + 1;
+  } else if (game.period < 8) {
+    game.period += 1;
+  }
+  game.status = 'live';
+  ensurePeriodIndexExists(game.period - 1);
+
+  otAwayPossessed = false;
+  otHomePossessed = false;
+
+  // NFL OT has a 10:00 game clock; all shootout/Kansas/NCAA OTs are untimed possessions (00:00)
+  game.clockSeconds = lvl.id === 'pro_nfl' ? 600 : 0;
+
+  // Spot first OT possession for Away by default (user can tap Away or Home OT button anytime)
+  const otCfg = lvl.overtimeRule || { mode: 'kansas_10', spotFromGoal: 10 };
+  let dist = otCfg.spotFromGoal || 10;
+  const otNum = getOtNumber();
+  if (otCfg.mode === 'ncaa' && otNum >= 3) dist = 3;
+  if (lvl.id === 'olympic_flag' && otNum >= 2) dist = 10;
+
+  game.possession = 'away';
+  scoringTargetSide = 'away';
+  otAwayPossessed = true;
+  game.down = 1;
+  if (otCfg.mode === 'nfl') {
+    game.ballOn = 30;
+    game.yardsToGo = 10;
+  } else {
+    dist = Math.min(game.fieldLength - 1, Math.max(1, dist));
+    game.ballOn = game.fieldLength - dist;
+    game.yardsToGo = otCfg.mode === 'ncaa' && otNum <= 2 ? Math.min(10, dist) : dist;
+  }
+
+  playToneSequence('whistle');
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+// --- Official Penalty Rulebook Enforcement Engine ---
+function applyOfficialPenalty(penalty, options = {}) {
+  if (isSpectatorReadOnly) return;
+  const declined = Boolean(options.declined);
+  const enforceSafety = Boolean(options.enforceSafety);
+  const lvl = getLevelById(game.levelId);
+
+  pushUndoSnapshot();
+  stopClock();
+  playToneSequence('flag');
+
+  const offSide = game.possession;
+  const defSide = offSide === 'away' ? 'home' : 'away';
+  const penalizedSide = penalty.against === 'offense' ? offSide : defSide;
+  const penalizedTeamName = penalizedSide === 'away' ? game.awayName : game.homeName;
+
+  if (declined) {
+    game.plays.unshift({
+      id: `${Date.now()}_pendec`,
+      periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+      time: formatClock(game.clockSeconds),
+      side: penalizedSide,
+      teamName: penalizedTeamName,
+      points: 0,
+      label: `🚩 Penalty Declined: ${penalty.name}`,
+      player: getActivePlayerLabel(),
+      awayScore: game.awayScore,
+      homeScore: game.homeScore,
+    });
+    $('modal-penalty').classList.add('hidden');
+    renderAll();
+    scheduleCloudAutoSync();
+    return;
+  }
+
+  // Intentional grounding in own endzone -> automatic Safety (+2 to Defense)!
+  if (enforceSafety && penalty.canBeEndzoneSafety) {
+    const pIdx = Math.max(0, game.period - 1);
+    ensurePeriodIndexExists(pIdx);
+    if (defSide === 'away') {
+      game.awayScore = Math.min(300, game.awayScore + 2);
+      game.awayPeriodScores[pIdx] = Math.min(150, game.awayPeriodScores[pIdx] + 2);
+    } else {
+      game.homeScore = Math.min(300, game.homeScore + 2);
+      game.homePeriodScores[pIdx] = Math.min(150, game.homePeriodScores[pIdx] + 2);
+    }
+    const defTeamName = defSide === 'away' ? game.awayName : game.homeName;
+    game.plays.unshift({
+      id: `${Date.now()}_pensaf`,
+      periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+      time: formatClock(game.clockSeconds),
+      side: defSide,
+      teamName: defTeamName,
+      points: 2,
+      label: `🚩 Safety (+2): ${penalty.name} in Endzone by ${penalizedTeamName}`,
+      player: getActivePlayerLabel(),
+      awayScore: game.awayScore,
+      homeScore: game.homeScore,
+    });
+    spotNewDrive(defSide, lvl);
+    $('modal-penalty').classList.add('hidden');
+    renderAll();
+    scheduleCloudAutoSync();
+    return;
+  }
+
+  let rawYards = penalty.isSpotFoul
+    ? Math.min(98, Math.max(1, Math.round(Number($('input-spot-yards').value) || 15)))
+    : penalty.yards;
+
+  let actualYards = rawYards;
+  let halfDistanceApplied = false;
+
+  if (penalty.against === 'offense') {
+    // Moves ball backward toward Offense's own goal line (half-distance rule!)
+    const distToOwnGoal = offSide === 'away' ? game.ballOn : game.fieldLength - game.ballOn;
+    if (rawYards > 0 && rawYards >= Math.ceil(distToOwnGoal / 2) && distToOwnGoal > 1) {
+      if (rawYards > Math.floor(distToOwnGoal / 2)) {
+        actualYards = Math.max(1, Math.floor(distToOwnGoal / 2));
+        if (actualYards < rawYards) halfDistanceApplied = true;
+      }
+    }
+    game.ballOn =
+      offSide === 'away'
+        ? Math.max(1, game.ballOn - actualYards)
+        : Math.min(game.fieldLength - 1, game.ballOn + actualYards);
+
+    const distToTargetGoal = offSide === 'away' ? game.fieldLength - game.ballOn : game.ballOn;
+    game.yardsToGo = Math.min(distToTargetGoal, Math.max(1, game.yardsToGo + actualYards));
+
+    if (penalty.lossOfDown) {
+      if (game.down < 4) {
+        game.down += 1;
+      } else {
+        // Loss of down on 4th down -> Turnover on downs!
+        game.possession = defSide;
+        scoringTargetSide = defSide;
+        game.down = 1;
+        game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, defSide);
+      }
+    }
+  } else {
+    // Penalty against Defense: moves ball forward toward Defense's goal line (half-distance rule!)
+    const distToDefGoal = offSide === 'away' ? game.fieldLength - game.ballOn : game.ballOn;
+    if (penalty.isSpotFoul) {
+      // NFL DPI in endzone spots at 1-yard line; otherwise spot yards up to 1-yd line
+      actualYards = Math.min(distToDefGoal - 1, rawYards);
+    } else if (rawYards > 0 && rawYards > Math.floor(distToDefGoal / 2)) {
+      actualYards = Math.max(1, Math.floor(distToDefGoal / 2));
+      if (actualYards < rawYards) halfDistanceApplied = true;
+    }
+
+    game.ballOn =
+      offSide === 'away'
+        ? Math.min(game.fieldLength - 1, game.ballOn + actualYards)
+        : Math.max(1, game.ballOn - actualYards);
+
+    if (penalty.autoFirstDown || actualYards >= game.yardsToGo) {
+      game.down = 1;
+      game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, offSide);
+    } else {
+      game.yardsToGo = Math.max(1, game.yardsToGo - actualYards);
+    }
+  }
+
+  const yardNote =
+    actualYards === 0
+      ? 'Spot of Foul'
+      : halfDistanceApplied
+        ? `${actualYards} yds (Half Distance to Goal)`
+        : `${actualYards} yds`;
+  const downEffect = penalty.lossOfDown
+    ? ' • Loss of Down'
+    : penalty.autoFirstDown
+      ? ' • Auto 1st Down'
+      : '';
+
+  game.plays.unshift({
+    id: `${Date.now()}_pen`,
+    periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+    time: formatClock(game.clockSeconds),
+    side: penalizedSide,
+    teamName: penalizedTeamName,
+    points: 0,
+    label: `🚩 ${penalty.name} (${yardNote}${downEffect})`,
+    player: getActivePlayerLabel(),
+    awayScore: game.awayScore,
+    homeScore: game.homeScore,
+  });
+
+  $('modal-penalty').classList.add('hidden');
+  clearPlayerSelection();
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+// --- Firestore Serialization & Validation ---
+function clampString(val, maxLen, fallback = '') {
+  const s = String(val ?? '').trim();
+  if (!s) return fallback;
+  return s.slice(0, maxLen);
+}
+
+function sanitizeHexColor(hex, fallback) {
+  return /^#[0-9a-fA-F]{6}$/.test(String(hex || '')) ? String(hex) : fallback;
+}
+
+function buildValidatedGamePayload(uid, displayName) {
+  const validLengths = [40, 50, 80, 100];
+  const fieldLength = validLengths.includes(Number(game.fieldLength))
+    ? Number(game.fieldLength)
+    : 100;
+  const totalPeriods = game.totalPeriods === 2 ? 2 : 4;
+  const period = Math.min(8, Math.max(1, Math.round(Number(game.period) || 1)));
+  const maxSlice = Math.max(totalPeriods, period);
+
+  const awayArr = Array.from({ length: maxSlice }, (_, i) =>
+    Math.min(150, Math.max(0, Math.round(Number(game.awayPeriodScores[i]) || 0)))
+  );
+  const homeArr = Array.from({ length: maxSlice }, (_, i) =>
+    Math.min(150, Math.max(0, Math.round(Number(game.homePeriodScores[i]) || 0)))
+  );
+
+  let trimmedPlays = Array.isArray(game.plays) ? game.plays.slice(0, 75) : [];
+  let playsJson = JSON.stringify(trimmedPlays);
+  while (playsJson.length > 17500 && trimmedPlays.length > 1) {
+    trimmedPlays = trimmedPlays.slice(0, trimmedPlays.length - 5);
+    playsJson = JSON.stringify(trimmedPlays);
+  }
+
+  return {
+    ownerId: uid,
+    ownerName: clampString(displayName, 80, 'Family Scorekeeper'),
+    title: clampString(game.title, 100, 'Family Football Game'),
+    levelId: getLevelById(game.levelId).id,
+    levelLabel: clampString(getLevelById(game.levelId).shortName, 60, 'Football'),
+    status: ['live', 'halftime', 'final'].includes(game.status) ? game.status : 'live',
+    isSharedWithFamily: Boolean(game.isSharedWithFamily),
+    awayName: clampString(game.awayName, 40, 'Away'),
+    awayColor: sanitizeHexColor(game.awayColor, '#C44D21'),
+    awayScore: Math.min(300, Math.max(0, Math.round(Number(game.awayScore) || 0))),
+    awayTimeouts: Math.min(5, Math.max(0, Math.round(Number(game.awayTimeouts) || 0))),
+    awayPeriodScores: awayArr,
+    homeName: clampString(game.homeName, 40, 'Home'),
+    homeColor: sanitizeHexColor(game.homeColor, '#1B5E3A'),
+    homeScore: Math.min(300, Math.max(0, Math.round(Number(game.homeScore) || 0))),
+    homeTimeouts: Math.min(5, Math.max(0, Math.round(Number(game.homeTimeouts) || 0))),
+    homePeriodScores: homeArr,
+    period,
+    totalPeriods,
+    periodMinutes: Math.min(30, Math.max(1, Math.round(Number(game.periodMinutes) || 15))),
+    clockSeconds: Math.min(1800, Math.max(0, Math.round(Number(game.clockSeconds) || 0))),
+    possession: game.possession === 'home' ? 'home' : 'away',
+    down: Math.min(4, Math.max(1, Math.round(Number(game.down) || 1))),
+    yardsToGo: Math.min(100, Math.max(1, Math.round(Number(game.yardsToGo) || 10))),
+    ballOn: Math.min(fieldLength - 1, Math.max(1, Math.round(Number(game.ballOn) || 5))),
+    fieldLength,
+    playsJson,
+    updatedAt: serverTimestamp(),
+  };
+}
+
+async function ensureSignedIn() {
+  if (auth.currentUser) return auth.currentUser;
+  const user = await signInWithGooglePopup((_code, standaloneUrl) => {
+    showAlert(
+      'Sign-in popup could not complete inside an embedded preview. Open the app in a full browser tab to sign in with Google.',
+      standaloneUrl
+    );
+  });
+  return user;
+}
+
+async function saveGameToCloud(explicitPrompt = true) {
+  if (isSpectatorReadOnly) return;
+  try {
+    let user = auth.currentUser;
+    if (!user) {
+      if (!explicitPrompt) return;
+      user = await ensureSignedIn();
+      if (!user) return;
+    }
+
+    const payload = buildValidatedGamePayload(
+      user.uid,
+      user.displayName || user.email || 'Family Scorekeeper'
+    );
+
+    if (game.cloudId && (!game.ownerId || game.ownerId === user.uid)) {
+      try {
+        await updateDoc(doc(db, 'games', game.cloudId), payload);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `games/${game.cloudId}`);
+      }
+    } else {
+      try {
+        const createdRef = await addDoc(collection(db, 'games'), {
+          ...payload,
+          createdAt: serverTimestamp(),
+        });
+        game.cloudId = createdRef.id;
+        game.ownerId = user.uid;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, 'games');
+      }
+    }
+
+    renderSyncStatus();
+    if (explicitPrompt) {
+      showAlert('Game saved! Every new touchdown, penalty, and clock update will now sync automatically.');
+    }
+  } catch (err) {
+    if (err && String(err.code || '').startsWith('auth/')) return;
+    showAlert('Could not save game right now. Check your connection or sign-in status.');
+  }
+}
+
+function scheduleCloudAutoSync() {
+  if (isSpectatorReadOnly || !game.cloudId || !auth.currentUser) return;
+  if (game.ownerId && game.ownerId !== auth.currentUser.uid) return;
+  if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+  syncDebounceTimer = setTimeout(() => {
+    saveGameToCloud(false);
+  }, 650);
+}
+
+function hydrateGameFromDoc(docId, data, readOnly = false) {
+  stopClock();
+  stopPlayClock();
+  let parsedPlays = [];
+  try {
+    parsedPlays = JSON.parse(data.playsJson || '[]');
+    if (!Array.isArray(parsedPlays)) parsedPlays = [];
+  } catch {
+    parsedPlays = [];
+  }
+
+  const resolvedLvl = getLevelById(data.levelId);
+  game = {
+    cloudId: docId,
+    ownerId: data.ownerId || null,
+    ownerName: data.ownerName || 'Family Scorekeeper',
+    title: data.title || 'Family Game',
+    levelId: resolvedLvl.id,
+    levelLabel: data.levelLabel || resolvedLvl.shortName,
+    status: data.status || 'live',
+    isSharedWithFamily: Boolean(data.isSharedWithFamily),
+    awayName: data.awayName || 'Away',
+    awayColor: data.awayColor || '#C44D21',
+    awayScore: Number(data.awayScore) || 0,
+    awayTimeouts: Number(data.awayTimeouts) || 0,
+    awayPeriodScores: Array.isArray(data.awayPeriodScores) ? [...data.awayPeriodScores] : [0, 0],
+    homeName: data.homeName || 'Home',
+    homeColor: data.homeColor || '#1B5E3A',
+    homeScore: Number(data.homeScore) || 0,
+    homeTimeouts: Number(data.homeTimeouts) || 0,
+    homePeriodScores: Array.isArray(data.homePeriodScores) ? [...data.homePeriodScores] : [0, 0],
+    period: Number(data.period) || 1,
+    totalPeriods: Number(data.totalPeriods) || 2,
+    periodMinutes: Number(data.periodMinutes) || 20,
+    clockSeconds: Number(data.clockSeconds) || 0,
+    possession: data.possession === 'home' ? 'home' : 'away',
+    down: Number(data.down) || 1,
+    yardsToGo: Number(data.yardsToGo) || 10,
+    ballOn: Number(data.ballOn) || 5,
+    fieldLength: Number(data.fieldLength) || 50,
+    plays: parsedPlays,
+  };
+
+  resetPlayClockToDefault(resolvedLvl);
+  isSpectatorReadOnly = readOnly;
+  scoringTargetSide = game.possession;
+  pendingPatSide = null;
+  undoStack = [];
+  renderAll();
+}
+
+// --- Scoring & Field Logic ---
+function ensurePeriodIndexExists(periodIndex) {
+  while (game.awayPeriodScores.length <= periodIndex) game.awayPeriodScores.push(0);
+  while (game.homePeriodScores.length <= periodIndex) game.homePeriodScores.push(0);
+}
+
+function getActivePlayerLabel() {
+  const custom = $('input-quick-player').value.trim();
+  return custom || selectedPlayerTag || '';
+}
+
+function clearPlayerSelection() {
+  selectedPlayerTag = '';
+  $('input-quick-player').value = '';
+  $('btn-clear-player').classList.add('hidden');
+  renderQuickPlayerChips();
+}
+
+function recordPlay({ side, points, label, isTD = false }) {
+  if (isSpectatorReadOnly) return;
+  pushUndoSnapshot();
+  stopPlayClock();
+
+  const pIdx = Math.max(0, game.period - 1);
+  ensurePeriodIndexExists(pIdx);
+
+  if (points > 0) {
+    if (side === 'away') {
+      game.awayScore = Math.min(300, game.awayScore + points);
+      game.awayPeriodScores[pIdx] = Math.min(150, game.awayPeriodScores[pIdx] + points);
+    } else {
+      game.homeScore = Math.min(300, game.homeScore + points);
+      game.homePeriodScores[pIdx] = Math.min(150, game.homePeriodScores[pIdx] + points);
+    }
+  }
+
+  const player = getActivePlayerLabel();
+  const teamName = side === 'away' ? game.awayName : game.homeName;
+
+  game.plays.unshift({
+    id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+    time: formatClock(game.clockSeconds),
+    side,
+    teamName,
+    points,
+    label,
+    player,
+    awayScore: game.awayScore,
+    homeScore: game.homeScore,
+  });
+
+  const lvl = getLevelById(game.levelId);
+  const otNum = getOtNumber();
+  resetPlayClockToDefault(lvl);
+
+  if (isTD) {
+    playToneSequence('td');
+    // In NCAA 3OT+, touchdowns aren't scored (only 2-pt conversion shootouts), otherwise show PAT prompt
+    pendingPatSide = side;
+  } else if (points > 0) {
+    playToneSequence('whistle');
+    pendingPatSide = null;
+    const nextOffense = side === 'away' ? 'home' : 'away';
+    if (otNum > 0) {
+      spotOvertimeNextAfterScore(nextOffense, lvl);
+    } else {
+      spotNewDrive(nextOffense, lvl);
+    }
+  } else {
+    pendingPatSide = null;
+  }
+
+  clearPlayerSelection();
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+function spotOvertimeNextAfterScore(nextOffense, lvl) {
+  game.possession = nextOffense;
+  scoringTargetSide = nextOffense;
+  game.down = 1;
+  const otCfg = lvl.overtimeRule || { mode: 'kansas_10', spotFromGoal: 10 };
+  const otNum = getOtNumber();
+  if (otCfg.mode === 'nfl') {
+    game.ballOn = nextOffense === 'away' ? 30 : 70;
+    game.yardsToGo = 10;
+  } else {
+    let dist = otCfg.spotFromGoal || 10;
+    if (otCfg.mode === 'ncaa' && otNum >= 3) dist = 3;
+    if (lvl.id === 'olympic_flag' && otNum >= 2) dist = 10;
+    dist = Math.min(game.fieldLength - 1, Math.max(1, dist));
+    game.ballOn = nextOffense === 'away' ? game.fieldLength - dist : dist;
+    game.yardsToGo = otCfg.mode === 'ncaa' && otNum <= 2 ? Math.min(10, dist) : dist;
+  }
+}
+
+function spotNewDrive(offenseSide, lvl) {
+  game.possession = offenseSide;
+  scoringTargetSide = offenseSide;
+  game.down = 1;
+  if (lvl.id === 'passing_7v7') {
+    game.ballOn = offenseSide === 'away' ? 1 : game.fieldLength - 1;
+  } else {
+    const startOffset = Math.min(game.fieldLength - 5, lvl.defaultStartYard);
+    game.ballOn = offenseSide === 'away' ? startOffset : game.fieldLength - startOffset;
+  }
+  game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, offenseSide);
+}
+
+function handlePatSelection(choice) {
+  if (!pendingPatSide || isSpectatorReadOnly) return;
+  const sideToCredit = choice.toOpponent
+    ? pendingPatSide === 'away'
+      ? 'home'
+      : 'away'
+    : pendingPatSide;
+
+  const lvl = getLevelById(game.levelId);
+  const otNum = getOtNumber();
+  if (choice.points > 0) {
+    recordPlay({
+      side: sideToCredit,
+      points: choice.points,
+      label: choice.label,
+      isTD: false,
+    });
+  } else {
+    pushUndoSnapshot();
+    const teamName = pendingPatSide === 'away' ? game.awayName : game.homeName;
+    game.plays.unshift({
+      id: `${Date.now()}_pat0`,
+      periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+      time: formatClock(game.clockSeconds),
+      side: pendingPatSide,
+      teamName,
+      points: 0,
+      label: 'Conversion No Good',
+      player: getActivePlayerLabel(),
+      awayScore: game.awayScore,
+      homeScore: game.homeScore,
+    });
+    const nextOffense = pendingPatSide === 'away' ? 'home' : 'away';
+    pendingPatSide = null;
+    if (otNum > 0) {
+      spotOvertimeNextAfterScore(nextOffense, lvl);
+    } else {
+      spotNewDrive(nextOffense, lvl);
+    }
+    renderAll();
+    scheduleCloudAutoSync();
+  }
+}
+
+function adjustBallYards(deltaYards) {
+  if (isSpectatorReadOnly) return;
+  pushUndoSnapshot();
+  const lvl = getLevelById(game.levelId);
+  const signedDelta = game.possession === 'away' ? deltaYards : -deltaYards;
+  const nextBall = Math.min(game.fieldLength - 1, Math.max(1, game.ballOn + signedDelta));
+  game.ballOn = nextBall;
+
+  if (deltaYards >= game.yardsToGo) {
+    game.down = 1;
+    game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+  } else if (deltaYards < 0) {
+    const distToGoal =
+      game.possession === 'away' ? game.fieldLength - game.ballOn : game.ballOn;
+    game.yardsToGo = Math.min(distToGoal, Math.max(1, game.yardsToGo - deltaYards));
+  } else {
+    game.yardsToGo = Math.max(1, game.yardsToGo - deltaYards);
+    if (game.down < 4) {
+      game.down += 1;
+    } else {
+      game.possession = game.possession === 'away' ? 'home' : 'away';
+      scoringTargetSide = game.possession;
+      game.down = 1;
+      game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+    }
+  }
+  resetPlayClockToDefault(lvl);
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+// --- SVG Gridiron Field Renderer ---
+function renderGridironSvg() {
+  const svg = $('gridiron-svg');
+  const W = 680;
+  const H = 210;
+  const endzoneW = 58;
+  const playW = W - endzoneW * 2;
+  const fl = game.fieldLength;
+  const lvl = getLevelById(game.levelId);
+
+  const yardToX = (yd) => endzoneW + (yd / fl) * playW;
+
+  const bandStep = fl <= 50 ? 5 : 10;
+  let grassBands = '';
+  for (let y = 0; y < fl; y += bandStep) {
+    const x = yardToX(y);
+    const bw = (bandStep / fl) * playW;
+    const fill = (y / bandStep) % 2 === 0 ? '#2b6e3f' : '#266338';
+    grassBands += `<rect x="${x.toFixed(1)}" y="8" width="${bw.toFixed(1)}" height="${H - 16}" fill="${fill}" />`;
+  }
+
+  let noRunSvg = '';
+  if (lvl.noRunZones && fl === 50) {
+    const zones = [
+      [0, 5],
+      [20, 25],
+      [25, 30],
+      [45, 50],
+    ];
+    for (const [zStart, zEnd] of zones) {
+      const zx = yardToX(zStart);
+      const zw = yardToX(zEnd) - zx;
+      noRunSvg += `<rect x="${zx.toFixed(1)}" y="8" width="${zw.toFixed(1)}" height="${H - 16}" fill="rgba(245, 179, 36, 0.17)" />`;
+    }
+  }
+
+  let linesSvg = '';
+  for (let y = 5; y < fl; y += 5) {
+    const x = yardToX(y);
+    const isMid = y === fl / 2;
+    const isMajor = y % 10 === 0 || isMid;
+    const strokeOp = isMid ? '0.9' : isMajor ? '0.68' : '0.32';
+    const sw = isMid ? '2.4' : isMajor ? '1.5' : '1';
+    linesSvg += `<line x1="${x.toFixed(1)}" y1="8" x2="${x.toFixed(1)}" y2="${H - 8}" stroke="#F9F6EE" stroke-opacity="${strokeOp}" stroke-width="${sw}" />`;
+
+    if (isMajor) {
+      const displayNum = y <= fl / 2 ? y : fl - y;
+      linesSvg += `
+        <text x="${x.toFixed(1)}" y="34" fill="#F9F6EE" fill-opacity="0.82" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="16" text-anchor="middle">${displayNum}</text>
+        <text x="${x.toFixed(1)}" y="${H - 20}" fill="#F9F6EE" fill-opacity="0.82" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="16" text-anchor="middle">${displayNum}</text>
+      `;
+    }
+
+    linesSvg += `
+      <line x1="${x.toFixed(1)}" y1="74" x2="${x.toFixed(1)}" y2="80" stroke="#F9F6EE" stroke-opacity="0.45" stroke-width="1.2" />
+      <line x1="${x.toFixed(1)}" y1="130" x2="${x.toFixed(1)}" y2="136" stroke="#F9F6EE" stroke-opacity="0.45" stroke-width="1.2" />
+    `;
+  }
+
+  const losX = yardToX(game.ballOn);
+  const targetYard =
+    game.possession === 'away'
+      ? Math.min(fl, game.ballOn + game.yardsToGo)
+      : Math.max(0, game.ballOn - game.yardsToGo);
+  const fdX = yardToX(targetYard);
+
+  // In Youth/Olympic Flag, show 7-yard Rusher Blitz Line dashed in white/coral!
+  let rusherLineSvg = '';
+  if (lvl.noRunZones) {
+    const rushYard =
+      game.possession === 'away'
+        ? Math.min(fl, game.ballOn + 7)
+        : Math.max(0, game.ballOn - 7);
+    if (rushYard > 0 && rushYard < fl) {
+      const rx = yardToX(rushYard);
+      rusherLineSvg = `<line x1="${rx.toFixed(1)}" y1="10" x2="${rx.toFixed(1)}" y2="${H - 10}" stroke="#FB923C" stroke-width="1.8" stroke-dasharray="5 4" />`;
+    }
+  }
+
+  const dirArrow =
+    game.possession === 'away'
+      ? `<polygon points="${(losX + 18).toFixed(1)},105 ${(losX + 9).toFixed(1)},99 ${(losX + 9).toFixed(1)},111" fill="#FCD34D" />`
+      : `<polygon points="${(losX - 18).toFixed(1)},105 ${(losX - 9).toFixed(1)},99 ${(losX - 9).toFixed(1)},111" fill="#FCD34D" />`;
+
+  const awayLabel = escapeXml(game.awayName.slice(0, 10).toUpperCase());
+  const homeLabel = escapeXml(game.homeName.slice(0, 10).toUpperCase());
+
+  svg.innerHTML = `
+    <rect x="0" y="0" width="${W}" height="${H}" fill="#1c4c2b" />
+    <rect x="6" y="8" width="${endzoneW - 6}" height="${H - 16}" fill="${game.awayColor}" fill-opacity="0.88" />
+    <text x="${(endzoneW / 2 + 3).toFixed(1)}" y="${H / 2}" fill="#FFFFFF" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="18" letter-spacing="2" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${(endzoneW / 2 + 3).toFixed(1)} ${H / 2})">${awayLabel}</text>
+
+    <rect x="${W - endzoneW}" y="8" width="${endzoneW - 6}" height="${H - 16}" fill="${game.homeColor}" fill-opacity="0.88" />
+    <text x="${(W - endzoneW / 2 - 3).toFixed(1)}" y="${H / 2}" fill="#FFFFFF" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="18" letter-spacing="2" text-anchor="middle" dominant-baseline="middle" transform="rotate(90 ${(W - endzoneW / 2 - 3).toFixed(1)} ${H / 2})">${homeLabel}</text>
+
+    ${grassBands}
+    ${noRunSvg}
+    ${linesSvg}
+
+    <rect x="6" y="8" width="${W - 12}" height="${H - 16}" fill="none" stroke="#F9F6EE" stroke-width="2.5" />
+    <line x1="${endzoneW}" y1="8" x2="${endzoneW}" y2="${H - 8}" stroke="#F9F6EE" stroke-width="2.5" />
+    <line x1="${W - endzoneW}" y1="8" x2="${W - endzoneW}" y2="${H - 8}" stroke="#F9F6EE" stroke-width="2.5" />
+
+    ${rusherLineSvg}
+    <line x1="${fdX.toFixed(1)}" y1="9" x2="${fdX.toFixed(1)}" y2="${H - 9}" stroke="#F5B324" stroke-width="3.2" />
+    <line x1="${losX.toFixed(1)}" y1="9" x2="${losX.toFixed(1)}" y2="${H - 9}" stroke="#38BDF8" stroke-width="2.8" />
+
+    ${dirArrow}
+    <g transform="translate(${losX.toFixed(1)}, 105)">
+      <ellipse cx="0" cy="0" rx="11" ry="7" fill="#B8441B" stroke="#FFF8EE" stroke-width="1.8" />
+      <line x1="-4.5" y1="0" x2="4.5" y2="0" stroke="#FFF8EE" stroke-width="1.4" />
+    </g>
+  `;
+}
+
+function escapeXml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// --- Full UI Renderers ---
+function renderLevelPills() {
+  const container = $('level-pills');
+  container.innerHTML = '';
+  for (const lvl of FOOTBALL_LEVELS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.role = 'tab';
+    btn.ariaSelected = String(lvl.id === game.levelId);
+    btn.className = `level-pill ${lvl.id === game.levelId ? 'active' : ''}`;
+    btn.innerHTML = `
+      <span>${lvl.shortName}</span>
+      <span class="level-pill-sub">${lvl.subLabel}</span>
+    `;
+    btn.addEventListener('click', () => {
+      if (isSpectatorReadOnly || lvl.id === game.levelId) return;
+      switchFootballLevel(lvl.id);
+    });
+    container.appendChild(btn);
+  }
+
+  const activeLvl = getLevelById(game.levelId);
+  const fdNote =
+    activeLvl.firstDownMode === 'midfield'
+      ? 'Midfield 1st Down'
+      : activeLvl.firstDownMode === 'yards_15'
+        ? '15 Yds for 1st'
+        : '10 Yds for 1st';
+  $('active-rule-summary').textContent = `${activeLvl.totalPeriods} × ${activeLvl.periodMinutes}m ${activeLvl.periodType}s • ${activeLvl.fieldLength}-yd Field • ${fdNote}`;
+}
+
+function switchFootballLevel(newLevelId) {
+  pushUndoSnapshot();
+  stopClock();
+  const lvl = getLevelById(newLevelId);
+  resetPlayClockToDefault(lvl);
+  game.levelId = lvl.id;
+  game.levelLabel = lvl.shortName;
+  game.totalPeriods = lvl.totalPeriods;
+  game.periodMinutes = lvl.periodMinutes;
+  game.fieldLength = lvl.fieldLength;
+  if (game.awayScore === 0 && game.homeScore === 0 && game.plays.length === 0) {
+    game.period = 1;
+    game.clockSeconds = lvl.periodMinutes * 60;
+    game.awayTimeouts = lvl.timeoutsPerHalf;
+    game.homeTimeouts = lvl.timeoutsPerHalf;
+    game.awayPeriodScores = Array(lvl.totalPeriods).fill(0);
+    game.homePeriodScores = Array(lvl.totalPeriods).fill(0);
+    spotNewDrive(game.possession, lvl);
+  } else {
+    game.ballOn = Math.min(lvl.fieldLength - 1, Math.max(1, game.ballOn));
+    game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+    ensurePeriodIndexExists(lvl.totalPeriods - 1);
+  }
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+let activeViewName = 'scoreboard';
+let scorebugOffscreen = false;
+
+function updateAndroid18LivePill() {
+  const pill = $('a18-live-pill');
+  if (!pill) return;
+  const formatted = formatClock(game.clockSeconds);
+  const awayShort = clampString(game.awayName, 10, 'AWAY');
+  const homeShort = clampString(game.homeName, 10, 'HOME');
+  $('a18-live-score').textContent = `${awayShort} ${game.awayScore} – ${game.homeScore} ${homeShort}`;
+  $('a18-live-clock').textContent = formatted;
+  $('a18-live-dot').classList.toggle('running', Boolean(clockInterval));
+
+  const shouldShow =
+    activeViewName !== 'scoreboard' || scorebugOffscreen || Boolean(clockInterval);
+  pill.classList.toggle('hidden', !shouldShow);
+}
+
+function renderClockState() {
+  const clockEl = $('clock-readout');
+  clockEl.textContent = formatClock(game.clockSeconds);
+  clockEl.classList.toggle('running', Boolean(clockInterval));
+  $('btn-clock-toggle').textContent = clockInterval ? 'Pause Clock' : 'Start Clock';
+  updateAndroid18LivePill();
+}
+
+function renderPlayClock() {
+  $('playclock-caption').textContent = playClockLabel;
+  const readout = $('playclock-readout');
+  if (playClockShowTenths) {
+    readout.textContent = `${(Math.max(0, playClockTenths) / 10).toFixed(1)}s`;
+  } else {
+    readout.textContent = `${Math.ceil(Math.max(0, playClockTenths) / 10)}s`;
+  }
+  readout.classList.toggle('running', Boolean(playClockInterval));
+  readout.classList.toggle('expired', playClockTenths === 0);
+
+  const startBtn = document.getElementById('btn-playclock-run');
+  if (startBtn) {
+    startBtn.textContent = playClockInterval ? 'Stop Snap Clock' : `▶ ${playClockLabel}`;
+  }
+}
+
+function renderPlayClockControls() {
+  const lvl = getLevelById(game.levelId);
+  const row = $('playclock-controls-row');
+  row.innerHTML = '';
+
+  const runBtn = document.createElement('button');
+  runBtn.id = 'btn-playclock-run';
+  runBtn.type = 'button';
+  runBtn.disabled = isSpectatorReadOnly;
+  runBtn.className = 'playclock-btn start';
+  runBtn.textContent = playClockInterval ? 'Stop Snap Clock' : `▶ ${playClockLabel}`;
+  runBtn.addEventListener('click', togglePlayClock);
+  row.appendChild(runBtn);
+
+  for (const preset of lvl.playClockPresets || []) {
+    const pBtn = document.createElement('button');
+    pBtn.type = 'button';
+    pBtn.disabled = isSpectatorReadOnly;
+    pBtn.className = 'playclock-btn';
+    pBtn.textContent = `↺ ${preset.label}`;
+    pBtn.addEventListener('click', () => setPlayClockPreset(preset));
+    row.appendChild(pBtn);
+  }
+}
+
+function renderOvertimeEngineBanner() {
+  const bar = $('ot-engine-bar');
+  const otNum = getOtNumber();
+  if (otNum <= 0 || game.status === 'final') {
+    bar.classList.add('hidden');
+    return;
+  }
+
+  const lvl = getLevelById(game.levelId);
+  const otCfg = lvl.overtimeRule || {
+    mode: 'kansas_10',
+    spotFromGoal: 10,
+    title: 'Overtime Rules',
+    summary: 'Equal possessions until a winner is decided.',
+  };
+
+  $('ot-round-badge').textContent = otNum === 1 ? '1ST OVERTIME' : `${otNum}OT`;
+  $('ot-rule-title').textContent = otCfg.title;
+  $('ot-rule-summary').textContent = otCfg.summary;
+
+  let liveNote = '';
+  if (otCfg.mode === 'ncaa') {
+    if (otNum === 1) {
+      liveNote = `NCAA 1OT: Each team starts at the 25-yard line. PAT kick (+1) or 2-Pt Try (+2) allowed.`;
+    } else if (otNum === 2) {
+      liveNote = `NCAA 2OT: Each team starts at the 25-yard line — 2-Point Conversion REQUIRED after any Touchdown!`;
+    } else {
+      liveNote = `NCAA ${otNum}OT Shootout: Alternating single 2-Point Conversion plays from the 3-yard line!`;
+    }
+  } else if (otCfg.mode === 'nfl') {
+    if (!otAwayPossessed || !otHomePossessed) {
+      const waiting = !otAwayPossessed ? game.awayName : game.homeName;
+      liveNote = `NFL Guaranteed Possession Phase: ${waiting} is still guaranteed an offensive drive (even after a TD!).`;
+    } else {
+      liveNote = `NFL Sudden-Death Phase: Both teams have possessed—NEXT SCORE of any kind wins!`;
+    }
+  } else {
+    const diff = game.awayScore - game.homeScore;
+    if (diff === 0) {
+      liveNote = `Tied ${game.awayScore}–${game.homeScore} • Spot each team's OT possession below, then advance to ${otNum + 1}OT if still tied.`;
+    } else {
+      const leader = diff > 0 ? game.awayName : game.homeName;
+      liveNote = `${leader} leads by ${Math.abs(diff)} in ${otNum}OT • Once both teams finish their possession, tap Final!`;
+    }
+  }
+  $('ot-live-state').textContent = liveNote;
+
+  const btnAway = $('btn-ot-spot-away');
+  const btnHome = $('btn-ot-spot-home');
+  btnAway.textContent = `Spot ${game.awayName} OT Drive`;
+  btnHome.textContent = `Spot ${game.homeName} OT Drive`;
+  btnAway.disabled = isSpectatorReadOnly;
+  btnHome.disabled = isSpectatorReadOnly;
+  $('btn-ot-next-round').disabled = isSpectatorReadOnly || game.period >= 8;
+
+  bar.classList.remove('hidden');
+}
+
+function renderSyncStatus() {
+  const chip = $('sync-status-chip');
+  const shareBtn = $('btn-share-family');
+  if (isSpectatorReadOnly) {
+    chip.textContent = 'Live Family Feed';
+    chip.className = 'sync-chip synced';
+    shareBtn.classList.add('hidden');
+    $('readonly-viewer-notice').classList.remove('hidden');
+    $('viewer-owner-name').textContent = game.ownerName || 'a family member';
+    return;
+  }
+
+  $('readonly-viewer-notice').classList.add('hidden');
+  if (game.cloudId && currentUser) {
+    chip.textContent = game.isSharedWithFamily ? 'Saved & Shared Live' : 'Saved to Account';
+    chip.className = 'sync-chip synced';
+    shareBtn.classList.remove('hidden');
+  } else {
+    chip.textContent = 'Unsaved Draft';
+    chip.className = 'sync-chip unsaved';
+    shareBtn.classList.add('hidden');
+  }
+}
+
+let lastRenderedAwayScore = 0;
+let lastRenderedHomeScore = 0;
+
+function triggerScorePop(el) {
+  el.classList.remove('score-pop');
+  void el.offsetWidth;
+  el.classList.add('score-pop');
+}
+
+function renderScorebug() {
+  const lvl = getLevelById(game.levelId);
+  $('input-game-title').value = game.title;
+  $('input-game-title').disabled = isSpectatorReadOnly;
+
+  $('away-swatch').style.backgroundColor = game.awayColor;
+  $('home-swatch').style.backgroundColor = game.homeColor;
+  document.documentElement.style.setProperty('--away-team-hex', game.awayColor);
+  document.documentElement.style.setProperty('--home-team-hex', game.homeColor);
+  $('away-team-name').textContent = game.awayName;
+  $('home-team-name').textContent = game.homeName;
+
+  const awayEl = $('away-score-display');
+  const homeEl = $('home-score-display');
+  awayEl.textContent = String(game.awayScore);
+  homeEl.textContent = String(game.homeScore);
+  if (game.awayScore !== lastRenderedAwayScore) {
+    if (game.awayScore > lastRenderedAwayScore) triggerScorePop(awayEl);
+    lastRenderedAwayScore = game.awayScore;
+  }
+  if (game.homeScore !== lastRenderedHomeScore) {
+    if (game.homeScore > lastRenderedHomeScore) triggerScorePop(homeEl);
+    lastRenderedHomeScore = game.homeScore;
+  }
+
+  $('btn-poss-away').classList.toggle('has-ball', game.possession === 'away');
+  $('btn-poss-home').classList.toggle('has-ball', game.possession === 'home');
+
+  const maxTo = Math.max(lvl.timeoutsPerHalf, game.awayTimeouts, game.homeTimeouts);
+  const renderDots = (el, remaining) => {
+    el.innerHTML = '';
+    for (let i = 0; i < maxTo; i += 1) {
+      const d = document.createElement('span');
+      d.className = `to-dot ${i < remaining ? 'available' : ''}`;
+      el.appendChild(d);
+    }
+  };
+  renderDots($('away-timeouts-dots'), game.awayTimeouts);
+  renderDots($('home-timeouts-dots'), game.homeTimeouts);
+
+  $('game-status-label').textContent = getPeriodFullLabel(
+    game.period,
+    game.totalPeriods,
+    game.status
+  );
+
+  const scoreDiff = Math.abs(game.awayScore - game.homeScore);
+  const showMercy = lvl.mercyDiff > 0 && scoreDiff >= lvl.mercyDiff;
+  $('mercy-alert-tag').classList.toggle('hidden', !showMercy);
+
+  renderClockState();
+  renderPlayClockControls();
+  renderPlayClock();
+  $('down-distance-pill').textContent = formatDownAndDistance();
+}
+
+function renderPatPrompt() {
+  const bar = $('pat-prompt-bar');
+  if (!pendingPatSide || isSpectatorReadOnly) {
+    bar.classList.add('hidden');
+    return;
+  }
+  const lvl = getLevelById(game.levelId);
+  const otNum = getOtNumber();
+  $('pat-team-label').textContent =
+    pendingPatSide === 'away' ? game.awayName : game.homeName;
+  const container = $('pat-buttons-container');
+  container.innerHTML = '';
+  for (const choice of lvl.patChoices) {
+    // Enforce NCAA 2OT+ & Olympic Flag 2OT+ rule where 1-pt kick/try is disallowed!
+    if (choice.disallowFrom2OT && otNum >= 2) continue;
+    if (lvl.id === 'olympic_flag' && otNum >= 2 && choice.points === 1) continue;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `pat-choice-btn ${choice.points === 0 ? 'skip' : ''}`;
+    btn.textContent = choice.label;
+    btn.addEventListener('click', () => handlePatSelection(choice));
+    container.appendChild(btn);
+  }
+  bar.classList.remove('hidden');
+}
+
+function renderScoringPad() {
+  const lvl = getLevelById(game.levelId);
+  $('btn-undo-play').disabled = isSpectatorReadOnly || undoStack.length === 0;
+  $('btn-open-penalty').disabled = isSpectatorReadOnly;
+
+  $('dot-target-away').style.backgroundColor = game.awayColor;
+  $('dot-target-home').style.backgroundColor = game.homeColor;
+  $('label-target-away').textContent = game.awayName;
+  $('label-target-home').textContent = game.homeName;
+  $('btn-target-away').classList.toggle('active', scoringTargetSide === 'away');
+  $('btn-target-home').classList.toggle('active', scoringTargetSide === 'home');
+
+  renderQuickPlayerChips();
+  renderActiveLoadedTeamRoster();
+
+  const grid = $('scoring-buttons-grid');
+  grid.innerHTML = '';
+  for (const play of lvl.scoringPlays) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.disabled = isSpectatorReadOnly;
+    btn.className = `score-action-btn ${play.isTD ? 'td-primary' : ''}`;
+    btn.innerHTML = `
+      <span class="score-pts-badge">+${play.points}</span>
+      <span class="score-action-name">${play.label}</span>
+      <span class="score-action-note">${play.note}</span>
+    `;
+    btn.addEventListener('click', () => {
+      recordPlay({
+        side: scoringTargetSide,
+        points: play.points,
+        label: play.label,
+        isTD: Boolean(play.isTD),
+      });
+    });
+    grid.appendChild(btn);
+  }
+
+  const hlRow = $('highlight-buttons-row');
+  hlRow.innerHTML = '';
+  for (const hl of lvl.highlights) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.disabled = isSpectatorReadOnly;
+    btn.className = 'highlight-chip-btn';
+    btn.textContent = hl;
+    btn.addEventListener('click', () => {
+      recordPlay({
+        side: scoringTargetSide,
+        points: 0,
+        label: hl,
+        isTD: false,
+      });
+    });
+    hlRow.appendChild(btn);
+  }
+
+  const rushNote = lvl.noRunZones ? ' • Orange dashed line = 7-yd Rusher Blitz Marker' : '';
+  $('field-dimension-note').textContent = `${game.fieldLength}-yard ${lvl.shortName} Field • Tap turf to spot ball${rushNote}`;
+  $('no-run-zone-badge').classList.toggle('hidden', !isInFlagNoRunZone());
+}
+
+function renderPenaltyModal() {
+  const lvl = getLevelById(game.levelId);
+  const offTeam = game.possession === 'away' ? game.awayName : game.homeName;
+  const defTeam = game.possession === 'away' ? game.homeName : game.awayName;
+
+  $('penalty-level-subtitle').textContent = `${lvl.fullName} — Automatic Yardage, Half-Distance to Goal & Down Enforcement`;
+  $('penalty-current-offense-label').textContent = `${offTeam} (Defense: ${defTeam})`;
+
+  const hasSpotFoul = (lvl.penalties || []).some((p) => p.isSpotFoul);
+  $('spot-foul-input-wrap').classList.toggle('hidden', !hasSpotFoul);
+
+  const list = $('penalty-catalog-list');
+  list.innerHTML = '';
+  for (const pen of lvl.penalties || []) {
+    const againstTeam = pen.against === 'offense' ? offTeam : defTeam;
+    const yardBadge = pen.isSpotFoul
+      ? 'Spot Foul'
+      : pen.yards === 0
+        ? 'Spot / 0 Yds'
+        : `${pen.against === 'offense' ? '-' : '+'}${pen.yards} Yds`;
+    const downBadge = pen.lossOfDown
+      ? ' • Loss of Down'
+      : pen.autoFirstDown
+        ? ' • Auto 1st Down'
+        : '';
+
+    const row = document.createElement('div');
+    row.className = 'penalty-row-card';
+    row.innerHTML = `
+      <div class="penalty-row-info">
+        <div class="penalty-row-title">
+          <span>${escapeXml(pen.name)}</span>
+          <span class="penalty-side-tag">Against ${escapeXml(againstTeam)} (${yardBadge}${downBadge})</span>
+        </div>
+        <p class="penalty-row-desc">${escapeXml(pen.ruleNote)}</p>
+      </div>
+      <div class="penalty-row-btns">
+        <button type="button" class="primary-btn btn-enforce-pen">Enforce</button>
+        ${
+          pen.canBeEndzoneSafety
+            ? `<button type="button" class="secondary-btn btn-enforce-safety">In Endzone (Safety +2)</button>`
+            : ''
+        }
+      </div>
+    `;
+
+    row.querySelector('.btn-enforce-pen').addEventListener('click', () => {
+      const declined = $('checkbox-decline-penalty').checked;
+      applyOfficialPenalty(pen, { declined, enforceSafety: false });
+    });
+
+    const safetyBtn = row.querySelector('.btn-enforce-safety');
+    if (safetyBtn) {
+      safetyBtn.addEventListener('click', () => {
+        applyOfficialPenalty(pen, { declined: false, enforceSafety: true });
+      });
+    }
+
+    list.appendChild(row);
+  }
+}
+
+function renderQuickPlayerChips() {
+  const row = $('quick-player-chips');
+  row.innerHTML = '';
+  if (familyRoster.length === 0) return;
+
+  for (const p of familyRoster.slice(0, 8)) {
+    const label = p.jersey ? `${p.name} #${p.jersey}` : p.name;
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `player-chip ${selectedPlayerTag === label ? 'selected' : ''}`;
+    chip.textContent = label;
+    chip.addEventListener('click', () => {
+      if (selectedPlayerTag === label) {
+        selectedPlayerTag = '';
+      } else {
+        selectedPlayerTag = label;
+        $('input-quick-player').value = '';
+        scoringTargetSide = p.defaultSide === 'away' ? 'away' : 'home';
+      }
+      renderScoringPad();
+    });
+    row.appendChild(chip);
+  }
+}
+
+const SKILL_POSITIONS = new Set(['QB', 'RB', 'FB', 'WR', 'TE', 'K', 'PK']);
+
+function renderActiveLoadedTeamRoster() {
+  const box = $('active-team-roster-box');
+  const activeSideRoster = loadedGameRosters[scoringTargetSide];
+  if (!activeSideRoster || !Array.isArray(activeSideRoster.players) || activeSideRoster.players.length === 0) {
+    box.classList.add('hidden');
+    return;
+  }
+
+  box.classList.remove('hidden');
+  $('active-roster-title').textContent = `${activeSideRoster.teamName} (${activeSideRoster.divisionLabel}) • ${activeSideRoster.players.length} Players`;
+
+  document.querySelectorAll('[data-roster-unit]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.rosterUnit === activeRosterUnitFilter);
+  });
+
+  const q = activeRosterSearch.toLowerCase().trim();
+  const filtered = activeSideRoster.players.filter((pl) => {
+    if (activeRosterUnitFilter === 'skill' && !SKILL_POSITIONS.has(pl.position)) return false;
+    if (
+      ['Offense', 'Defense', 'Special Teams'].includes(activeRosterUnitFilter) &&
+      pl.unit !== activeRosterUnitFilter
+    ) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      pl.name.toLowerCase().includes(q) ||
+      String(pl.jersey).toLowerCase() === q.replace(/^#/, '') ||
+      pl.position.toLowerCase().includes(q)
+    );
+  });
+
+  const chipsWrap = $('active-roster-chips');
+  chipsWrap.innerHTML = '';
+
+  if (filtered.length === 0) {
+    chipsWrap.innerHTML = `<span class="panel-caption">No matching players—switch filter to "All" or clear search.</span>`;
+    return;
+  }
+
+  for (const pl of filtered.slice(0, 60)) {
+    const tag = pl.jersey ? `${pl.name} #${pl.jersey}` : pl.name;
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `player-chip ${selectedPlayerTag === tag ? 'selected' : ''}`;
+    chip.textContent = pl.jersey ? `#${pl.jersey} ${pl.name} (${pl.position})` : `${pl.name} (${pl.position})`;
+    chip.addEventListener('click', () => {
+      if (selectedPlayerTag === tag) {
+        selectedPlayerTag = '';
+      } else {
+        selectedPlayerTag = tag;
+        $('input-quick-player').value = '';
+      }
+      renderScoringPad();
+    });
+    chipsWrap.appendChild(chip);
+  }
+}
+
+async function openDirectoryModal() {
+  if (isSpectatorReadOnly) return;
+  // Default filter intelligently to College D1 or Pro NFL if user is already on that level
+  if (directoryTeams.length === 0) {
+    if (game.levelId === 'college') directoryDivisionFilter = 'd1_fbs';
+    if (game.levelId === 'pro_nfl') directoryDivisionFilter = 'nfl';
+  }
+  $('modal-directory').classList.remove('hidden');
+  renderDirectoryDivisionPills();
+
+  if (directoryTeams.length > 0 || directoryLoading) {
+    renderDirectoryTeamsList();
+    return;
+  }
+
+  directoryLoading = true;
+  $('dir-teams-status').textContent = 'Loading 32 NFL & 750+ NCAA D1–D3 football teams...';
+  try {
+    directoryTeams = await fetchTeamsDirectory();
+    renderDirectoryTeamsList();
+  } catch {
+    $('dir-teams-status').textContent = 'Could not reach live sports directory—check internet connection.';
+  } finally {
+    directoryLoading = false;
+  }
+}
+
+function renderDirectoryDivisionPills() {
+  document.querySelectorAll('[data-dir-div]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.dirDiv === directoryDivisionFilter);
+  });
+}
+
+function renderDirectoryTeamsList() {
+  const listEl = $('dir-teams-list');
+  const statusEl = $('dir-teams-status');
+  const q = directoryTeamQuery.toLowerCase().trim();
+
+  const matches = directoryTeams.filter((t) => {
+    if (directoryDivisionFilter !== 'all' && t.division !== directoryDivisionFilter) return false;
+    if (!q) return true;
+    return (
+      t.displayName.toLowerCase().includes(q) ||
+      t.shortName.toLowerCase().includes(q) ||
+      t.abbreviation.toLowerCase().includes(q) ||
+      t.location.toLowerCase().includes(q)
+    );
+  });
+
+  statusEl.textContent = `${matches.length} ${matches.length === 1 ? 'program' : 'programs'} found`;
+  listEl.innerHTML = '';
+
+  for (const team of matches.slice(0, 250)) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const isSel =
+      directorySelectedTeam &&
+      directorySelectedTeam.id === team.id &&
+      directorySelectedTeam.league === team.league;
+    btn.className = `dir-team-item ${isSel ? 'selected' : ''}`;
+    btn.innerHTML = `
+      <div class="dir-team-left">
+        <span class="dir-team-swatch" style="background:${team.color}"></span>
+        <span class="dir-team-name-txt">${escapeXml(team.displayName)}</span>
+      </div>
+      <span class="dir-team-div-tag">${escapeXml(team.division === 'nfl' ? 'NFL' : team.division.toUpperCase().replace('_', ' '))}</span>
+    `;
+    btn.addEventListener('click', () => selectDirectoryTeam(team));
+    listEl.appendChild(btn);
+  }
+}
+
+async function selectDirectoryTeam(team) {
+  directorySelectedTeam = team;
+  directoryCheckedIds = new Set();
+  directoryPlayerQuery = '';
+  $('input-dir-player-search').value = '';
+  renderDirectoryTeamsList();
+
+  $('dir-roster-empty').classList.add('hidden');
+  $('dir-roster-content').classList.remove('hidden');
+  $('dir-selected-swatch').style.backgroundColor = team.color;
+  $('dir-selected-team-name').textContent = team.displayName;
+  $('dir-selected-team-sub').textContent = `${team.divisionLabel} • Pulling live roster...`;
+  $('dir-players-list').innerHTML = `<div class="empty-state">Fetching ${escapeXml(team.displayName)} players...</div>`;
+  updateCheckedCountLabel();
+
+  directoryRosterLoading = true;
+  try {
+    const payload = await fetchTeamRoster(team);
+    directoryRosterPlayers = Array.isArray(payload.players) ? payload.players : [];
+    directoryRosterSourceNote = payload.sourceNote || 'Active Roster';
+    $('dir-selected-team-sub').textContent =
+      directoryRosterPlayers.length > 0
+        ? `${team.divisionLabel} • ${directoryRosterPlayers.length} players (${directoryRosterSourceNote})`
+        : `${team.divisionLabel} • Team colors ready (use paste box below if school roster isn't published yet)`;
+    if (directoryRosterPlayers.length === 0) {
+      $('dir-paste-details').open = true;
+    }
+    renderDirectoryPlayersList();
+  } catch {
+    directoryRosterPlayers = [];
+    $('dir-selected-team-sub').textContent = `${team.divisionLabel} • Live roster feed unavailable—paste school table below`;
+    $('dir-paste-details').open = true;
+    renderDirectoryPlayersList();
+  } finally {
+    directoryRosterLoading = false;
+  }
+}
+
+function updateCheckedCountLabel() {
+  $('checked-players-count').textContent = String(directoryCheckedIds.size);
+}
+
+function renderDirectoryPlayersList() {
+  const container = $('dir-players-list');
+  container.innerHTML = '';
+
+  if (directoryRosterPlayers.length === 0) {
+    container.innerHTML = `<div class="empty-state">No published player list returned for this program yet—you can still load its team name &amp; colors above, or paste lines from the school's athletics roster page below!</div>`;
+    return;
+  }
+
+  const q = directoryPlayerQuery.toLowerCase().trim();
+  const visible = directoryRosterPlayers.filter((pl) => {
+    if (!q) return true;
+    return (
+      pl.name.toLowerCase().includes(q) ||
+      String(pl.jersey).toLowerCase() === q.replace(/^#/, '') ||
+      pl.position.toLowerCase().includes(q)
+    );
+  });
+
+  for (const pl of visible) {
+    const label = document.createElement('label');
+    label.className = 'dir-player-card';
+    const checked = directoryCheckedIds.has(pl.id) ? 'checked' : '';
+    label.innerHTML = `
+      <input type="checkbox" ${checked} />
+      <span class="dir-player-num">${pl.jersey ? `#${escapeXml(pl.jersey)}` : '—'}</span>
+      <span class="dir-player-name" title="${escapeXml(pl.name)}">${escapeXml(pl.name)}</span>
+      <span class="dir-player-pos">${escapeXml(pl.position)}</span>
+    `;
+    const cb = label.querySelector('input');
+    cb.addEventListener('change', () => {
+      if (cb.checked) directoryCheckedIds.add(pl.id);
+      else directoryCheckedIds.delete(pl.id);
+      updateCheckedCountLabel();
+    });
+    container.appendChild(label);
+  }
+}
+
+function applyDirectoryTeamToGame(side) {
+  if (!directorySelectedTeam || isSpectatorReadOnly) return;
+  pushUndoSnapshot();
+  const t = directorySelectedTeam;
+  const cleanName = clampString(t.shortName || t.displayName, 40, side === 'away' ? 'Away' : 'Home');
+
+  if (side === 'away') {
+    game.awayName = cleanName;
+    game.awayColor = sanitizeHexColor(t.color, '#C44D21');
+  } else {
+    game.homeName = cleanName;
+    game.homeColor = sanitizeHexColor(t.color, '#1B5E3A');
+  }
+
+  // Switch active rulebook automatically to Pro (NFL) or College (NCAA) if game hasn't started scoring yet
+  if (game.awayScore === 0 && game.homeScore === 0 && game.plays.length === 0) {
+    const targetLevel = t.ruleLevelId === 'pro_nfl' ? 'pro_nfl' : 'college';
+    if (game.levelId !== targetLevel) {
+      const lvl = getLevelById(targetLevel);
+      resetPlayClockToDefault(lvl);
+      game.levelId = lvl.id;
+      game.levelLabel = lvl.shortName;
+      game.totalPeriods = lvl.totalPeriods;
+      game.periodMinutes = lvl.periodMinutes;
+      game.fieldLength = lvl.fieldLength;
+      game.period = 1;
+      game.clockSeconds = lvl.periodMinutes * 60;
+      game.awayTimeouts = lvl.timeoutsPerHalf;
+      game.homeTimeouts = lvl.timeoutsPerHalf;
+      game.awayPeriodScores = Array(lvl.totalPeriods).fill(0);
+      game.homePeriodScores = Array(lvl.totalPeriods).fill(0);
+      spotNewDrive(game.possession, lvl);
+    }
+  }
+
+  if (game.awayName && game.homeName) {
+    game.title = clampString(`${game.awayName} vs ${game.homeName}`, 100, game.title);
+  }
+
+  loadedGameRosters[side] = {
+    teamName: t.displayName,
+    divisionLabel: t.divisionLabel,
+    players: [...directoryRosterPlayers],
+  };
+
+  scoringTargetSide = side;
+  activeRosterUnitFilter = directoryRosterPlayers.some((p) => SKILL_POSITIONS.has(p.position))
+    ? 'skill'
+    : 'all';
+  activeRosterSearch = '';
+  $('input-active-roster-filter').value = '';
+
+  $('modal-directory').classList.add('hidden');
+  switchActiveView('scoreboard');
+  renderAll();
+  scheduleCloudAutoSync();
+  showAlert(
+    `Loaded ${t.displayName} (${directoryRosterPlayers.length} players) onto ${side.toUpperCase()}!`
+  );
+}
+
+async function saveCheckedDirectoryPlayersToCloud() {
+  if (!directorySelectedTeam || directoryRosterLoading) return;
+  const chosen = directoryRosterPlayers.filter((p) => directoryCheckedIds.has(p.id));
+  if (chosen.length === 0) {
+    showAlert('Check at least one player (or tap "Check Skill Players") before saving to your Family Cloud.');
+    return;
+  }
+
+  try {
+    const user = await ensureSignedIn();
+    if (!user) return;
+
+    const toSave = chosen.slice(0, 25); // Prevent accidental huge quota burst on Starter Tier
+    const teamTag = directorySelectedTeam.abbreviation || directorySelectedTeam.shortName.slice(0, 12);
+    const levelId = directorySelectedTeam.ruleLevelId === 'pro_nfl' ? 'pro_nfl' : 'college';
+
+    for (const pl of toSave) {
+      const posWithTeam = clampString(`${pl.position} • ${teamTag}`, 30, pl.position || 'ATH');
+      try {
+        await addDoc(collection(db, 'rosters'), {
+          ownerId: user.uid,
+          name: clampString(pl.name, 50, 'Player'),
+          jersey: clampString(pl.jersey, 6, ''),
+          position: posWithTeam,
+          defaultSide: scoringTargetSide === 'away' ? 'away' : 'home',
+          levelId,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, 'rosters');
+      }
+    }
+
+    directoryCheckedIds.clear();
+    updateCheckedCountLabel();
+    renderDirectoryPlayersList();
+    showAlert(
+      `Saved ${toSave.length} ${directorySelectedTeam.shortName} ${toSave.length === 1 ? 'player' : 'players'} to your Family Players list!`
+    );
+  } catch (err) {
+    if (err && String(err.code || '').startsWith('auth/')) return;
+    showAlert('Could not save selected players right now.');
+  }
+}
+
+function renderBoxScoreAndFeed() {
+  const colCount = Math.max(
+    game.totalPeriods,
+    game.period,
+    game.awayPeriodScores.length,
+    game.homePeriodScores.length
+  );
+
+  let ths = '<th>Team</th>';
+  for (let i = 0; i < colCount; i += 1) {
+    ths += `<th>${getPeriodShortLabel(i + 1, game.totalPeriods)}</th>`;
+  }
+  ths += '<th>Total</th>';
+  $('boxscore-thead').innerHTML = `<tr>${ths}</tr>`;
+
+  const makeRow = (name, color, scores, total) => {
+    let tds = `<td><span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:${color};margin-right:6px;"></span>${escapeXml(name)}</td>`;
+    for (let i = 0; i < colCount; i += 1) {
+      tds += `<td>${scores[i] ?? 0}</td>`;
+    }
+    tds += `<td class="boxscore-total">${total}</td>`;
+    return `<tr>${tds}</tr>`;
+  };
+
+  $('boxscore-tbody').innerHTML =
+    makeRow(game.awayName, game.awayColor, game.awayPeriodScores, game.awayScore) +
+    makeRow(game.homeName, game.homeColor, game.homePeriodScores, game.homeScore);
+
+  $('play-count-label').textContent = `${game.plays.length} ${game.plays.length === 1 ? 'play' : 'plays'}`;
+
+  const list = $('play-log-list');
+  if (game.plays.length === 0) {
+    list.innerHTML = `<li class="empty-state">No plays logged yet—tap Touchdown, Throw Penalty Flag, or any highlight button when the action starts!</li>`;
+    return;
+  }
+
+  list.innerHTML = '';
+  for (const p of game.plays) {
+    const li = document.createElement('li');
+    li.className = 'play-item';
+    const ptsText = p.points > 0 ? ` (+${p.points})` : '';
+    const playerHtml = p.player
+      ? `<span class="play-player-badge">${escapeXml(p.player)}</span>`
+      : '';
+    li.innerHTML = `
+      <div class="play-item-left">
+        <span class="play-meta">${escapeXml(p.periodLabel || '')} • ${escapeXml(p.time || '')}</span>
+        <span class="play-headline">${escapeXml(p.teamName || '')}: ${escapeXml(p.label || '')}${ptsText}${playerHtml}</span>
+      </div>
+      <span class="play-running-score">${p.awayScore} – ${p.homeScore}</span>
+    `;
+    list.appendChild(li);
+  }
+}
+
+function renderRosterView() {
+  $('roster-count-badge').textContent = String(familyRoster.length);
+  const container = $('roster-list-container');
+
+  if (!currentUser) {
+    container.innerHTML = `<div class="empty-state">Add your first family athlete above—you'll be prompted to sign in with Google so their highlights stay saved across games.</div>`;
+    return;
+  }
+
+  if (familyRoster.length === 0) {
+    container.innerHTML = `<div class="empty-state">No family athletes added yet. Add a name and jersey number above for 1-tap touchdown tagging!</div>`;
+    return;
+  }
+
+  container.innerHTML = '';
+  for (const player of familyRoster) {
+    const tagLabel = player.jersey ? `${player.name} #${player.jersey}` : player.name;
+    const activePts = game.plays
+      .filter((pl) => pl.player === tagLabel)
+      .reduce((sum, pl) => sum + (Number(pl.points) || 0), 0);
+    const activeHighlights = game.plays.filter((pl) => pl.player === tagLabel).length;
+
+    const card = document.createElement('div');
+    card.className = 'saved-item-card';
+    card.innerHTML = `
+      <div class="saved-card-top">
+        <div>
+          <h3 class="saved-card-title">${escapeXml(tagLabel)}</h3>
+          <p class="saved-card-sub">${escapeXml(player.position)} • ${escapeXml(getLevelById(player.levelId).shortName)} (${player.defaultSide === 'away' ? 'Away' : 'Home'})</p>
+        </div>
+      </div>
+      <div class="saved-card-sub">Current Game: <strong>${activePts} pts</strong> • ${activeHighlights} tagged ${activeHighlights === 1 ? 'play' : 'plays'}</div>
+      <div class="saved-card-actions">
+        <button type="button" class="secondary-btn btn-tag-now">Tag on Scoreboard</button>
+        <button type="button" class="danger-text-btn btn-remove-player">Remove</button>
+      </div>
+    `;
+
+    card.querySelector('.btn-tag-now').addEventListener('click', () => {
+      selectedPlayerTag = tagLabel;
+      scoringTargetSide = player.defaultSide === 'away' ? 'away' : 'home';
+      switchActiveView('scoreboard');
+      renderScoringPad();
+    });
+
+    card.querySelector('.btn-remove-player').addEventListener('click', async () => {
+      try {
+        await deleteDoc(doc(db, 'rosters', player.id));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `rosters/${player.id}`);
+      }
+    });
+
+    container.appendChild(card);
+  }
+}
+
+function renderSavedGamesView() {
+  $('games-count-badge').textContent = String(savedGames.length);
+  const container = $('saved-games-container');
+
+  if (!currentUser) {
+    container.innerHTML = `<div class="empty-state">Sign in with Google or tap <strong>Save Game</strong> on the scoreboard to keep a season archive of your family games.</div>`;
+    return;
+  }
+
+  if (savedGames.length === 0) {
+    container.innerHTML = `<div class="empty-state">No saved games yet. Tap <strong>Save Game</strong> on the Live Scoreboard to save your first game!</div>`;
+    return;
+  }
+
+  container.innerHTML = '';
+  for (const g of savedGames) {
+    const statusText =
+      g.status === 'final' ? 'FINAL' : g.status === 'halftime' ? 'HALFTIME' : `LIVE (P${g.period})`;
+    const card = document.createElement('div');
+    card.className = 'saved-item-card';
+    card.innerHTML = `
+      <div>
+        <div class="saved-card-top">
+          <h3 class="saved-card-title">${escapeXml(g.title)}</h3>
+          <span class="sync-chip ${g.status === 'final' ? 'unsaved' : 'synced'}">${statusText}</span>
+        </div>
+        <p class="saved-card-sub">${escapeXml(g.levelLabel)}${g.isSharedWithFamily ? ' • Shared with Family' : ''}</p>
+      </div>
+      <div class="saved-score-line">${escapeXml(g.awayName)} ${g.awayScore} — ${g.homeScore} ${escapeXml(g.homeName)}</div>
+      <div class="saved-card-actions">
+        <button type="button" class="primary-btn btn-open-game">Open Scoreboard</button>
+        <button type="button" class="danger-text-btn btn-delete-game">Delete</button>
+      </div>
+    `;
+
+    card.querySelector('.btn-open-game').addEventListener('click', () => {
+      if (unsubSharedGame) {
+        unsubSharedGame();
+        unsubSharedGame = null;
+      }
+      hydrateGameFromDoc(g.id, g, false);
+      switchActiveView('scoreboard');
+    });
+
+    card.querySelector('.btn-delete-game').addEventListener('click', async () => {
+      try {
+        await deleteDoc(doc(db, 'games', g.id));
+        if (game.cloudId === g.id) {
+          game.cloudId = null;
+          renderSyncStatus();
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `games/${g.id}`);
+      }
+    });
+
+    container.appendChild(card);
+  }
+}
+
+function renderRulesGuide() {
+  const grid = $('rules-guide-grid');
+  grid.innerHTML = '';
+  for (const lvl of FOOTBALL_LEVELS) {
+    const card = document.createElement('article');
+    card.className = `rule-guide-card ${lvl.id === game.levelId ? 'highlighted' : ''}`;
+    const bullets = lvl.familyNotes.map((n) => `<li>${escapeXml(n)}</li>`).join('');
+    const otLine = lvl.overtimeRule
+      ? `<li><strong>Overtime:</strong> ${escapeXml(lvl.overtimeRule.summary)}</li>`
+      : '';
+    card.innerHTML = `
+      <h3 class="rule-guide-title">${escapeXml(lvl.fullName)}</h3>
+      <div class="rule-guide-meta">${lvl.totalPeriods} × ${lvl.periodMinutes}m ${lvl.periodType}s • ${lvl.fieldLength}-Yd Field • ${(lvl.penalties || []).length} Official Penalties</div>
+      <ul class="rule-guide-list">${bullets}${otLine}</ul>
+    `;
+    grid.appendChild(card);
+  }
+}
+
+function renderAuthArea() {
+  const area = $('auth-area');
+  if (!currentUser) {
+    area.innerHTML = `<button id="btn-google-signin" type="button" class="signin-btn">Sign in with Google</button>`;
+    $('btn-google-signin').addEventListener('click', async () => {
+      try {
+        await ensureSignedIn();
+      } catch {
+        // Fallback handled in signInWithGooglePopup
+      }
+    });
+    return;
+  }
+
+  const label = currentUser.displayName || currentUser.email || 'Signed In';
+  area.innerHTML = `
+    <div class="user-chip">
+      <span>${escapeXml(label.split(' ')[0])}</span>
+      <button id="btn-signout" type="button" class="signout-link">Sign out</button>
+    </div>
+  `;
+  $('btn-signout').addEventListener('click', async () => {
+    await signOutUser();
+  });
+}
+
+function renderAll() {
+  renderLevelPills();
+  renderSyncStatus();
+  renderScorebug();
+  renderOvertimeEngineBanner();
+  renderPatPrompt();
+  renderScoringPad();
+  renderGridironSvg();
+  renderBoxScoreAndFeed();
+  renderRosterView();
+  renderSavedGamesView();
+  renderRulesGuide();
+}
+
+// --- View Switching ---
+function switchActiveView(viewName) {
+  activeViewName = viewName;
+  for (const name of ['scoreboard', 'roster', 'games', 'rules']) {
+    $(`view-${name}`).classList.toggle('hidden', name !== viewName);
+    $(`tab-btn-${name}`).classList.toggle('active', name === viewName);
+  }
+  updateAndroid18LivePill();
+}
+
+// --- Copy Family Box Score Text ---
+async function copyFamilyBoxScoreText() {
+  const statusStr = getPeriodFullLabel(game.period, game.totalPeriods, game.status);
+  const lines = [
+    `🏈 ${game.title} (${getLevelById(game.levelId).shortName} — ${statusStr})`,
+    `${game.awayName}: ${game.awayScore}  |  ${game.homeName}: ${game.homeScore}`,
+    `${game.awayName} by Period: ${game.awayPeriodScores.join('-')}`,
+    `${game.homeName} by Period: ${game.homePeriodScores.join('-')}`,
+  ];
+  if (game.plays.length > 0) {
+    lines.push(
+      ...game.plays.slice(0, 8).map((pl) => {
+        const who = pl.player ? ` (${pl.player})` : '';
+        const pts = pl.points > 0 ? ` +${pl.points}` : '';
+        return `• ${pl.periodLabel} ${pl.time} — ${pl.teamName}: ${pl.label}${pts}${who} (${pl.awayScore}-${pl.homeScore})`;
+      })
+    );
+  }
+  const text = lines.join('\n');
+
+  try {
+    await navigator.clipboard.writeText(text);
+    showAlert('Copied family box-score recap to clipboard—ready to paste into your family group chat!');
+  } catch {
+    showAlert(text);
+  }
+}
+
+// --- Attach Shared Game Live Listener ---
+function subscribeToSharedFamilyGame(gameId, user) {
+  if (unsubSharedGame) {
+    unsubSharedGame();
+    unsubSharedGame = null;
+  }
+  unsubSharedGame = onSnapshot(
+    doc(db, 'games', gameId),
+    (snap) => {
+      if (!snap.exists()) {
+        showAlert('That shared game link was not found or was removed by the scorekeeper.');
+        return;
+      }
+      const data = snap.data();
+      const readOnly = data.ownerId !== user.uid;
+      hydrateGameFromDoc(snap.id, data, readOnly);
+    },
+    (err) => {
+      showAlert('You do not have permission to view that game—ask the scorekeeper to enable Family Live Sharing.');
+      try {
+        handleFirestoreError(err, OperationType.GET, `games/${gameId}`);
+      } catch {
+        // Logged structured FirestoreErrorInfo
+      }
+    }
+  );
+}
+
+// --- Event Listeners Wiring ---
+function initEventListeners() {
+  const rosterLvlSelect = $('roster-level');
+  rosterLvlSelect.innerHTML = '';
+  for (const lvl of FOOTBALL_LEVELS) {
+    const opt = document.createElement('option');
+    opt.value = lvl.id;
+    opt.textContent = lvl.shortName;
+    rosterLvlSelect.appendChild(opt);
+  }
+
+  document.querySelectorAll('.view-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchActiveView(btn.dataset.view));
+  });
+
+  const SOUND_ON_SVG = `<svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>`;
+  const SOUND_OFF_SVG = `<svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><line x1="23" y1="9" x2="17" y2="15" /><line x1="17" y1="9" x2="23" y2="15" /></svg>`;
+
+  $('btn-sound-toggle').addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    $('btn-sound-toggle').setAttribute('aria-pressed', String(soundEnabled));
+    $('btn-sound-toggle').classList.toggle('is-active', soundEnabled);
+    $('sound-icon').innerHTML = soundEnabled ? SOUND_ON_SVG : SOUND_OFF_SVG;
+  });
+
+  const applyThemeState = (mode) => {
+    const isNight = mode === 'night';
+    document.documentElement.setAttribute('data-theme', isNight ? 'night' : 'daylight');
+    $('theme-label').textContent = isNight ? 'Daylight' : 'Night';
+    $('btn-theme-toggle').classList.toggle('is-active', isNight);
+    const metaTheme = document.getElementById('meta-theme-color');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', isNight ? '#0F1317' : '#F5F8F3');
+    }
+  };
+
+  try {
+    const savedTheme = localStorage.getItem('sideline_m3_theme');
+    if (savedTheme === 'night' || savedTheme === 'daylight') {
+      applyThemeState(savedTheme);
+    } else if (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches) {
+      applyThemeState('night');
+    }
+  } catch {
+    // Ignore storage restriction
+  }
+
+  $('btn-theme-toggle').addEventListener('click', () => {
+    const isNight = document.documentElement.getAttribute('data-theme') === 'night';
+    const next = isNight ? 'daylight' : 'night';
+    applyThemeState(next);
+    try {
+      localStorage.setItem('sideline_m3_theme', next);
+    } catch {
+      // Ignore storage restriction
+    }
+  });
+
+  // Android 18 Live Updates Status Capsule (tap to return to top of Live Scoreboard)
+  $('a18-live-pill')?.addEventListener('click', () => {
+    switchActiveView('scoreboard');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  const scorebugEl = document.querySelector('.scorebug');
+  if (scorebugEl && 'IntersectionObserver' in window) {
+    const bugObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          scorebugOffscreen = !entry.isIntersecting;
+          updateAndroid18LivePill();
+        }
+      },
+      { threshold: 0.15 }
+    );
+    bugObserver.observe(scorebugEl);
+  }
+
+  // Android 18 Frosted Bottom-Sheet Scrim Tap, Escape & Thumb Swipe-to-Dismiss
+  document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) {
+        backdrop.classList.add('hidden');
+      }
+    });
+
+    const card = backdrop.querySelector('.modal-card');
+    const handle = backdrop.querySelector('.sheet-handle');
+    if (card && handle) {
+      let dragStartY = null;
+      let dragDeltaY = 0;
+
+      handle.addEventListener('pointerdown', (e) => {
+        dragStartY = e.clientY;
+        dragDeltaY = 0;
+        card.style.transition = 'none';
+        try {
+          handle.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore pointer capture unsupported
+        }
+      });
+
+      handle.addEventListener('pointermove', (e) => {
+        if (dragStartY === null) return;
+        dragDeltaY = Math.max(0, e.clientY - dragStartY);
+        card.style.transform = `translateY(${dragDeltaY}px)`;
+      });
+
+      const finishSheetDrag = () => {
+        if (dragStartY === null) return;
+        dragStartY = null;
+        card.style.transition = 'transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1)';
+        if (dragDeltaY > 88) {
+          backdrop.classList.add('hidden');
+        }
+        card.style.transform = '';
+        setTimeout(() => {
+          card.style.transition = '';
+        }, 300);
+      };
+
+      handle.addEventListener('pointerup', finishSheetDrag);
+      handle.addEventListener('pointercancel', finishSheetDrag);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((backdrop) => {
+        backdrop.classList.add('hidden');
+      });
+    }
+  });
+
+  $('btn-dismiss-alert').addEventListener('click', hideAlert);
+
+  $('input-game-title').addEventListener('change', (e) => {
+    if (isSpectatorReadOnly) return;
+    game.title = clampString(e.target.value, 100, 'Family Football Game');
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-save-cloud').addEventListener('click', () => saveGameToCloud(true));
+  $('btn-copy-recap').addEventListener('click', copyFamilyBoxScoreText);
+
+  $('btn-new-game').addEventListener('click', () => {
+    if (unsubSharedGame) {
+      unsubSharedGame();
+      unsubSharedGame = null;
+    }
+    stopClock();
+    stopPlayClock();
+    isSpectatorReadOnly = false;
+    game = createFreshGameState(game.levelId);
+    resetPlayClockToDefault(getLevelById(game.levelId));
+    otAwayPossessed = false;
+    otHomePossessed = false;
+    loadedGameRosters = { away: null, home: null };
+    undoStack = [];
+    pendingPatSide = null;
+    if (window.location.search.includes('game=')) {
+      window.history.replaceState({}, '', '/');
+    }
+    renderAll();
+  });
+
+  $('btn-exit-spectator').addEventListener('click', () => {
+    $('btn-new-game').click();
+  });
+
+  $('btn-poss-away').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    pushUndoSnapshot();
+    game.possession = 'away';
+    scoringTargetSide = 'away';
+    game.down = 1;
+    game.yardsToGo = computeDefaultYardsToGo(getLevelById(game.levelId), game.ballOn, 'away');
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-poss-home').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    pushUndoSnapshot();
+    game.possession = 'home';
+    scoringTargetSide = 'home';
+    game.down = 1;
+    game.yardsToGo = computeDefaultYardsToGo(getLevelById(game.levelId), game.ballOn, 'home');
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-use-to-away').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    pushUndoSnapshot();
+    const maxTo = getLevelById(game.levelId).timeoutsPerHalf;
+    game.awayTimeouts = game.awayTimeouts > 0 ? game.awayTimeouts - 1 : maxTo;
+    stopClock();
+    stopPlayClock();
+    playToneSequence('whistle');
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-use-to-home').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    pushUndoSnapshot();
+    const maxTo = getLevelById(game.levelId).timeoutsPerHalf;
+    game.homeTimeouts = game.homeTimeouts > 0 ? game.homeTimeouts - 1 : maxTo;
+    stopClock();
+    stopPlayClock();
+    playToneSequence('whistle');
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-clock-toggle').addEventListener('click', toggleClock);
+
+  $('btn-clock-minus').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    game.clockSeconds = Math.max(0, game.clockSeconds - 15);
+    renderClockState();
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-clock-plus').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    game.clockSeconds = Math.min(1800, game.clockSeconds + 15);
+    renderClockState();
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-prev-period').addEventListener('click', () => {
+    if (isSpectatorReadOnly || game.period <= 1) return;
+    pushUndoSnapshot();
+    stopClock();
+    game.period -= 1;
+    game.status = 'live';
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-next-period').addEventListener('click', () => {
+    if (isSpectatorReadOnly || game.period >= 8) return;
+    const lvl = getLevelById(game.levelId);
+    // If regulation just ended, route directly into the official Overtime Engine!
+    if (game.period >= game.totalPeriods) {
+      startOrAdvanceOvertime();
+      return;
+    }
+    pushUndoSnapshot();
+    stopClock();
+    game.period += 1;
+    game.status = 'live';
+    ensurePeriodIndexExists(game.period - 1);
+    game.clockSeconds = game.periodMinutes * 60;
+    if (
+      (game.totalPeriods === 4 && game.period === 3) ||
+      (game.totalPeriods === 2 && game.period === 2)
+    ) {
+      game.awayTimeouts = lvl.timeoutsPerHalf;
+      game.homeTimeouts = lvl.timeoutsPerHalf;
+    }
+    playToneSequence('whistle');
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-start-ot').addEventListener('click', startOrAdvanceOvertime);
+  $('btn-ot-spot-away').addEventListener('click', () => spotOvertimePossession('away'));
+  $('btn-ot-spot-home').addEventListener('click', () => spotOvertimePossession('home'));
+  $('btn-ot-next-round').addEventListener('click', startOrAdvanceOvertime);
+
+  $('btn-toggle-halftime').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    pushUndoSnapshot();
+    stopClock();
+    game.status = game.status === 'halftime' ? 'live' : 'halftime';
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-mark-final').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    pushUndoSnapshot();
+    stopClock();
+    stopPlayClock();
+    game.status = game.status === 'final' ? 'live' : 'final';
+    if (game.status === 'final') playToneSequence('horn');
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  // Penalty Modal Open & Close
+  const openPenaltyModal = () => {
+    if (isSpectatorReadOnly) return;
+    $('checkbox-decline-penalty').checked = false;
+    renderPenaltyModal();
+    $('modal-penalty').classList.remove('hidden');
+  };
+  $('btn-open-penalty').addEventListener('click', openPenaltyModal);
+  $('btn-quick-flag').addEventListener('click', openPenaltyModal);
+  $('btn-close-penalty').addEventListener('click', () => $('modal-penalty').classList.add('hidden'));
+
+  // Scoring target switcher & undo
+  $('btn-target-away').addEventListener('click', () => {
+    scoringTargetSide = 'away';
+    renderScoringPad();
+  });
+
+  $('btn-target-home').addEventListener('click', () => {
+    scoringTargetSide = 'home';
+    renderScoringPad();
+  });
+
+  $('btn-undo-play').addEventListener('click', undoLastAction);
+
+  $('input-quick-player').addEventListener('input', (e) => {
+    const val = e.target.value;
+    if (val) selectedPlayerTag = '';
+    $('btn-clear-player').classList.toggle('hidden', !val);
+    renderQuickPlayerChips();
+  });
+
+  $('btn-clear-player').addEventListener('click', clearPlayerSelection);
+
+  $('gridiron-svg').addEventListener('click', (e) => {
+    if (isSpectatorReadOnly) return;
+    const svg = $('gridiron-svg');
+    const rect = svg.getBoundingClientRect();
+    const relX = ((e.clientX - rect.left) / rect.width) * 680;
+    const endzoneW = 58;
+    const playW = 680 - endzoneW * 2;
+    const rawYard = Math.round(((relX - endzoneW) / playW) * game.fieldLength);
+    const clampedYard = Math.min(game.fieldLength - 1, Math.max(1, rawYard));
+    pushUndoSnapshot();
+    game.ballOn = clampedYard;
+    game.yardsToGo = computeDefaultYardsToGo(
+      getLevelById(game.levelId),
+      game.ballOn,
+      game.possession
+    );
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  document.querySelectorAll('[data-yard-delta]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      adjustBallYards(Number(btn.dataset.yardDelta));
+    });
+  });
+
+  $('btn-advance-down').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    pushUndoSnapshot();
+    if (game.down < 4) {
+      game.down += 1;
+    } else {
+      game.possession = game.possession === 'away' ? 'home' : 'away';
+      scoringTargetSide = game.possession;
+      game.down = 1;
+      game.yardsToGo = computeDefaultYardsToGo(
+        getLevelById(game.levelId),
+        game.ballOn,
+        game.possession
+      );
+    }
+    resetPlayClockToDefault(getLevelById(game.levelId));
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-first-down').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    pushUndoSnapshot();
+    game.down = 1;
+    game.yardsToGo = computeDefaultYardsToGo(
+      getLevelById(game.levelId),
+      game.ballOn,
+      game.possession
+    );
+    resetPlayClockToDefault(getLevelById(game.levelId));
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  $('btn-turnover').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    pushUndoSnapshot();
+    game.possession = game.possession === 'away' ? 'home' : 'away';
+    scoringTargetSide = game.possession;
+    game.down = 1;
+    game.yardsToGo = computeDefaultYardsToGo(
+      getLevelById(game.levelId),
+      game.ballOn,
+      game.possession
+    );
+    resetPlayClockToDefault(getLevelById(game.levelId));
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  // Team & Clock Setup Modal
+  const openSetupModal = () => {
+    if (isSpectatorReadOnly) return;
+    $('setup-away-name').value = game.awayName;
+    $('setup-away-color').value = game.awayColor;
+    $('setup-home-name').value = game.homeName;
+    $('setup-home-color').value = game.homeColor;
+    $('setup-periods').value = String(game.totalPeriods);
+    $('setup-minutes').value = String(game.periodMinutes);
+    $('setup-field-length').value = String(game.fieldLength);
+    $('modal-setup').classList.remove('hidden');
+  };
+
+  $('btn-setup-teams').addEventListener('click', openSetupModal);
+  $('btn-close-setup').addEventListener('click', () => $('modal-setup').classList.add('hidden'));
+  $('btn-cancel-setup').addEventListener('click', () => $('modal-setup').classList.add('hidden'));
+
+  $('form-game-setup').addEventListener('submit', (e) => {
+    e.preventDefault();
+    pushUndoSnapshot();
+    stopClock();
+    game.awayName = clampString($('setup-away-name').value, 40, 'Away');
+    game.awayColor = sanitizeHexColor($('setup-away-color').value, '#C44D21');
+    game.homeName = clampString($('setup-home-name').value, 40, 'Home');
+    game.homeColor = sanitizeHexColor($('setup-home-color').value, '#1B5E3A');
+    const newPeriods = Number($('setup-periods').value) === 2 ? 2 : 4;
+    const newMinutes = Math.min(30, Math.max(1, Math.round(Number($('setup-minutes').value) || 15)));
+    const newFl = [40, 50, 80, 100].includes(Number($('setup-field-length').value))
+      ? Number($('setup-field-length').value)
+      : 100;
+
+    if (newMinutes !== game.periodMinutes && game.plays.length === 0) {
+      game.clockSeconds = newMinutes * 60;
+    }
+    game.totalPeriods = newPeriods;
+    game.periodMinutes = newMinutes;
+    game.fieldLength = newFl;
+    game.ballOn = Math.min(newFl - 1, Math.max(1, game.ballOn));
+    ensurePeriodIndexExists(newPeriods - 1);
+    $('modal-setup').classList.add('hidden');
+    renderAll();
+    scheduleCloudAutoSync();
+  });
+
+  // Share Modal
+  $('btn-share-family').addEventListener('click', () => {
+    if (!game.cloudId) return;
+    $('toggle-family-shared').checked = Boolean(game.isSharedWithFamily);
+    const shareUrl = `${window.location.origin}/?game=${encodeURIComponent(game.cloudId)}`;
+    $('input-share-url').value = shareUrl;
+    $('modal-share').classList.remove('hidden');
+  });
+
+  $('btn-close-share').addEventListener('click', () => $('modal-share').classList.add('hidden'));
+
+  $('toggle-family-shared').addEventListener('change', async (e) => {
+    game.isSharedWithFamily = Boolean(e.target.checked);
+    await saveGameToCloud(false);
+    renderSyncStatus();
+  });
+
+  $('btn-copy-share-url').addEventListener('click', async () => {
+    if (!game.isSharedWithFamily) {
+      game.isSharedWithFamily = true;
+      $('toggle-family-shared').checked = true;
+      await saveGameToCloud(false);
+    }
+    const url = $('input-share-url').value;
+    try {
+      await navigator.clipboard.writeText(url);
+      showAlert('Copied live family scoreboard link! Send it to any family member to watch live.');
+    } catch {
+      // Input remains selectable
+    }
+  });
+
+  $('form-add-player').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const user = await ensureSignedIn();
+      if (!user) return;
+
+      const name = clampString($('roster-name').value, 50, '');
+      const jersey = clampString($('roster-jersey').value, 6, '');
+      const position = clampString($('roster-position').value, 30, 'Athlete');
+      const defaultSide = $('roster-side').value === 'away' ? 'away' : 'home';
+      const levelId = getLevelById($('roster-level').value).id;
+
+      if (!name) return;
+
+      try {
+        await addDoc(collection(db, 'rosters'), {
+          ownerId: user.uid,
+          name,
+          jersey,
+          position,
+          defaultSide,
+          levelId,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, 'rosters');
+      }
+
+      $('roster-name').value = '';
+      $('roster-jersey').value = '';
+      $('roster-position').value = '';
+    } catch (err) {
+      if (err && String(err.code || '').startsWith('auth/')) return;
+      showAlert('Unable to save family player right now.');
+    }
+  });
+
+  // Pro (NFL) & NCAA D1–D3 Roster Importer Listeners
+  $('btn-open-directory').addEventListener('click', openDirectoryModal);
+  $('btn-roster-tab-pull').addEventListener('click', openDirectoryModal);
+  $('btn-close-directory').addEventListener('click', () =>
+    $('modal-directory').classList.add('hidden')
+  );
+
+  document.querySelectorAll('[data-dir-div]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      directoryDivisionFilter = btn.dataset.dirDiv;
+      renderDirectoryDivisionPills();
+      renderDirectoryTeamsList();
+    });
+  });
+
+  $('input-dir-team-search').addEventListener('input', (e) => {
+    directoryTeamQuery = e.target.value;
+    const q = directoryTeamQuery.toLowerCase().trim();
+    if (q && directoryDivisionFilter !== 'all') {
+      const hasInTab = directoryTeams.some(
+        (t) =>
+          t.division === directoryDivisionFilter &&
+          (t.displayName.toLowerCase().includes(q) ||
+            t.shortName.toLowerCase().includes(q) ||
+            t.abbreviation.toLowerCase().includes(q) ||
+            t.location.toLowerCase().includes(q))
+      );
+      if (!hasInTab) {
+        directoryDivisionFilter = 'all';
+        renderDirectoryDivisionPills();
+      }
+    }
+    renderDirectoryTeamsList();
+  });
+
+  $('input-dir-player-search').addEventListener('input', (e) => {
+    directoryPlayerQuery = e.target.value;
+    renderDirectoryPlayersList();
+  });
+
+  $('btn-load-team-away').addEventListener('click', () => applyDirectoryTeamToGame('away'));
+  $('btn-load-team-home').addEventListener('click', () => applyDirectoryTeamToGame('home'));
+
+  $('btn-select-skill-starters').addEventListener('click', () => {
+    let added = 0;
+    for (const pl of directoryRosterPlayers) {
+      if (SKILL_POSITIONS.has(pl.position) && added < 18) {
+        directoryCheckedIds.add(pl.id);
+        added += 1;
+      }
+    }
+    if (added === 0) {
+      for (const pl of directoryRosterPlayers.slice(0, 12)) {
+        directoryCheckedIds.add(pl.id);
+      }
+    }
+    updateCheckedCountLabel();
+    renderDirectoryPlayersList();
+  });
+
+  $('btn-save-checked-players').addEventListener('click', saveCheckedDirectoryPlayersToCloud);
+
+  $('btn-parse-pasted-roster').addEventListener('click', () => {
+    const raw = $('textarea-paste-roster').value;
+    const parsed = parsePastedCollegeRoster(raw);
+    if (parsed.length === 0) {
+      showAlert('Could not detect player lines—paste lines like "12 Leo Martinez QB" or "#7 Ethan Cole WR".');
+      return;
+    }
+    directoryRosterPlayers = [...parsed, ...directoryRosterPlayers];
+    $('textarea-paste-roster').value = '';
+    if (directorySelectedTeam) {
+      $('dir-selected-team-sub').textContent = `${directorySelectedTeam.divisionLabel} • ${directoryRosterPlayers.length} players (Includes Pasted Roster)`;
+    }
+    renderDirectoryPlayersList();
+    showAlert(`Parsed ${parsed.length} players into the team roster!`);
+  });
+
+  // Active Loaded Scoreboard Roster Unit & Search Filters
+  document.querySelectorAll('[data-roster-unit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeRosterUnitFilter = btn.dataset.rosterUnit;
+      renderActiveLoadedTeamRoster();
+    });
+  });
+
+  $('input-active-roster-filter').addEventListener('input', (e) => {
+    activeRosterSearch = e.target.value;
+    renderActiveLoadedTeamRoster();
+  });
+}
+
+// --- Auth & Scoped Firestore Listeners Lifecycle ---
+function initAuthAndFirestore() {
+  onAuthStateChanged(auth, (user) => {
+    currentUser = user;
+    if (unsubGames) {
+      unsubGames();
+      unsubGames = null;
+    }
+    if (unsubRoster) {
+      unsubRoster();
+      unsubRoster = null;
+    }
+    if (unsubSharedGame && !user) {
+      unsubSharedGame();
+      unsubSharedGame = null;
+    }
+
+    savedGames = [];
+    familyRoster = [];
+    renderAuthArea();
+
+    if (!user) {
+      if (requestedSharedGameId) {
+        showAlert(
+          'Sign in with Google above to watch this shared live family football game in real time.'
+        );
+      }
+      renderAll();
+      return;
+    }
+
+    const gamesQuery = query(collection(db, 'games'), where('ownerId', '==', user.uid));
+    unsubGames = onSnapshot(
+      gamesQuery,
+      (snap) => {
+        const items = [];
+        snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+        items.sort((a, b) => {
+          const ta = a.updatedAt && a.updatedAt.seconds ? a.updatedAt.seconds : 0;
+          const tb = b.updatedAt && b.updatedAt.seconds ? b.updatedAt.seconds : 0;
+          return tb - ta;
+        });
+        savedGames = items;
+        renderSavedGamesView();
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'games')
+    );
+
+    const rosterQuery = query(collection(db, 'rosters'), where('ownerId', '==', user.uid));
+    unsubRoster = onSnapshot(
+      rosterQuery,
+      (snap) => {
+        const items = [];
+        snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+        items.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        familyRoster = items;
+        renderRosterView();
+        renderQuickPlayerChips();
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'rosters')
+    );
+
+    if (requestedSharedGameId) {
+      subscribeToSharedFamilyGame(requestedSharedGameId, user);
+      requestedSharedGameId = null;
+    }
+  });
+}
+
+// --- Google Pixel App Installer, Screen Wake Lock, App Shortcuts & Service Worker ---
+let deferredInstallPrompt = null;
+let screenWakeLock = null;
+let wakeLockWanted = false;
+
+async function acquireWakeLock() {
+  if (!wakeLockWanted || typeof navigator === 'undefined' || !('wakeLock' in navigator)) {
+    return;
+  }
+  try {
+    screenWakeLock = await navigator.wakeLock.request('screen');
+    screenWakeLock.addEventListener('release', () => {
+      screenWakeLock = null;
+      updateWakeLockButtonUi();
+    });
+    updateWakeLockButtonUi();
+  } catch {
+    wakeLockWanted = false;
+    updateWakeLockButtonUi();
+    showAlert('Screen Wake Lock is not supported or was blocked by battery saver on this device.');
+  }
+}
+
+function updateWakeLockButtonUi() {
+  const btn = $('btn-wakelock-toggle');
+  if (!btn) return;
+  const active = Boolean(screenWakeLock);
+  btn.setAttribute('aria-pressed', String(active));
+  btn.classList.toggle('awake-on', active);
+  $('wakelock-label').textContent = active ? 'Awake On' : 'Keep Awake';
+}
+
+function initPixelFeaturesAndShortcuts() {
+  // Register offline-resilient Service Worker
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
+
+  // Hide "Pixel App" install pill when already running inside standalone Pixel TWA / WebAPK
+  const isStandalone =
+    window.matchMedia?.('(display-mode: standalone)')?.matches ||
+    urlParams.get('source') === 'pixel_app' ||
+    urlParams.get('source') === 'pixel_pwa';
+  if (isStandalone) {
+    $('btn-open-pixel-app')?.classList.add('hidden');
+  }
+
+  $('btn-open-pixel-app')?.addEventListener('click', () => {
+    $('modal-pixel').classList.remove('hidden');
+  });
+  $('btn-close-pixel')?.addEventListener('click', () => {
+    $('modal-pixel').classList.add('hidden');
+  });
+
+  // Capture Chrome on Pixel native WebAPK install prompt
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    $('btn-pwa-direct-install')?.classList.remove('hidden');
+  });
+
+  $('btn-pwa-direct-install')?.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try {
+      await deferredInstallPrompt.userChoice;
+    } catch {
+      // Ignored
+    }
+    deferredInstallPrompt = null;
+    $('btn-pwa-direct-install')?.classList.add('hidden');
+  });
+
+  // Sideline Screen Wake Lock toggle (keeps Pixel screen awake between downs)
+  $('btn-wakelock-toggle')?.addEventListener('click', async () => {
+    if (screenWakeLock) {
+      wakeLockWanted = false;
+      try {
+        await screenWakeLock.release();
+      } catch {
+        // Ignored
+      }
+      screenWakeLock = null;
+      updateWakeLockButtonUi();
+    } else {
+      wakeLockWanted = true;
+      await acquireWakeLock();
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (wakeLockWanted && document.visibilityState === 'visible' && !screenWakeLock) {
+      acquireWakeLock();
+    }
+  });
+
+  // Handle Pixel Launcher long-press shortcuts & QR deep-link (?view=, ?action=directory, ?install=pixel)
+  const shortcutView = urlParams.get('view');
+  if (shortcutView && ['scoreboard', 'roster', 'games', 'rules'].includes(shortcutView)) {
+    switchActiveView(shortcutView);
+  }
+  if (urlParams.get('action') === 'directory') {
+    openDirectoryModal();
+  }
+  if (urlParams.get('install') === 'pixel') {
+    $('modal-pixel').classList.remove('hidden');
+  }
+}
+
+initEventListeners();
+renderAll();
+initAuthAndFirestore();
+initPixelFeaturesAndShortcuts();
