@@ -2924,10 +2924,27 @@ function updateWakeLockButtonUi() {
 }
 
 function initPixelFeaturesAndShortcuts() {
-  // Register offline-resilient Service Worker
+  // Register offline-resilient Service Worker with automatic background update checks
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    let refreshingSw = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshingSw) return;
+      refreshingSw = true;
+      if (!clockRunning && !playClockRunning) {
+        window.location.reload();
+      }
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then((reg) => {
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+              reg.update().catch(() => {});
+            }
+          });
+        })
+        .catch(() => {});
     });
   }
 

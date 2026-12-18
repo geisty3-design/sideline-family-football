@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -32,6 +33,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -42,12 +44,16 @@ import java.util.Map;
  * 100% Standalone Native Android 18 Pixel Scorekeeper Activity.
  * Zero WebView, zero Chrome dependency, offline-first SQLite storage, custom Canvas Gridiron field,
  * dynamic team-reactive multi-stop mesh shaders, PCM referee whistle + Pixel haptics,
- * and live HTTPS NFL & NCAA (D1-D3) roster importer.
+ * live HTTPS NFL & NCAA (D1-D3) roster importer, and GitHub Releases OTA Auto-Updater.
  */
 public class MainActivity extends Activity {
 
     private static final String PREFS_NAME = "sideline_native_prefs";
     private static final String KEY_THEME_MODE = "theme_mode"; // "auto" | "day" | "night"
+    private static final String KEY_UPDATE_REPO = "updateRepoSlug";
+
+    private static final int GOLD_BANNER_BG = 0xFFF5B324;
+    private static final int GOLD_BANNER_FG = 0xFF14221B;
 
     private static final String[] TEAM_COLOR_PALETTE = {
         "#C44D21", "#1B5E3A", "#0E4D92", "#B31B1B", "#D97706",
@@ -57,7 +63,17 @@ public class MainActivity extends Activity {
     private SidelineDatabaseHelper dbHelper;
     private SoundHapticsEngine soundEngine;
     private EspnRosterClient rosterClient;
+    private AppUpdater appUpdater;
     private SharedPreferences prefs;
+
+    // GitHub Releases OTA Auto-Updater state (matching Geist Command Center)
+    private boolean otaChecking = false;
+    private boolean otaDownloading = false;
+    private int otaDownloadProgress = 0;
+    private String otaStatusMessage = "";
+    private AppUpdater.ReleaseUpdateInfo latestUpdateInfo = null;
+    private File pendingInstallApkFile = null;
+    private Runnable activeOtaSheetRefresher = null;
 
     private UiTheme theme;
     private GameState game;
@@ -154,6 +170,7 @@ public class MainActivity extends Activity {
         dbHelper = new SidelineDatabaseHelper(this);
         soundEngine = new SoundHapticsEngine(this);
         rosterClient = new EspnRosterClient();
+        appUpdater = new AppUpdater();
 
         theme = new UiTheme(resolveIsNightMode());
 
@@ -167,6 +184,26 @@ public class MainActivity extends Activity {
         buildRootScaffold();
         handleShortcutIntent(getIntent());
         renderAllChromeAndContent();
+
+        // Auto-check GitHub Releases silently on launch (just like Geist Command Center)
+        String savedRepo = getSavedUpdateRepoSlug();
+        if (savedRepo.contains("/")) {
+            checkForAppUpdate(savedRepo, true);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingInstallApkFile != null
+                && pendingInstallApkFile.isFile()
+                && (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) {
+            File apk = pendingInstallApkFile;
+            pendingInstallApkFile = null;
+            otaStatusMessage = "Opening Android installer...";
+            notifyOtaUiChanged();
+            AppUpdater.promptInstallApk(this, apk);
+        }
     }
 
     @Override
@@ -365,17 +402,21 @@ public class MainActivity extends Activity {
 
         LinearLayout titleCol = new LinearLayout(this);
         titleCol.setOrientation(LinearLayout.VERTICAL);
-        TextView title = makeText("Sideline Family", 17f, theme.textPrimary, true);
-        TextView sub = makeText("Android 18 Native • Offline SQLite", 11f, theme.textSecondary, false);
+        TextView title = makeText("Sideline Family", 16.5f, theme.textPrimary, true);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        TextView sub = makeText(
+                "Gridiron · v" + getInstalledVersionName(), 11f, theme.textSecondary, false);
+        sub.setSingleLine(true);
         titleCol.addView(title);
         titleCol.addView(sub);
         row1.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Quick action pills: Awake, Whistle, Day/Night, Share
+        // Quick action pills: Wake Lock, Whistle, OTA Auto-Update, Day/Night, Share
         row1.addView(makeTopChip(
-                keepScreenAwake ? "☀ Awake" : "☀",
+                "🔆",
                 keepScreenAwake ? theme.secondaryContainer : theme.glassTileBg,
-                keepScreenAwake ? theme.onSecondaryContainer : theme.textPrimary,
+                keepScreenAwake ? theme.onSecondaryContainer : theme.textSecondary,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -385,12 +426,13 @@ public class MainActivity extends Activity {
                             toast("Screen Wake Lock enabled for sideline scoring");
                         } else {
                             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                            toast("Screen Wake Lock off");
                         }
                         renderTopAppBar();
                     }
                 }));
 
-        row1.addView(spaceH(6));
+        row1.addView(spaceH(5));
 
         boolean snd = soundEngine.isEnabled();
         row1.addView(makeTopChip(
@@ -406,7 +448,21 @@ public class MainActivity extends Activity {
                     }
                 }));
 
-        row1.addView(spaceH(6));
+        row1.addView(spaceH(5));
+
+        boolean hasNewerOta = latestUpdateInfo != null && latestUpdateInfo.isNewer;
+        row1.addView(makeTopChip(
+                hasNewerOta ? "⬇•" : "⬇",
+                hasNewerOta ? GOLD_BANNER_BG : theme.glassTileBg,
+                hasNewerOta ? GOLD_BANNER_FG : theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showOtaUpdateSheet();
+                    }
+                }));
+
+        row1.addView(spaceH(5));
 
         row1.addView(makeTopChip(
                 theme.isNight ? "☀" : "🌙",
@@ -419,7 +475,7 @@ public class MainActivity extends Activity {
                     }
                 }));
 
-        row1.addView(spaceH(6));
+        row1.addView(spaceH(5));
 
         row1.addView(makeTopChip(
                 "Share",
@@ -433,6 +489,38 @@ public class MainActivity extends Activity {
                 }));
 
         topBarContainer.addView(row1);
+
+        // Floating Gold Capsule Update Banner when GitHub Release is newer (Geist Command Center parity)
+        if (hasNewerOta) {
+            LinearLayout banner = new LinearLayout(this);
+            banner.setOrientation(LinearLayout.HORIZONTAL);
+            banner.setGravity(Gravity.CENTER_VERTICAL);
+            banner.setPadding(dp(16), dp(9), dp(16), dp(9));
+            banner.setBackground(UiTheme.roundedShape(
+                    this, GOLD_BANNER_BG, 999f, 0x3314221B, 1f));
+
+            TextView leftTxt = makeText(
+                    "⬇  Update " + latestUpdateInfo.tagName + " ready to install",
+                    12.5f, GOLD_BANNER_FG, true);
+            banner.addView(leftTxt, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView rightTxt = makeText("Install →", 12.5f, GOLD_BANNER_FG, true);
+            banner.addView(rightTxt);
+
+            banner.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showOtaUpdateSheet();
+                }
+            });
+            UiTheme.attachSpringPress(banner);
+
+            LinearLayout.LayoutParams bannerLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bannerLp.topMargin = dp(8);
+            topBarContainer.addView(banner, bannerLp);
+        }
 
         // Android 18 Live Updates Capsule (shown when clock is running or off Scoreboard tab)
         liveUpdatesPill = makeText("", 12f, theme.bugText, true);
@@ -3045,4 +3133,325 @@ public class MainActivity extends Activity {
     private void toast(String msg) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
+
+    // =========================================================================
+    // GITHUB RELEASES OTA AUTO-UPDATER (GEIST COMMAND CENTER PARITY)
+    // =========================================================================
+    private String getSavedUpdateRepoSlug() {
+        String raw = (prefs != null) ? prefs.getString(KEY_UPDATE_REPO, "") : "";
+        if (raw == null || raw.trim().isEmpty()) {
+            return AppUpdater.DEFAULT_REPO;
+        }
+        return raw.trim();
+    }
+
+    private void saveUpdateRepoSlug(String slug) {
+        if (prefs == null || slug == null) return;
+        String clean = AppUpdater.normalizeRepoSlug(slug);
+        if (!clean.isEmpty()) {
+            prefs.edit().putString(KEY_UPDATE_REPO, clean).apply();
+        }
+    }
+
+    private String getInstalledVersionName() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (pi != null && pi.versionName != null && !pi.versionName.isEmpty()) {
+                return pi.versionName;
+            }
+        } catch (Throwable ignored) {
+        }
+        return "3.1.0";
+    }
+
+    @SuppressWarnings("deprecation")
+    private long getInstalledVersionCode() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (pi != null) {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    return pi.getLongVersionCode();
+                }
+                return pi.versionCode;
+            }
+        } catch (Throwable ignored) {
+        }
+        return 6L;
+    }
+
+    private void notifyOtaUiChanged() {
+        if (isFinishing()) return;
+        renderTopAppBar();
+        if (activeOtaSheetRefresher != null) {
+            activeOtaSheetRefresher.run();
+        }
+    }
+
+    private void checkForAppUpdate(String repoSlug, final boolean silent) {
+        if (otaChecking || appUpdater == null) return;
+        final String cleanSlug = AppUpdater.normalizeRepoSlug(
+                (repoSlug == null || repoSlug.trim().isEmpty())
+                        ? getSavedUpdateRepoSlug()
+                        : repoSlug);
+        if (!cleanSlug.isEmpty()) {
+            saveUpdateRepoSlug(cleanSlug);
+        }
+
+        otaChecking = true;
+        otaStatusMessage = silent ? "" : "Checking GitHub Releases...";
+        notifyOtaUiChanged();
+
+        final String currentVer = getInstalledVersionName();
+        appUpdater.checkLatestRelease(cleanSlug, currentVer, new AppUpdater.CheckCallback() {
+            @Override
+            public void onSuccess(AppUpdater.ReleaseUpdateInfo info) {
+                otaChecking = false;
+                latestUpdateInfo = info;
+                String msg = info.isNewer
+                        ? ("Update " + info.tagName + " is ready to install!")
+                        : ("You're on the latest version (v" + currentVer + ").");
+                otaStatusMessage = (silent && !info.isNewer) ? "" : msg;
+                notifyOtaUiChanged();
+            }
+
+            @Override
+            public void onError(String message) {
+                otaChecking = false;
+                otaStatusMessage = silent ? "" : message;
+                notifyOtaUiChanged();
+            }
+        });
+    }
+
+    private void downloadAndInstallUpdate(String downloadUrl) {
+        if (otaDownloading || appUpdater == null) return;
+        otaDownloading = true;
+        otaDownloadProgress = 0;
+        otaStatusMessage = "Downloading signed Pixel update APK...";
+        notifyOtaUiChanged();
+
+        appUpdater.downloadApkToCache(this, downloadUrl, new AppUpdater.DownloadCallback() {
+            @Override
+            public void onProgress(int percent) {
+                otaDownloadProgress = percent;
+                if (activeOtaSheetRefresher != null && !isFinishing()) {
+                    activeOtaSheetRefresher.run();
+                }
+            }
+
+            @Override
+            public void onSuccess(File apkFile) {
+                otaDownloading = false;
+                otaDownloadProgress = 100;
+                boolean launched = AppUpdater.promptInstallApk(MainActivity.this, apkFile);
+                if (launched) {
+                    pendingInstallApkFile = null;
+                    otaStatusMessage = "Opening Android installer...";
+                } else {
+                    pendingInstallApkFile = apkFile;
+                    otaStatusMessage =
+                            "Enable 'Allow from this source' for Sideline Family, then tap Back to finish installing.";
+                }
+                notifyOtaUiChanged();
+            }
+
+            @Override
+            public void onError(String message) {
+                otaDownloading = false;
+                otaStatusMessage = message;
+                notifyOtaUiChanged();
+            }
+        });
+    }
+
+    private void showOtaUpdateSheet() {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        body.addView(makeText("OTA Auto-Update", 18.5f, theme.textPrimary, true));
+        body.addView(spaceV(8));
+
+        // Monospace installed version capsule (just like Geist Command Center)
+        TextView installedBadge = makeText(
+                "Installed: v" + getInstalledVersionName() + " (Build " + getInstalledVersionCode() + ")",
+                12f, theme.onSecondaryContainer, true);
+        installedBadge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        installedBadge.setPadding(dp(12), dp(6), dp(12), dp(6));
+        installedBadge.setBackground(UiTheme.roundedShape(
+                this, theme.secondaryContainer, 999f, theme.glassRimStroke, 1f));
+        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        body.addView(installedBadge, badgeLp);
+
+        body.addView(spaceV(10));
+        body.addView(makeText(
+                "Checks GitHub Releases automatically on launch and installs signed Pixel updates in-place while preserving your offline SQLite games & family rosters.",
+                12.5f, theme.textSecondary, false));
+        body.addView(spaceV(12));
+
+        body.addView(makeText("GitHub Repo (owner/repo)", 11.5f, theme.textSecondary, true));
+        body.addView(spaceV(4));
+        final EditText etRepo = makeInput(AppUpdater.DEFAULT_REPO);
+        etRepo.setText(getSavedUpdateRepoSlug());
+        body.addView(etRepo);
+
+        body.addView(spaceV(10));
+
+        // Dynamic status container rebuilt cleanly whenever OTA state or progress ticks
+        final LinearLayout dynamicBox = new LinearLayout(this);
+        dynamicBox.setOrientation(LinearLayout.VERTICAL);
+        body.addView(dynamicBox);
+
+        body.addView(spaceV(12));
+
+        // Bottom action buttons: Check Updates + Close
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        final TextView btnCheck = makeText("Check Updates", 13.5f, theme.onPrimary, true);
+        btnCheck.setGravity(Gravity.CENTER);
+        btnCheck.setMinHeight(dp(44));
+        btnCheck.setPadding(dp(16), dp(10), dp(16), dp(10));
+        btnCheck.setBackground(UiTheme.roundedShape(this, theme.primary, 999f, 0, 0f));
+        btnCheck.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (otaChecking || otaDownloading) return;
+                String slug = etRepo.getText().toString().trim();
+                saveUpdateRepoSlug(slug);
+                checkForAppUpdate(slug, false);
+            }
+        });
+        UiTheme.attachSpringPress(btnCheck);
+        actionRow.addView(btnCheck, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        actionRow.addView(spaceH(8));
+
+        TextView btnClose = makeText("Close", 13.5f, theme.textPrimary, true);
+        btnClose.setGravity(Gravity.CENTER);
+        btnClose.setMinHeight(dp(44));
+        btnClose.setPadding(dp(18), dp(10), dp(18), dp(10));
+        btnClose.setBackground(UiTheme.roundedShape(
+                this, theme.glassTileBg, 999f, theme.glassRimStroke, 1f));
+        btnClose.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                saveUpdateRepoSlug(etRepo.getText().toString().trim());
+                dlg.dismiss();
+            }
+        });
+        UiTheme.attachSpringPress(btnClose);
+        actionRow.addView(btnClose);
+
+        body.addView(actionRow);
+
+        final Runnable refreshSheet = new Runnable() {
+            @Override
+            public void run() {
+                dynamicBox.removeAllViews();
+                btnCheck.setText(otaChecking ? "Checking..." : "Check Updates");
+                btnCheck.setAlpha((otaChecking || otaDownloading) ? 0.55f : 1.0f);
+
+                if (otaStatusMessage != null && !otaStatusMessage.isEmpty()) {
+                    TextView statusCard = makeText(otaStatusMessage, 12.5f, theme.textPrimary, false);
+                    statusCard.setPadding(dp(12), dp(10), dp(12), dp(10));
+                    statusCard.setBackground(UiTheme.roundedShape(
+                            MainActivity.this, theme.glassTileBg, 16f, theme.glassRimStroke, 1f));
+                    dynamicBox.addView(statusCard);
+                    dynamicBox.addView(spaceV(8));
+                }
+
+                if (otaDownloading) {
+                    android.widget.ProgressBar bar = new android.widget.ProgressBar(
+                            MainActivity.this, null, android.R.attr.progressBarStyleHorizontal);
+                    bar.setMax(100);
+                    bar.setProgress(otaDownloadProgress);
+                    dynamicBox.addView(bar, new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, dp(12)));
+                    dynamicBox.addView(spaceV(4));
+                    dynamicBox.addView(makeText(
+                            otaDownloadProgress + "% downloaded",
+                            11.5f, theme.textSecondary, true));
+                    dynamicBox.addView(spaceV(8));
+                }
+
+                final AppUpdater.ReleaseUpdateInfo latest = latestUpdateInfo;
+                if (latest != null && latest.releaseNotes != null && !latest.releaseNotes.isEmpty()
+                        && latest.isNewer) {
+                    TextView notesTv = makeText(
+                            "Release Notes (" + latest.tagName + "):\n" + latest.releaseNotes,
+                            11.5f, theme.textSecondary, false);
+                    notesTv.setPadding(dp(12), dp(9), dp(12), dp(9));
+                    notesTv.setBackground(UiTheme.roundedShape(
+                            MainActivity.this, theme.surfaceBg, 14f, theme.glassRimStroke, 1f));
+                    dynamicBox.addView(notesTv);
+                    dynamicBox.addView(spaceV(10));
+                }
+
+                if (latest != null && latest.isNewer
+                        && latest.apkDownloadUrl != null && !latest.apkDownloadUrl.isEmpty()) {
+                    TextView btnInstall = makeText(
+                            otaDownloading
+                                    ? ("Downloading " + latest.tagName + "...")
+                                    : ("⬇  Download & Install " + latest.tagName),
+                            14f, GOLD_BANNER_FG, true);
+                    btnInstall.setGravity(Gravity.CENTER);
+                    btnInstall.setMinHeight(dp(46));
+                    btnInstall.setPadding(dp(16), dp(11), dp(16), dp(11));
+                    btnInstall.setBackground(UiTheme.roundedShape(
+                            MainActivity.this, GOLD_BANNER_BG, 999f, 0x3314221B, 1f));
+                    btnInstall.setAlpha(otaDownloading ? 0.6f : 1.0f);
+                    btnInstall.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            if (!otaDownloading) {
+                                downloadAndInstallUpdate(latest.apkDownloadUrl);
+                            }
+                        }
+                    });
+                    UiTheme.attachSpringPress(btnInstall);
+                    dynamicBox.addView(btnInstall);
+                } else if (pendingInstallApkFile != null && pendingInstallApkFile.isFile()) {
+                    TextView btnResume = makeText(
+                            "Finish Installing Downloaded Update",
+                            13.5f, GOLD_BANNER_FG, true);
+                    btnResume.setGravity(Gravity.CENTER);
+                    btnResume.setMinHeight(dp(44));
+                    btnResume.setPadding(dp(16), dp(10), dp(16), dp(10));
+                    btnResume.setBackground(UiTheme.roundedShape(
+                            MainActivity.this, GOLD_BANNER_BG, 999f, 0x3314221B, 1f));
+                    btnResume.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            if (pendingInstallApkFile != null) {
+                                AppUpdater.promptInstallApk(MainActivity.this, pendingInstallApkFile);
+                            }
+                        }
+                    });
+                    UiTheme.attachSpringPress(btnResume);
+                    dynamicBox.addView(btnResume);
+                }
+            }
+        };
+
+        activeOtaSheetRefresher = refreshSheet;
+        dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(android.content.DialogInterface dialog) {
+                if (activeOtaSheetRefresher == refreshSheet) {
+                    activeOtaSheetRefresher = null;
+                }
+            }
+        });
+
+        refreshSheet.run();
+        if (latestUpdateInfo == null && !otaChecking) {
+            checkForAppUpdate(etRepo.getText().toString().trim(), false);
+        }
+        dlg.show();
+    }
 }
+

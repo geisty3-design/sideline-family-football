@@ -1,0 +1,51 @@
+name: Build & Publish Android Release (OTA Auto-Updater APK)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag (e.g. v3.1.0)"
+        required: true
+        default: "v3.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Prepare Signed Pixel Release APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
+            mkdir -p android-pixel/keystore
+            printf '%s' "$KEYSTORE_B64" | base64 -d > android-pixel/keystore/sideline-pixel.jks
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" >/dev/null
+            SIDELINE_KEYSTORE_PASS="$KEYSTORE_PASS" bash android-pixel/build_pixel_apk.sh
+          fi
+          cp public/downloads/SidelineFamily-Pixel.apk SidelineFamily-Pixel.apk
+          ls -lh SidelineFamily-Pixel.apk
+
+      - name: Publish GitHub Release Asset for In-App OTA Auto-Updater
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name }}
+          name: "Sideline Family ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name }}"
+          generate_release_notes: true
+          files: |
+            SidelineFamily-Pixel.apk
