@@ -3,13 +3,14 @@
 **Sideline Family** is a full-featured American Football scorekeeper, official rulebook & penalty enforcer, live NFL & NCAA (D1–D3) roster importer, and **Android 18** native Google Pixel app designed for families from Saturday morning Youth Flag Football all the way up to Sunday Pro NFL.
 
 - **Live Web App:** https://sideline-family-football-160011858577.us-east1.run.app
-- **Google Pixel Installer (`v2.2`):** https://sideline-family-football-160011858577.us-east1.run.app/?install=pixel
+- **Google Pixel Installer (`v3.0.0` Native):** https://sideline-family-football-160011858577.us-east1.run.app/?install=pixel
+- **GitHub Releases (`SidelineFamily-Pixel.apk`):** https://github.com/geisty3-design/sideline-family-football/releases
 
 ---
 
 ## Features
 
-- **12 Complete Official Football Rulebooks (`src/presets.js`):**
+- **12 Complete Official Football Rulebooks (`src/presets.js` & `FootballRulesEngine.java`):**
   1. **Youth Flag (5v5)** — NFL FLAG / USA Football (50-yd field, 5-yd No-Run Zones, 7-yd Rusher Blitz line, 7s pass clock, 1pt/2pt conversions, shootout OT)
   2. **Olympic / Adult Flag** — IFAF / LA28 Olympic Flag rules (guaranteed OT possessions + 2OT sudden-death 2-pt try)
   3. **Youth Tackle / Pee Wee** — Pop Warner & AYF (2-point kicked PATs, 1-point run/pass tries, running-clock mercy alert)
@@ -23,11 +24,13 @@
   11. **Backyard / Turkey Bowl** — 5-Mississippi rush timer, configurable 2-completion or midfield first downs & next-score-wins OT
   12. **Pro (NFL)** — Official NFL scoring, spot-foul Defensive Pass Interference, Dynamic Kickoff & Playoff/Regular-Season guaranteed-possession overtime engine
 - **Official Penalty Flag Enforcer:** Division-specific foul catalogs with automatic yardage, half-distance-to-goal math, loss-of-down, automatic first downs, end-zone intentional-grounding safeties, and declined-penalty logging.
-- **Live Pro (NFL) & NCAA D1–D3 Roster Importer (`server.js`, `src/rostersApi.js`, `src/d2Schools.js`):** Browse all 32 NFL franchises and 750+ NCAA Division I (FBS & FCS), Division II, and Division III football programs to load live rosters, jersey numbers, positions, and team colors—plus a paste parser for small-college athletics roster tables.
-- **Android 18 Spatial Frosted Glass UI & Native Pixel App (`android-pixel/`):**
-  - Dynamic team-color multi-stop mesh shaders, directional progressive blur veils, floating frosted-glass capsule dock, top-bar Live Updates score/clock pill, and thumb swipe-to-dismiss bottom sheets.
-  - Native signed Trusted Web Activity (`com.sidelinefamily.football`) compiled against Android SDK 36 with Material You monochrome/adaptive launcher icons, home-screen shortcuts, Web Audio referee whistle + Pixel haptics, Screen Wake Lock, and offline Service Worker app-shell caching.
-- **Family Cloud Sync & Live Spectator Links (`src/firebase.js`, `firestore.rules`):** Google Sign-In, real-time scoreboard & family athlete sync, 1-tap group-text box-score recaps, and read-only live family spectator links.
+- **Live Pro (NFL) & NCAA D1–D3 Roster Importer (`EspnRosterClient.java`, `server.js`, `src/rostersApi.js`):** Browse all 32 NFL franchises and 750+ NCAA Division I (FBS & FCS), Division II, and Division III football programs to load live rosters, jersey numbers, positions, and team colors—plus a paste parser for small-college athletics roster tables.
+- **100% Standalone Native Android 18 Google Pixel App (`android-pixel/src/main/java/com/sidelinefamily/football/`):**
+  - Compiled directly to native Dalvik DEX bytecode (`v3.0.0`, SDK 36) with **zero Chrome or WebView dependency**.
+  - Custom interactive native `Canvas` Gridiron turf view (`GridironFieldView.java`) with touch/drag ball spotting, Flag 5-yd No-Run Zones, dashed 7-yd Rusher Blitz marker, and glowing 1st-down line-to-gain.
+  - Dynamic team-reactive multi-stop `RadialGradient` ambient mesh shader (`AmbientMeshView.java`), translucent frosted-glass cards with 1dp specular rims (`UiTheme.java`), Live Updates top-bar pill, floating capsule bottom dock, and 120Hz spring physics (`MainActivity.java`).
+  - Offline-first on-device **SQLite** database (`SidelineDatabaseHelper.java`) for instant sideline autosave, archived matchups, and family player rosters, plus 16-bit PCM `AudioTrack` referee whistle/horn synthesis and Pixel `VibrationEffect` haptics (`SoundHapticsEngine.java`).
+- **Companion Web App & Family Cloud Sync (`src/firebase.js`, `firestore.rules`):** Android 18 Progressive Blur & Frosted Glass web experience with Google Sign-In, real-time Firestore scoreboard sync, 1-tap group-text box-score recaps, and live family spectator links.
 
 ---
 

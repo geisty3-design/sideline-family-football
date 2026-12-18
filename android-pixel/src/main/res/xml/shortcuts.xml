@@ -9,7 +9,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.sidelinefamily.football"
-            android:targetClass="com.sidelinefamily.football.LauncherActivity"
+            android:targetClass="com.sidelinefamily.football.MainActivity"
             android:data="https://sideline-family-football-160011858577.us-east1.run.app/?view=scoreboard" />
     </shortcut>
     <shortcut
@@ -21,7 +21,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.sidelinefamily.football"
-            android:targetClass="com.sidelinefamily.football.LauncherActivity"
+            android:targetClass="com.sidelinefamily.football.MainActivity"
             android:data="https://sideline-family-football-160011858577.us-east1.run.app/?action=directory" />
     </shortcut>
     <shortcut
@@ -33,7 +33,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.sidelinefamily.football"
-            android:targetClass="com.sidelinefamily.football.LauncherActivity"
+            android:targetClass="com.sidelinefamily.football.MainActivity"
             android:data="https://sideline-family-football-160011858577.us-east1.run.app/?view=games" />
     </shortcut>
 </shortcuts>

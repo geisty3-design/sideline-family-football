@@ -120,20 +120,7 @@ write_png(f"{root}/android-pixel/src/main/res/mipmap-xxxhdpi/ic_launcher_round.p
 print("Generated 192x192 and 512x512 PWA & Android launcher PNG icons.")
 PYEOF
 
-# 2. Generate AIDL Java interfaces (one aidl invocation per interface file)
-"${BUILD_TOOLS}/aidl" \
-  -I"${APP_DIR}/src/main/aidl" \
-  -p"${SDK_DIR}/platforms/android-36/framework.aidl" \
-  -o"${BUILD_DIR}/gen" \
-  "${APP_DIR}/src/main/aidl/android/support/customtabs/ICustomTabsCallback.aidl"
-
-"${BUILD_TOOLS}/aidl" \
-  -I"${APP_DIR}/src/main/aidl" \
-  -p"${SDK_DIR}/platforms/android-36/framework.aidl" \
-  -o"${BUILD_DIR}/gen" \
-  "${APP_DIR}/src/main/aidl/android/support/customtabs/ICustomTabsService.aidl"
-
-# 3. Compile & Link Android resources with aapt2
+# 2. Compile & Link Android resources with aapt2
 "${BUILD_TOOLS}/aapt2" compile \
   --dir "${APP_DIR}/src/main/res" \
   -o "${BUILD_DIR}/compiled_res/resources.zip"
@@ -200,6 +187,7 @@ FINAL_APK="${ROOT_DIR}/public/downloads/SidelineFamily-Pixel.apk"
   --v3-signing-enabled true \
   --out "${FINAL_APK}" \
   "${BUILD_DIR}/aligned.apk"
+rm -f "${FINAL_APK}.idsig"
 
 # 8. Extract exact SHA-256 certificate fingerprint and write Digital Asset Links
 CERT_INFO=$("${BUILD_TOOLS}/apksigner" verify --verbose --print-certs "${FINAL_APK}")
