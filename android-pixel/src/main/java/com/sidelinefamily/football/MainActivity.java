@@ -761,6 +761,18 @@ public class MainActivity extends Activity {
         metaRow.setGravity(Gravity.CENTER_VERTICAL);
 
         metaRow.addView(makePillButton(
+                "🏈 BAYFL Youth",
+                BayflLeagueManager.isBayflLevel(game.levelId) ? theme.primary : theme.primaryContainer,
+                BayflLeagueManager.isBayflLevel(game.levelId) ? theme.onPrimary : theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showBayflYouthHubSheet();
+                    }
+                }));
+        metaRow.addView(spaceH(7));
+
+        metaRow.addView(makePillButton(
                 "🎙 Voice Play",
                 GOLD_BANNER_BG,
                 GOLD_BANNER_FG,
@@ -854,6 +866,66 @@ public class MainActivity extends Activity {
         contentColumn.addView(metaScroll);
         contentColumn.addView(spaceV(10));
 
+        if (BayflLeagueManager.isBayflLevel(game.levelId)) {
+            BayflLeagueManager.BayflDivisionMeta bMeta = findBayflDivisionMeta(game.levelId);
+            String seasonYr = BayflLeagueManager.getSeasonYear(this);
+            boolean playoffOt = BayflLeagueManager.isPlayoffOvertimeEnabled(this);
+
+            LinearLayout bayflBar = new LinearLayout(this);
+            bayflBar.setOrientation(LinearLayout.VERTICAL);
+            bayflBar.setPadding(dp(12), dp(9), dp(12), dp(9));
+            bayflBar.setBackground(UiTheme.roundedShape(
+                    this, theme.glassCardBg, 20f, theme.glassRimStroke, 1f));
+
+            LinearLayout topLine = new LinearLayout(this);
+            topLine.setOrientation(LinearLayout.HORIZONTAL);
+            topLine.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView badgeTv = makeText(
+                    "🏈 " + seasonYr + " BAYFL • " + (bMeta != null ? bMeta.badge : lvl.shortName),
+                    12.5f, theme.textPrimary, true);
+            topLine.addView(badgeTv, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            if (!"bayfl_flag".equals(game.levelId)) {
+                topLine.addView(makeTopChip(
+                        playoffOt ? "Playoff OT: ON" : "Reg Season (Ties)",
+                        playoffOt ? GOLD_BANNER_BG : theme.glassTileBg,
+                        playoffOt ? GOLD_BANNER_FG : theme.textSecondary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                boolean next = !BayflLeagueManager.isPlayoffOvertimeEnabled(MainActivity.this);
+                                BayflLeagueManager.setPlayoffOvertimeEnabled(MainActivity.this, next);
+                                soundEngine.triggerTick();
+                                toast(next
+                                        ? "BAYFL Playoffs / Championship Mode: PIAA 10-Yd Overtime enabled"
+                                        : "BAYFL Regular Season Mode: Ties stand (+1 Standings Pt)");
+                                renderCurrentTab();
+                            }
+                        }));
+                topLine.addView(spaceH(6));
+            }
+
+            topLine.addView(makeTopChip("Clubs & " + seasonYr, theme.secondaryContainer, theme.onSecondaryContainer,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            showBayflYouthHubSheet();
+                        }
+                    }));
+            bayflBar.addView(topLine);
+
+            if (bMeta != null) {
+                bayflBar.addView(spaceV(4));
+                bayflBar.addView(makeText(
+                        bMeta.coachesAndBlitz + " • " + bMeta.ballAndPunt,
+                        11f, theme.textSecondary, false));
+            }
+            contentColumn.addView(bayflBar);
+            contentColumn.addView(spaceV(10));
+        }
+
         if (liveEspnSyncActive && !liveEspnEventId.isEmpty()) {
             LinearLayout syncBar = new LinearLayout(this);
             syncBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -935,9 +1007,12 @@ public class MainActivity extends Activity {
         statusRow.setGravity(Gravity.CENTER);
         statusRow.addView(makeText(game.getPeriodFullLabel(), 13f, theme.bugText, true));
         int diff = Math.abs(game.awayScore - game.homeScore);
-        if (lvl.mercyDiff > 0 && diff >= lvl.mercyDiff) {
+        if (isMercyRunningClockActive(lvl)) {
             statusRow.addView(spaceH(8));
-            TextView mercy = makeText("RUNNING CLOCK", 10.5f, theme.bugLedGold, true);
+            String mercyTxt = (BayflLeagueManager.isBayflLevel(lvl.id) && diff >= 35)
+                    ? "35+ PIAA MERCY"
+                    : (BayflLeagueManager.isBayflLevel(lvl.id) ? "22+ MERCY CLOCK" : "RUNNING CLOCK");
+            TextView mercy = makeText(mercyTxt, 10.5f, theme.bugLedGold, true);
             mercy.setPadding(dp(8), dp(2), dp(8), dp(2));
             mercy.setBackground(UiTheme.roundedShape(this, 0x33FCC934, 999f, 0, 0f));
             statusRow.addView(mercy);
@@ -1701,19 +1776,34 @@ public class MainActivity extends Activity {
             }
         }));
         qpRow.addView(spaceH(5));
-        qpRow.addView(makeTopChip("Punt 🏈", theme.secondaryContainer, theme.onSecondaryContainer, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                executePuntTurnoverPlay(35);
-            }
-        }));
+        qpRow.addView(makeTopChip(
+                "bayfl_flag".equals(game.levelId) ? "Coach Punt (30y) 🏈" : "Punt 🏈",
+                theme.secondaryContainer, theme.onSecondaryContainer, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        executePuntTurnoverPlay(35);
+                    }
+                }));
         qpRow.addView(spaceH(5));
-        qpRow.addView(makeTopChip("INT / Fumble ⇄", theme.tertiaryContainer, theme.onTertiaryContainer, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                executeInstantTurnoverPlay("Turnover (INT / Fumble)");
-            }
-        }));
+        if (BayflLeagueManager.isBayflWalkOff20PuntLevel(game.levelId)) {
+            qpRow.addView(makeTopChip("Walk-Off Punt (+20)", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            executeBayflWalkOff20Punt();
+                        }
+                    }));
+            qpRow.addView(spaceH(5));
+        }
+        qpRow.addView(makeTopChip(
+                "bayfl_flag".equals(game.levelId) ? "Interception ⇄" : "INT / Fumble ⇄",
+                theme.tertiaryContainer, theme.onTertiaryContainer, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        executeInstantTurnoverPlay(
+                                "bayfl_flag".equals(game.levelId) ? "Interception" : "Turnover (INT / Fumble)");
+                    }
+                }));
         qpScroll.addView(qpRow);
         card.addView(qpScroll);
         card.addView(spaceV(8));
@@ -1885,6 +1975,17 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(View v) {
                         showRosterDirectorySheet();
+                    }
+                }));
+        card.addView(spaceV(8));
+        card.addView(makePillButton(
+                "🏈 BAYFL Youth Divisions, 12 Member Clubs & 2027 Editor",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showBayflYouthHubSheet();
                     }
                 }));
         card.addView(spaceV(12));
@@ -2939,12 +3040,20 @@ public class MainActivity extends Activity {
     }
 
     private boolean isMercyRunningClockActive(FootballRulesEngine.LevelSpec lvl) {
-        return lvl.mercyDiff > 0 && Math.abs(game.awayScore - game.homeScore) >= lvl.mercyDiff;
+        if (lvl.mercyDiff <= 0) return false;
+        int diff = Math.abs(game.awayScore - game.homeScore);
+        if (BayflLeagueManager.isBayflLevel(lvl.id)) {
+            return game.period >= 3 && diff >= lvl.mercyDiff;
+        }
+        return diff >= lvl.mercyDiff;
     }
 
     private void pauseClockOnDeadBall(FootballRulesEngine.LevelSpec lvl) {
         playClockRunning = false;
         clockHandler.removeCallbacks(playClockTick);
+        if ("bayfl_flag".equals(lvl.id)) {
+            return; // BAYFL Flag Rule T: running clock on incompletions & out-of-bounds
+        }
         if (sidelineAutopilotEnabled && !isMercyRunningClockActive(lvl)) {
             gameClockRunning = false;
             clockHandler.removeCallbacks(gameClockTick);
@@ -3024,6 +3133,22 @@ public class MainActivity extends Activity {
 
         // End of regulation (or timed NFL OT period)
         if (game.awayScore == game.homeScore && game.period < 8) {
+            if (BayflLeagueManager.isBayflLevel(game.levelId)) {
+                if ("bayfl_flag".equals(game.levelId)) {
+                    finalizeAndAutoArchiveGame("🏆 FINAL — BAYFL Flag Friendly Tie (Rule HH)");
+                    return;
+                }
+                if (!BayflLeagueManager.isPlayoffOvertimeEnabled(this)) {
+                    finalizeAndAutoArchiveGame("🏆 FINAL — BAYFL Regular-Season Tie (+1 Standings Pt)");
+                    return;
+                }
+                startOrAdvanceOvertime();
+                appendSystemLogEntry("⏱ Tied at 0:00 — Auto-Started BAYFL Playoff PIAA 10-Yd Overtime!");
+                dbHelper.saveActiveDraft(game);
+                toast("BAYFL Playoff Tie — PIAA 10-Yard Overtime spotted!");
+                renderAllChromeAndContent();
+                return;
+            }
             startOrAdvanceOvertime();
             appendSystemLogEntry("⏱ Tied at 0:00 — Auto-Started Overtime!");
             dbHelper.saveActiveDraft(game);
@@ -3070,12 +3195,91 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void checkBayflFlagPlayerTdCap(String side, String playerTag) {
+        if (!"bayfl_flag".equals(game.levelId) || playerTag == null || playerTag.trim().isEmpty()) {
+            return;
+        }
+        String halfLabel = game.getPeriodShortLabel(game.period);
+        int tdCount = 0;
+        for (GameState.PlayEntry pe : game.plays) {
+            if (pe != null
+                    && halfLabel.equals(pe.periodLabel)
+                    && side.equals(pe.side)
+                    && pe.points >= 6
+                    && playerTag.equalsIgnoreCase(pe.player)) {
+                tdCount++;
+            }
+        }
+        if (tdCount == 2) {
+            String alertMsg = "⚠ BAYFL Rule BB: " + playerTag + " reached 2 TDs in " + halfLabel
+                    + " — cannot carry/catch past LOS until next half!";
+            appendSystemLogEntry(alertMsg);
+            toast(alertMsg);
+        } else if (tdCount > 2) {
+            toast("🚨 BAYFL Rule BB Cap Exceeded: " + playerTag
+                    + " already had 2 TDs in " + halfLabel + "! Tap Undo if wiped by ref.");
+        }
+    }
+
+    private void handleBayflFlagNoFumbleRule() {
+        pushUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        String offSide = game.possession;
+        String offTeam = "away".equals(offSide) ? game.awayName : game.homeName;
+
+        if (game.down >= 4) {
+            soundEngine.playEvent("whistle");
+            String nextSide = "away".equals(offSide) ? "home" : "away";
+            game.plays.add(0, new GameState.PlayEntry(
+                    game.getPeriodShortLabel(game.period),
+                    GameState.formatClock(game.clockSeconds),
+                    offSide, offTeam, 0,
+                    "BAYFL Rule J: Fumble on 4th Down (Dead at Spot → Turnover on Downs)",
+                    selectedPlayerTag, game.awayScore, game.homeScore));
+            applyBayflFlagTurnoverSpot(offSide, nextSide, lvl);
+            resetPlayClockToLevelDefault(lvl);
+            toast("BAYFL Rule J: 4th-down fumble dead at spot → " + ("away".equals(nextSide) ? game.awayName : game.homeName) + " Ball!");
+        } else {
+            game.down++;
+            soundEngine.triggerTick();
+            game.plays.add(0, new GameState.PlayEntry(
+                    game.getPeriodShortLabel(game.period),
+                    GameState.formatClock(game.clockSeconds),
+                    offSide, offTeam, 0,
+                    "BAYFL Rule J: No Fumbles (Ball Dead at Spot • Offense Retains, Loss of Down)",
+                    selectedPlayerTag, game.awayScore, game.homeScore));
+            resetPlayClockToLevelDefault(lvl);
+            toast("BAYFL Flag Rule J: No fumbles! Offense keeps ball (Down " + game.down + ").");
+        }
+        dbHelper.saveActiveDraft(game);
+        renderAllChromeAndContent();
+    }
+
+    private void applyBayflFlagTurnoverSpot(String prevOffSide, String nextSide, FootballRulesEngine.LevelSpec lvl) {
+        int mid = game.fieldLength / 2;
+        boolean shortOfMidfield = ("away".equals(prevOffSide) && game.ballOn < mid)
+                || ("home".equals(prevOffSide) && game.ballOn > mid);
+        if ("bayfl_flag".equals(lvl.id) && shortOfMidfield) {
+            game.spotNewDrive(nextSide);
+            scoringTargetSide = nextSide;
+        } else {
+            game.possession = nextSide;
+            scoringTargetSide = nextSide;
+            game.down = 1;
+            game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, nextSide);
+        }
+    }
+
     private void recordScoringOrHighlightPlay(String side, int points, String label, boolean isTD) {
         String lowerLbl = label != null ? label.toLowerCase(Locale.US) : "";
         // Smart Autopilot 0-pt highlight chaining (Sack, 1st Down, Interception, Fumble)
         if (points == 0 && sidelineAutopilotEnabled) {
             if (lowerLbl.contains("sack")) {
                 adjustBallYards(-5, false, label);
+                return;
+            }
+            if ("bayfl_flag".equals(game.levelId) && lowerLbl.contains("fumble") && !lowerLbl.contains("int")) {
+                handleBayflFlagNoFumbleRule();
                 return;
             }
             if (lowerLbl.contains("interception") || lowerLbl.contains("fumble")
@@ -3115,6 +3319,10 @@ public class MainActivity extends Activity {
                 game.awayScore,
                 game.homeScore));
 
+        if (isTD) {
+            checkBayflFlagPlayerTdCap(side, selectedPlayerTag);
+        }
+
         if (points == 0 && sidelineAutopilotEnabled && lowerLbl.contains("1st down")) {
             game.down = 1;
             game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
@@ -3140,10 +3348,14 @@ public class MainActivity extends Activity {
                 game.pendingPatSide = side;
             }
         } else if (points > 0) {
-            pauseClockOnDeadBall(lvl);
+            if ("bayfl_flag".equals(lvl.id)) {
+                stopClocks(); // BAYFL Flag Rule T: clock stops after scores
+            } else {
+                pauseClockOnDeadBall(lvl);
+            }
             game.pendingPatSide = null;
             if (game.getOtNumber() == 0) {
-                // After a Safety, the team credited with the +2 Safety receives the free kick!
+                // After a Safety, the team credited with the +2 Safety receives the free kick / own-10 spot!
                 boolean isSafety = lowerLbl.contains("safety");
                 String nextOffense = isSafety ? side : ("away".equals(side) ? "home" : "away");
                 game.spotNewDrive(nextOffense);
@@ -3256,12 +3468,13 @@ public class MainActivity extends Activity {
         pushUndo();
         game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, rawSpot));
 
-        String offTeam = "away".equals(game.possession) ? game.awayName : game.homeName;
+        String offSide = game.possession;
+        String offTeam = "away".equals(offSide) ? game.awayName : game.homeName;
         if (customLabel != null && !customLabel.isEmpty()) {
             game.plays.add(0, new GameState.PlayEntry(
                     game.getPeriodShortLabel(game.period),
                     GameState.formatClock(game.clockSeconds),
-                    game.possession,
+                    offSide,
                     offTeam,
                     0,
                     customLabel,
@@ -3288,23 +3501,25 @@ public class MainActivity extends Activity {
             soundEngine.triggerTick();
         } else if (game.down >= 4 && sidelineAutopilotEnabled) {
             // 4th down play short of line to gain -> Auto-Turnover on Downs!
-            stopClocks();
+            if (!"bayfl_flag".equals(lvl.id) && !isMercyRunningClockActive(lvl)) {
+                stopClocks();
+            } else {
+                playClockRunning = false;
+                clockHandler.removeCallbacks(playClockTick);
+            }
             soundEngine.playEvent("whistle");
-            String nextSide = "away".equals(game.possession) ? "home" : "away";
+            String nextSide = "away".equals(offSide) ? "home" : "away";
             game.plays.add(0, new GameState.PlayEntry(
                     game.getPeriodShortLabel(game.period),
                     GameState.formatClock(game.clockSeconds),
-                    game.possession,
+                    offSide,
                     offTeam,
                     0,
                     "Turnover on Downs (4th Down Stop)",
                     selectedPlayerTag,
                     game.awayScore,
                     game.homeScore));
-            game.possession = nextSide;
-            scoringTargetSide = nextSide;
-            game.down = 1;
-            game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, nextSide);
+            applyBayflFlagTurnoverSpot(offSide, nextSide, lvl);
             resetPlayClockToLevelDefault(lvl);
             toast("Turnover on Downs → " + ("away".equals(nextSide) ? game.awayName : game.homeName) + " Ball!");
             checkAutopilotOvertimeAfterDriveEnd(lvl);
@@ -3341,10 +3556,7 @@ public class MainActivity extends Activity {
                     "Incomplete Pass on 4th Down → Turnover on Downs",
                     selectedPlayerTag, game.awayScore, game.homeScore));
             String nextSide = "away".equals(offSide) ? "home" : "away";
-            game.possession = nextSide;
-            scoringTargetSide = nextSide;
-            game.down = 1;
-            game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, nextSide);
+            applyBayflFlagTurnoverSpot(offSide, nextSide, lvl);
             resetPlayClockToLevelDefault(lvl);
             toast("4th Down Incomplete → " + ("away".equals(nextSide) ? game.awayName : game.homeName) + " Ball!");
             checkAutopilotOvertimeAfterDriveEnd(lvl);
@@ -3355,12 +3567,49 @@ public class MainActivity extends Activity {
                     game.getPeriodShortLabel(game.period),
                     GameState.formatClock(game.clockSeconds),
                     offSide, offTeam, 0,
-                    "Incomplete Pass (Clock Stopped)",
+                    "bayfl_flag".equals(lvl.id) ? "Incomplete Pass (Running Clock)" : "Incomplete Pass (Clock Stopped)",
                     selectedPlayerTag, game.awayScore, game.homeScore));
             resetPlayClockToLevelDefault(lvl);
         }
         dbHelper.saveActiveDraft(game);
         renderCurrentTab();
+    }
+
+    private void executeBayflWalkOff20Punt() {
+        int distToDefGoal = "away".equals(game.possession)
+                ? (game.fieldLength - game.ballOn)
+                : game.ballOn;
+        if (distToDefGoal < 40) {
+            soundEngine.triggerTick();
+            toast("⚠ BAYFL Rule Sec. 4: 20-Yd Walk-Off Punt is NOT permitted inside opponent's 40-yd line!");
+            return;
+        }
+        pushUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        pauseClockOnDeadBall(lvl);
+        soundEngine.playEvent("whistle");
+
+        String kickSide = game.possession;
+        String kickTeam = "away".equals(kickSide) ? game.awayName : game.homeName;
+        String recSide = "away".equals(kickSide) ? "home" : "away";
+        int signed = "away".equals(kickSide) ? 20 : -20;
+        game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, game.ballOn + signed));
+        game.possession = recSide;
+        scoringTargetSide = recSide;
+        game.down = 1;
+        game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, recSide);
+        resetPlayClockToLevelDefault(lvl);
+
+        game.plays.add(0, new GameState.PlayEntry(
+                game.getPeriodShortLabel(game.period),
+                GameState.formatClock(game.clockSeconds),
+                kickSide, kickTeam, 0,
+                "BAYFL Walk-Off Punt (+20 yds)",
+                selectedPlayerTag, game.awayScore, game.homeScore));
+
+        dbHelper.saveActiveDraft(game);
+        toast("🏈 BAYFL +20 Yd Walk-Off Punt → " + ("away".equals(recSide) ? game.awayName : game.homeName) + " Ball!");
+        renderAllChromeAndContent();
     }
 
     private void executePuntTurnoverPlay(int puntYards) {
@@ -3373,11 +3622,24 @@ public class MainActivity extends Activity {
         String kickTeam = "away".equals(kickSide) ? game.awayName : game.homeName;
         String recSide = "away".equals(kickSide) ? "home" : "away";
 
-        int signed = "away".equals(kickSide) ? puntYards : -puntYards;
+        int effectiveYards = puntYards;
+        String logLabel;
+        if ("bayfl_flag".equals(lvl.id)) {
+            int distToDefGoal = "away".equals(kickSide) ? (game.fieldLength - game.ballOn) : game.ballOn;
+            effectiveYards = (distToDefGoal <= 40) ? Math.max(1, distToDefGoal / 2) : 30;
+            logLabel = (distToDefGoal <= 40)
+                    ? ("BAYFL Coach Punt (Half-Distance +" + effectiveYards + " yds)")
+                    : "BAYFL Coach Punt (+30 yds)";
+        } else {
+            logLabel = null;
+        }
+
+        int signed = "away".equals(kickSide) ? effectiveYards : -effectiveYards;
         int rawLand = game.ballOn + signed;
         int touchbackSpot = Math.max(5, Math.min(20, game.fieldLength / 5));
-        boolean isTouchback = ("away".equals(kickSide) && rawLand >= game.fieldLength)
-                || ("home".equals(kickSide) && rawLand <= 0);
+        boolean isTouchback = !"bayfl_flag".equals(lvl.id)
+                && (("away".equals(kickSide) && rawLand >= game.fieldLength)
+                        || ("home".equals(kickSide) && rawLand <= 0));
         if (isTouchback) {
             game.ballOn = "away".equals(recSide) ? touchbackSpot : (game.fieldLength - touchbackSpot);
         } else {
@@ -3390,11 +3652,17 @@ public class MainActivity extends Activity {
         game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, recSide);
         resetPlayClockToLevelDefault(lvl);
 
+        if (logLabel == null) {
+            logLabel = isTouchback
+                    ? ("Punt (" + effectiveYards + " yds • Touchback)")
+                    : ("Punt (" + effectiveYards + " yds)");
+        }
+
         game.plays.add(0, new GameState.PlayEntry(
                 game.getPeriodShortLabel(game.period),
                 GameState.formatClock(game.clockSeconds),
                 kickSide, kickTeam, 0,
-                isTouchback ? ("Punt (" + puntYards + " yds • Touchback)") : ("Punt (" + puntYards + " yds)"),
+                logLabel,
                 selectedPlayerTag, game.awayScore, game.homeScore));
 
         dbHelper.saveActiveDraft(game);
@@ -3402,9 +3670,19 @@ public class MainActivity extends Activity {
     }
 
     private void executeInstantTurnoverPlay(String label) {
+        String lower = label != null ? label.toLowerCase(Locale.US) : "";
+        if ("bayfl_flag".equals(game.levelId) && lower.contains("fumble") && !lower.contains("int")) {
+            handleBayflFlagNoFumbleRule();
+            return;
+        }
         pushUndo();
         FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
-        stopClocks();
+        if (!"bayfl_flag".equals(lvl.id) && !isMercyRunningClockActive(lvl)) {
+            stopClocks();
+        } else {
+            playClockRunning = false;
+            clockHandler.removeCallbacks(playClockTick);
+        }
         soundEngine.playEvent("whistle");
 
         String prevSide = game.possession;
@@ -4487,6 +4765,432 @@ public class MainActivity extends Activity {
         if (latestUpdateInfo == null && !otaChecking) {
             checkForAppUpdate(etRepo.getText().toString().trim(), false);
         }
+        dlg.show();
+    }
+
+    // =========================================================================
+    // OFFICIAL BERKS AREA YOUTH FOOTBALL LEAGUE (BAYFL) YOUTH HUB & 2027 EDITOR
+    // =========================================================================
+    private BayflLeagueManager.BayflDivisionMeta findBayflDivisionMeta(String levelId) {
+        for (BayflLeagueManager.BayflDivisionMeta m : BayflLeagueManager.DIVISIONS) {
+            if (m.levelId.equals(levelId)) return m;
+        }
+        return null;
+    }
+
+    private void showBayflYouthHubSheet() {
+        final LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+
+        final int[] activeSubTab = {0}; // 0 = Divisions & Clubs, 1 = 2026 Bylaws, 2 = 2027 Season Editor
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        final Runnable[] renderHub = new Runnable[1];
+        renderHub[0] = new Runnable() {
+            @Override
+            public void run() {
+                body.removeAllViews();
+                final String seasonYear = BayflLeagueManager.getSeasonYear(MainActivity.this);
+                final String customNotes = BayflLeagueManager.getCustomSeasonNotes(MainActivity.this);
+                final boolean playoffOt = BayflLeagueManager.isPlayoffOvertimeEnabled(MainActivity.this);
+                final List<BayflLeagueManager.BayflClub> allClubs = BayflLeagueManager.loadClubs(MainActivity.this);
+
+                LinearLayout titleRow = new LinearLayout(MainActivity.this);
+                titleRow.setOrientation(LinearLayout.HORIZONTAL);
+                titleRow.setGravity(Gravity.CENTER_VERTICAL);
+                titleRow.addView(makeText("🏈 BAYFL Youth Hub (" + seasonYear + ")", 18f, theme.textPrimary, true),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                titleRow.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                    }
+                }));
+                body.addView(titleRow);
+                body.addView(spaceV(4));
+                body.addView(makeText(
+                        "Berks Area Youth Football League • 7 Official Divisions, 12 Member Organizations & "
+                                + seasonYear + "→2027 Season Editor",
+                        11.5f, theme.textSecondary, false));
+                body.addView(spaceV(10));
+
+                // 3-Mode Sub-Tab Switcher
+                HorizontalScrollView tabScroll = new HorizontalScrollView(MainActivity.this);
+                tabScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout tabRow = new LinearLayout(MainActivity.this);
+                tabRow.setOrientation(LinearLayout.HORIZONTAL);
+
+                final String[] tabLabels = {"Divisions & Clubs", "Bylaws (" + seasonYear + ")", "2027 Season Editor"};
+                for (int idx = 0; idx < tabLabels.length; idx++) {
+                    final int tIdx = idx;
+                    boolean sel = activeSubTab[0] == tIdx;
+                    tabRow.addView(makeTopChip(
+                            tabLabels[idx],
+                            sel ? theme.primary : theme.glassTileBg,
+                            sel ? theme.onPrimary : theme.textPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    activeSubTab[0] = tIdx;
+                                    soundEngine.triggerTick();
+                                    renderHub[0].run();
+                                }
+                            }));
+                    if (idx < tabLabels.length - 1) tabRow.addView(spaceH(6));
+                }
+                tabScroll.addView(tabRow);
+                body.addView(tabScroll);
+                body.addView(spaceV(12));
+
+                if (activeSubTab[0] == 0) {
+                    // --- TAB 0: 7 DIVISIONS + 12 MEMBER ORGANIZATIONS ---
+                    LinearLayout otCard = makeGlassCard(theme.glassTileBg);
+                    otCard.addView(makeText("Regular Season vs Playoff Overtime Rule", 13f, theme.textPrimary, true));
+                    otCard.addView(spaceV(2));
+                    otCard.addView(makeText(
+                            "BAYFL Rules Sec. 11: Regular-season ties stand (+1 standings pt). PIAA 10-Yd Overtime is used ONLY in Playoffs & Championships.",
+                            11f, theme.textSecondary, false));
+                    otCard.addView(spaceV(7));
+                    otCard.addView(makePillButton(
+                            playoffOt ? "🏆 Playoffs / Championship Mode (PIAA OT ON)" : "📅 Regular Season Mode (Ties Stand)",
+                            playoffOt ? GOLD_BANNER_BG : theme.secondaryContainer,
+                            playoffOt ? GOLD_BANNER_FG : theme.onSecondaryContainer,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    BayflLeagueManager.setPlayoffOvertimeEnabled(MainActivity.this, !playoffOt);
+                                    soundEngine.triggerTick();
+                                    renderHub[0].run();
+                                    renderCurrentTab();
+                                }
+                            }));
+                    body.addView(otCard);
+                    body.addView(spaceV(10));
+
+                    body.addView(makeText("1. Select Official BAYFL Division (7 Levels)", 13.5f, theme.textPrimary, true));
+                    body.addView(spaceV(6));
+
+                    for (final BayflLeagueManager.BayflDivisionMeta div : BayflLeagueManager.DIVISIONS) {
+                        boolean activeDiv = div.levelId.equals(game.levelId);
+                        LinearLayout dCard = makeGlassCard(activeDiv ? theme.secondaryContainer : theme.glassTileBg);
+                        int titleCol = activeDiv ? theme.onSecondaryContainer : theme.textPrimary;
+                        int subCol = activeDiv ? theme.onSecondaryContainer : theme.textSecondary;
+
+                        LinearLayout dTop = new LinearLayout(MainActivity.this);
+                        dTop.setOrientation(LinearLayout.HORIZONTAL);
+                        dTop.setGravity(Gravity.CENTER_VERTICAL);
+                        dTop.addView(makeText(div.title + "  [" + div.badge + "]", 13.5f, titleCol, true),
+                                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        dTop.addView(makeTopChip(
+                                activeDiv ? "✓ Active" : "Use Division",
+                                activeDiv ? theme.primary : theme.primaryContainer,
+                                activeDiv ? theme.onPrimary : theme.onPrimaryContainer,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        switchFootballLevel(div.levelId);
+                                        toast("Loaded " + div.title + " rules & clocks!");
+                                        renderHub[0].run();
+                                    }
+                                }));
+                        dCard.addView(dTop);
+                        dCard.addView(spaceV(3));
+                        dCard.addView(makeText("• " + div.ageCutoff, 11f, subCol, false));
+                        dCard.addView(makeText("• " + div.scheduleSlot, 11f, subCol, false));
+                        dCard.addView(makeText("• " + div.coachesAndBlitz, 11f, subCol, false));
+                        dCard.addView(makeText("• " + div.ballAndPunt, 11f, subCol, false));
+                        body.addView(dCard);
+                        body.addView(spaceV(7));
+                    }
+
+                    body.addView(spaceV(6));
+                    body.addView(makeText(
+                            "2. Set Matchup from BAYFL Member Organizations (" + seasonYear + ")",
+                            13.5f, theme.textPrimary, true));
+                    body.addView(spaceV(4));
+                    body.addView(makeText(
+                            "Tap 'Set Away' or 'Set Home' to apply official BAYFL club names & jersey colors.",
+                            11f, theme.textSecondary, false));
+                    body.addView(spaceV(6));
+
+                    for (final BayflLeagueManager.BayflClub club : allClubs) {
+                        if (!club.active) continue;
+                        LinearLayout cCard = makeGlassCard(theme.glassTileBg);
+                        LinearLayout head = new LinearLayout(MainActivity.this);
+                        head.setOrientation(LinearLayout.HORIZONTAL);
+                        head.setGravity(Gravity.CENTER_VERTICAL);
+
+                        View swatch = new View(MainActivity.this);
+                        int clubColor = GameState.safeParseColor(club.primaryHex, 0xFF1B5E3A);
+                        swatch.setBackground(UiTheme.roundedShape(
+                                MainActivity.this, clubColor, 999f, 0x66FFFFFF, 1.5f));
+                        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(dp(18), dp(18));
+                        swLp.rightMargin = dp(8);
+                        head.addView(swatch, swLp);
+
+                        String charterTag = club.charterMember ? "  ★ Charter (2× Vote)" : "";
+                        head.addView(makeText(club.displayName() + charterTag, 13.5f, theme.textPrimary, true),
+                                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        cCard.addView(head);
+                        cCard.addView(spaceV(2));
+                        cCard.addView(makeText(club.territory + " • " + club.uniformSpec, 11f, theme.textSecondary, false));
+                        cCard.addView(spaceV(7));
+
+                        LinearLayout pickRow = new LinearLayout(MainActivity.this);
+                        pickRow.setOrientation(LinearLayout.HORIZONTAL);
+                        pickRow.addView(makeTopChip(
+                                club.displayName().equals(game.awayName) ? "✓ Away Team" : "Set Away",
+                                club.displayName().equals(game.awayName) ? theme.primary : theme.secondaryContainer,
+                                club.displayName().equals(game.awayName) ? theme.onPrimary : theme.onSecondaryContainer,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        pushUndo();
+                                        game.awayName = club.displayName();
+                                        game.awayColorHex = club.primaryHex;
+                                        if (!BayflLeagueManager.isBayflLevel(game.levelId)) {
+                                            switchFootballLevel("bayfl_mighty_varsity");
+                                        }
+                                        game.title = game.awayName + " @ " + game.homeName + " (" + seasonYear + " BAYFL)";
+                                        soundEngine.triggerTick();
+                                        dbHelper.saveActiveDraft(game);
+                                        toast("Away set to " + club.displayName());
+                                        renderAllChromeAndContent();
+                                        renderHub[0].run();
+                                    }
+                                }));
+                        pickRow.addView(spaceH(8));
+                        pickRow.addView(makeTopChip(
+                                club.displayName().equals(game.homeName) ? "✓ Home Team" : "Set Home",
+                                club.displayName().equals(game.homeName) ? theme.primary : theme.primaryContainer,
+                                club.displayName().equals(game.homeName) ? theme.onPrimary : theme.onPrimaryContainer,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        pushUndo();
+                                        game.homeName = club.displayName();
+                                        game.homeColorHex = club.primaryHex;
+                                        if (!BayflLeagueManager.isBayflLevel(game.levelId)) {
+                                            switchFootballLevel("bayfl_mighty_varsity");
+                                        }
+                                        game.title = game.awayName + " @ " + game.homeName + " (" + seasonYear + " BAYFL)";
+                                        soundEngine.triggerTick();
+                                        dbHelper.saveActiveDraft(game);
+                                        toast("Home set to " + club.displayName());
+                                        renderAllChromeAndContent();
+                                        renderHub[0].run();
+                                    }
+                                }));
+                        cCard.addView(pickRow);
+                        body.addView(cCard);
+                        body.addView(spaceV(6));
+                    }
+
+                } else if (activeSubTab[0] == 1) {
+                    // --- TAB 1: OFFICIAL 2026 BYLAWS & CUSTOM 2027 NOTES ---
+                    if (!customNotes.isEmpty()) {
+                        LinearLayout customCard = makeGlassCard(theme.secondaryContainer);
+                        customCard.addView(makeText(
+                                "📌 Custom " + seasonYear + " BAYFL Season Amendments",
+                                13.5f, theme.onSecondaryContainer, true));
+                        customCard.addView(spaceV(4));
+                        customCard.addView(makeText(customNotes, 12f, theme.onSecondaryContainer, false));
+                        body.addView(customCard);
+                        body.addView(spaceV(8));
+                    }
+
+                    body.addView(makeText(
+                            "Official 2026 BAYFL Bylaws & Rules Digest (Rev. 7/10/2026)",
+                            14f, theme.textPrimary, true));
+                    body.addView(spaceV(6));
+                    for (String bullet : BayflLeagueManager.BYLAWS_2026_SUMMARY) {
+                        LinearLayout bCard = makeGlassCard(theme.glassTileBg);
+                        bCard.addView(makeText("• " + bullet, 12f, theme.textPrimary, false));
+                        body.addView(bCard);
+                        body.addView(spaceV(6));
+                    }
+
+                } else {
+                    // --- TAB 2: 2026 -> 2027 SEASON & MEMBER CLUB EDITOR ---
+                    LinearLayout yrCard = makeGlassCard(theme.glassTileBg);
+                    yrCard.addView(makeText("Season Year & 2027 Bylaws Amendment Notes", 14f, theme.textPrimary, true));
+                    yrCard.addView(spaceV(3));
+                    yrCard.addView(makeText(
+                            "Loaded with official 2026 BAYFL Bylaws. When 2027 bylaws are approved, switch to 2027 and record any rule or member updates right here on your Pixel.",
+                            11.5f, theme.textSecondary, false));
+                    yrCard.addView(spaceV(8));
+
+                    final EditText etYear = makeInput("Season Year (e.g. 2026 or 2027)");
+                    etYear.setInputType(InputType.TYPE_CLASS_NUMBER);
+                    etYear.setText(seasonYear);
+
+                    LinearLayout yrQuick = new LinearLayout(MainActivity.this);
+                    yrQuick.setOrientation(LinearLayout.HORIZONTAL);
+                    yrQuick.addView(makeTopChip("2026 Official",
+                            "2026".equals(seasonYear) ? theme.primary : theme.secondaryContainer,
+                            "2026".equals(seasonYear) ? theme.onPrimary : theme.onSecondaryContainer,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    etYear.setText("2026");
+                                }
+                            }));
+                    yrQuick.addView(spaceH(6));
+                    yrQuick.addView(makeTopChip("Switch to 2027",
+                            "2027".equals(seasonYear) ? theme.primary : GOLD_BANNER_BG,
+                            "2027".equals(seasonYear) ? theme.onPrimary : GOLD_BANNER_FG,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    etYear.setText("2027");
+                                }
+                            }));
+                    yrCard.addView(yrQuick);
+                    yrCard.addView(spaceV(6));
+                    yrCard.addView(etYear);
+                    yrCard.addView(spaceV(6));
+
+                    final EditText etNotes = makeInput("2027 Bylaws updates / rule changes (e.g. new age cutoff, new club, clock change)...");
+                    etNotes.setSingleLine(false);
+                    etNotes.setMinLines(2);
+                    etNotes.setText(customNotes);
+                    yrCard.addView(etNotes);
+                    yrCard.addView(spaceV(8));
+
+                    yrCard.addView(makePillButton("Save Season Year & Notes", theme.primary, theme.onPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    String newYr = etYear.getText().toString().trim();
+                                    if (newYr.isEmpty()) newYr = "2027";
+                                    BayflLeagueManager.setSeasonYear(MainActivity.this, newYr);
+                                    BayflLeagueManager.setCustomSeasonNotes(
+                                            MainActivity.this, etNotes.getText().toString());
+                                    soundEngine.triggerTick();
+                                    toast("Saved BAYFL Season " + newYr + " settings!");
+                                    renderCurrentTab();
+                                    renderHub[0].run();
+                                }
+                            }));
+                    body.addView(yrCard);
+                    body.addView(spaceV(10));
+
+                    // Add New BAYFL Club Card
+                    LinearLayout addClubCard = makeGlassCard(theme.glassTileBg);
+                    addClubCard.addView(makeText("Add New BAYFL Organization (2027+)", 13.5f, theme.textPrimary, true));
+                    addClubCard.addView(spaceV(6));
+                    final EditText etOrg = makeInput("Organization / Town (e.g. Exeter)");
+                    final EditText etMascot = makeInput("Mascot (e.g. Eagles)");
+                    final EditText etTerr = makeInput("School District / Territory");
+                    final EditText etUnif = makeInput("Uniform Colors (Jersey / Pants / Helmet)");
+                    final String[] pickedClubHex = {"#1D4ED8"};
+                    final CheckBox cbCharter = new CheckBox(MainActivity.this);
+                    cbCharter.setText("Charter Member (2× Board Vote)");
+                    cbCharter.setTextColor(theme.textPrimary);
+
+                    addClubCard.addView(etOrg);
+                    addClubCard.addView(spaceV(5));
+                    addClubCard.addView(etMascot);
+                    addClubCard.addView(spaceV(5));
+                    addClubCard.addView(etTerr);
+                    addClubCard.addView(spaceV(5));
+                    addClubCard.addView(etUnif);
+                    addClubCard.addView(spaceV(6));
+                    addClubCard.addView(buildColorSwatchPicker(pickedClubHex));
+                    addClubCard.addView(spaceV(4));
+                    addClubCard.addView(cbCharter);
+                    addClubCard.addView(spaceV(6));
+                    addClubCard.addView(makePillButton("+ Add Organization to BAYFL", theme.secondaryContainer, theme.onSecondaryContainer,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    String org = etOrg.getText().toString().trim();
+                                    if (org.isEmpty()) {
+                                        toast("Enter an organization name first.");
+                                        return;
+                                    }
+                                    String masc = etMascot.getText().toString().trim();
+                                    String terr = etTerr.getText().toString().trim();
+                                    String unif = etUnif.getText().toString().trim();
+                                    List<BayflLeagueManager.BayflClub> updated =
+                                            new ArrayList<>(BayflLeagueManager.loadClubs(MainActivity.this));
+                                    updated.add(new BayflLeagueManager.BayflClub(
+                                            "custom_" + System.currentTimeMillis(),
+                                            org,
+                                            masc,
+                                            terr.isEmpty() ? (org + " School District") : terr,
+                                            unif.isEmpty() ? "Official Club Colors" : unif,
+                                            pickedClubHex[0],
+                                            cbCharter.isChecked(),
+                                            true));
+                                    BayflLeagueManager.saveClubs(MainActivity.this, updated);
+                                    soundEngine.triggerTick();
+                                    toast("Added " + org + (masc.isEmpty() ? "" : (" " + masc)) + " to BAYFL!");
+                                    renderHub[0].run();
+                                }
+                            }));
+                    body.addView(addClubCard);
+                    body.addView(spaceV(10));
+
+                    // Toggle Active / Inactive Member Clubs
+                    body.addView(makeText("Manage BAYFL Member Lineup (" + allClubs.size() + " Clubs)",
+                            13.5f, theme.textPrimary, true));
+                    body.addView(spaceV(5));
+                    for (int i = 0; i < allClubs.size(); i++) {
+                        final int cIdx = i;
+                        final BayflLeagueManager.BayflClub club = allClubs.get(i);
+                        LinearLayout row = makeGlassCard(theme.glassTileBg);
+                        row.setOrientation(LinearLayout.HORIZONTAL);
+                        row.setGravity(Gravity.CENTER_VERTICAL);
+
+                        TextView tvName = makeText(
+                                (club.active ? "✓ " : "○ ") + club.displayName() + " (" + club.territory + ")",
+                                12f, club.active ? theme.textPrimary : theme.textSecondary, club.active);
+                        row.addView(tvName, new LinearLayout.LayoutParams(
+                                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                        row.addView(makeTopChip(
+                                club.active ? "Active" : "Inactive",
+                                club.active ? theme.secondaryContainer : theme.errorContainer,
+                                club.active ? theme.onSecondaryContainer : theme.onErrorContainer,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        List<BayflLeagueManager.BayflClub> updated =
+                                                new ArrayList<>(BayflLeagueManager.loadClubs(MainActivity.this));
+                                        BayflLeagueManager.BayflClub cur = updated.get(cIdx);
+                                        updated.set(cIdx, new BayflLeagueManager.BayflClub(
+                                                cur.id, cur.organization, cur.mascot, cur.territory,
+                                                cur.uniformSpec, cur.primaryHex, cur.charterMember, !cur.active));
+                                        BayflLeagueManager.saveClubs(MainActivity.this, updated);
+                                        soundEngine.triggerTick();
+                                        renderHub[0].run();
+                                    }
+                                }));
+                        body.addView(row);
+                        body.addView(spaceV(5));
+                    }
+
+                    body.addView(spaceV(6));
+                    body.addView(makePillButton(
+                            "Reset to Official 2026 BAYFL Bylaws Defaults",
+                            theme.errorContainer,
+                            theme.onErrorContainer,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    BayflLeagueManager.resetTo2026Defaults(MainActivity.this);
+                                    soundEngine.triggerTick();
+                                    toast("Restored official 2026 BAYFL Bylaws & 12 Member Clubs.");
+                                    renderCurrentTab();
+                                    renderHub[0].run();
+                                }
+                            }));
+                }
+            }
+        };
+
+        renderHub[0].run();
         dlg.show();
     }
 }

@@ -114,12 +114,14 @@ public final class GridironFieldView extends View {
         drawRotatedText(canvas, trimLabel(awayName, 10), ezW * 0.52f, h * 0.5f, -90f);
         drawRotatedText(canvas, trimLabel(homeName, 10), w - ezW * 0.52f, h * 0.5f, 90f);
 
-        // 3. Flag Football 5-Yard No-Run Zones (shaded diagonal warning bands)
+        // 3. Flag Football 5-Yard No-Run Zones (50-yd NFL Flag includes midfield; 80-yd BAYFL Flag is endzones only)
         if (showNoRunZones) {
             paint.setColor(0x38FCC934);
             int mid = fieldLength / 2;
             drawYardBand(canvas, ezW, playW, h, 0, 5);
-            drawYardBand(canvas, ezW, playW, h, mid - 5, mid + 5);
+            if (fieldLength <= 50) {
+                drawYardBand(canvas, ezW, playW, h, mid - 5, mid + 5);
+            }
             drawYardBand(canvas, ezW, playW, h, fieldLength - 5, fieldLength);
         }
 

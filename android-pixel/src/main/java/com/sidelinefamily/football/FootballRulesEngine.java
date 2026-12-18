@@ -273,8 +273,228 @@ public final class FootballRulesEngine {
         );
     }
 
+    private static List<PenaltyRule> bayflFlagPenalties() {
+        return Arrays.asList(
+                new PenaltyRule("bayfl_flag_offside", "Blatant / Repeated Offside (BAYFL Flag)", "defense", 5, false, false, false, false,
+                        "BAYFL Flag Rule M/N: Blatant or repeated offsides (defenders must stay 5 yds off LOS) = +5 yds."),
+                new PenaltyRule("bayfl_flag_roughness", "Tackling / Stiff-Arm / Leaving Feet / Block Below Waist", "defense", 10, false, true, false, false,
+                        "BAYFL Flag Rule M/N: Physical tackle, tripping, leaving feet, or roughing passer = +10 yds (2nd warning -> player removal)."),
+                new PenaltyRule("bayfl_flag_off_rough", "Offensive Stiff-Arm / Forearm / Diving / Tackle Block", "offense", 10, true, false, false, false,
+                        "BAYFL Flag Rule M/N/W: Ball carrier leaving feet, stiff-arming, or traditional tackle-style block = -10 yds & Loss of Down."),
+                new PenaltyRule("bayfl_flag_2td_cap", "2-TD-Per-Half Player Violation (BAYFL Rule BB)", "offense", 0, true, false, false, false,
+                        "BAYFL Flag Rule BB: Player with 2 TDs in current half carried/caught past LOS — yardage wiped & Loss of Down!"),
+                new PenaltyRule("bayfl_flag_screen_off", "Illegal Screen Block / Hand-Slap (2nd Offense - Off)", "offense", 0, true, false, false, false,
+                        "BAYFL Flag Rules O & R: Outstretched arms/shoving on block or slapping defender hands after warning = Loss of Down."),
+                new PenaltyRule("bayfl_flag_screen_def", "Running Through Blocker / Push OOB (2nd Offense - Def)", "defense", 5, false, true, false, false,
+                        "BAYFL Flag Rules O & R: Pushing runner out of bounds instead of grabbing flag after warning = Automatic 1st Down."),
+                new PenaltyRule("bayfl_flag_delay", "Continuous Play Delay (>35–45s After Warning)", "offense", 0, true, false, false, false,
+                        "BAYFL Flag Rule U: Offense has 30s once spotted; continual >35–45s delay after coach discussion = Loss of Down."),
+                new PenaltyRule("bayfl_flag_dpi", "Defensive Pass Interference (Spot Foul)", "defense", 10, false, true, true, false,
+                        "BAYFL Flag Rule W.g: Contact deterring receiver catch = Possession & Auto 1st Down at Spot of Foul.")
+        );
+    }
+
+    private static List<PenaltyRule> bayflTacklePenalties(boolean blitzAllowed) {
+        List<PenaltyRule> list = new ArrayList<>();
+        if (!blitzAllowed) {
+            list.add(new PenaltyRule("bayfl_illegal_blitz", "Illegal Blitz + Coach Unsportsmanlike Warning", "defense", 15, false, true, false, false,
+                    "BAYFL Mighty Mites & JV Mites Rule: Moving forward toward LOS prior to snap = +15 yds, Auto 1st Down & Head Coach Warning!"));
+        }
+        list.add(new PenaltyRule("bayfl_def_scheme", "Illegal Defensive Formation (>6 on LOS / LBs <3 Yds)", "defense", 5, false, false, false, false,
+                "BAYFL Sec. 10: Max 6 on LOS & LBs 3+ yds back outside 10-yd line (9-2 allowed inside 10) = +5 yds Illegal Procedure."));
+        list.add(new PenaltyRule("bayfl_delay_lod", "45s Play Clock Delay (2nd+ Violation = Loss of Down!)", "offense", 0, true, false, false, false,
+                "BAYFL Sec. 9: 45s play clock with 5s ref warning — 1st violation is a warning; subsequent violations = Loss of Down!"));
+        list.add(new PenaltyRule("piaa_false_start", "False Start / Illegal Motion / Shift", "offense", 5, false, false, false, false,
+                "PIAA / NFHS pre-snap movement (-5 yds, replay down)."));
+        list.add(new PenaltyRule("piaa_off_hold", "Offensive Holding / Illegal Block in Back", "offense", 10, false, false, false, true,
+                "PIAA / NFHS 10-yard offensive holding penalty (Safety if committed in own endzone)."));
+        list.add(new PenaltyRule("piaa_offside", "Encroachment / Offside", "defense", 5, false, false, false, false,
+                "PIAA / NFHS dead-ball encroachment across neutral zone (+5 yds)."));
+        list.add(new PenaltyRule("piaa_dpi", "Pass Interference (PIAA 15-Yard)", "defense", 15, false, true, false, false,
+                "PIAA / NFHS Defensive Pass Interference (+15 yds, replay/1st down if beyond chains)."));
+        list.add(new PenaltyRule("piaa_personal", "Facemask / Horse-Collar / Roughing / Unsportsmanlike", "defense", 15, false, true, false, false,
+                "PIAA / NFHS major personal foul (+15 yds; 1st ejection = 1-week suspension, 2nd = season per BAYFL Art. XV)."));
+        return list;
+    }
+
+    private static List<ScorePlay> bayflTackleScoringPlays() {
+        return Arrays.asList(
+                new ScorePlay("td", "Touchdown", 6, true, "BAYFL Sec. 3: +1 Run/Pass, +2 from 5-Yd, or +2 Kick!"),
+                new ScorePlay("kick2", "Kicked PAT (+2)", 2, false, "BAYFL Sec. 3: Kicking PAT = 2 points"),
+                new ScorePlay("try2_5yd", "5-Yd Run/Pass PAT (+2)", 2, false, "BAYFL Sec. 3: Run/Pass PAT from 5-yd line = 2 pts"),
+                new ScorePlay("try1", "Run / Pass PAT (+1)", 1, false, "BAYFL Sec. 3: Standard Run/Pass PAT = 1 pt"),
+                new ScorePlay("fg", "Field Goal", 3, false, "BAYFL Sec. 3: 3 points through uprights"),
+                new ScorePlay("safety", "Safety", 2, false, "2 points to defense + free kick")
+        );
+    }
+
+    private static List<PatChoice> bayflTacklePatChoices() {
+        return Arrays.asList(
+                new PatChoice("try1", "+1 Run/Pass PAT", 1, false),
+                new PatChoice("try2_5yd", "+2 Run/Pass (5-Yd Line)", 2, false),
+                new PatChoice("kick2", "+2 Kicked PAT", 2, false),
+                new PatChoice("no_good", "No Good (0)", 0, false)
+        );
+    }
+
     private static List<LevelSpec> buildAllLevels() {
         List<LevelSpec> list = new ArrayList<>();
+
+        // --- OFFICIAL BERKS AREA YOUTH FOOTBALL LEAGUE (BAYFL) DIVISIONS ---
+        // BAYFL 1: Flag Football (8v8 • Under 7 prior to July 1)
+        list.add(new LevelSpec(
+                "bayfl_flag", "BAYFL Flag (8v8)", "U7 Jul 1 • Sat 9:30a",
+                "BAYFL Flag Football (8v8 • 2026 Bylaws & Rules Handbook)",
+                "Half", 2, 25, 80, 10, true, 5, "midfield", 2, 0,
+                "flag_shootout", 5,
+                "BAYFL Flag Friendly (No Playoffs/Trophies)",
+                "BAYFL Flag emphasizes participation & fun (Rule HH). Optional untimed 5-yd (+1) or 12-yd (+2) shootout if desired.",
+                Arrays.asList(new ClockPreset("30s Play", 30, false), new ClockPreset("40s TO", 40, false)),
+                Arrays.asList(
+                        new ScorePlay("td", "Touchdown", 6, true, "Max 2 TDs per player/half (Rule BB)!"),
+                        new ScorePlay("pat1", "1-Pt Try (5-Yd)", 1, false, "BAYFL Rule H: 1-pt try from 5-yd line"),
+                        new ScorePlay("pat2", "2-Pt Try (12-Yd)", 2, false, "BAYFL Rule H: 2-pt try from 12-yd line"),
+                        new ScorePlay("safety", "Safety (+2)", 2, false, "BAYFL Rule V: +2 pts & ball on own 10")
+                ),
+                Arrays.asList(
+                        new PatChoice("pat1", "+1 Pt (5-Yd Line)", 1, false),
+                        new PatChoice("pat2", "+2 Pts (12-Yd Line)", 2, false),
+                        new PatChoice("no_good", "No Good (0)", 0, false)
+                ),
+                Arrays.asList("Popper Flag Pull", "Interception", "Pass Breakup", "Screen Block"),
+                bayflFlagPenalties(),
+                Arrays.asList(
+                        "Eligibility (2026 Art. VII): May not turn 7 prior to July 1st • Saturdays @ 9:30 AM • Mandatory soft-shell headgear & 14\"+ popper flags.",
+                        "8v8 on an 80×30 yd field with 5-yd No-Run Zones at both endzones (5-yd line to goal). 5 on LOS (C & 2 Guards ineligible, 2 eligible TEs).",
+                        "No Kickoffs & No Fumbles: Drives start on own 10-yd line (4 plays to cross Midfield 40, 4 plays to score). Fumbles stay with offense (loss of down); INTs are live!",
+                        "Rule BB Player Cap: No player may score more than 2 Touchdowns per HALF (after 2 TDs in a half, cannot carry/catch past LOS — violation wipes gain & loses down).",
+                        "Rule S Coach Punt: Automatic 30-yd punt (or half-distance to goal at/inside opponent's 40). Up to 3 coaches on field (10 yds away); defense aligns 5 yds off LOS (no blitzing)."
+                )
+        ));
+
+        // BAYFL 2: Mighty Mites JV
+        list.add(new LevelSpec(
+                "bayfl_mighty_jv", "BAYFL Mighty Mites JV", "U9 Jul 1 • Sat 10:30a",
+                "BAYFL Mighty Mites Junior Varsity (2026 Bylaws & Rules)",
+                "Quarter", 4, 8, 100, 40, false, 0, "yards_10", 3, 22,
+                "kansas_10", 10,
+                "BAYFL JV Developmental (No Official Standings)",
+                "JV games focus on development (min 6 plays per player, scores not reported to Secretary).",
+                Arrays.asList(new ClockPreset("45s Play", 45, false), new ClockPreset("5s Warn", 5, false)),
+                bayflTackleScoringPlays(),
+                bayflTacklePatChoices(),
+                Arrays.asList("Big Tackle", "1st Down Run", "Pass Completion", "Fumble Rec", "Interception"),
+                bayflTacklePenalties(false),
+                Arrays.asList(
+                        "Eligibility (2026 Art. VII): May not turn 9 prior to July 1st • Saturdays @ 10:30 AM • Wilson K-2 or GST K-2 football.",
+                        "Four 8-minute quarters (8-min halftime), 3 timeouts/half, 45-second play clock (5s ref warning; 1st delay = warning, 2nd+ = Loss of Down).",
+                        "No Kickoffs in JV Mighty Mites: Game, 2nd Half, and all post-score drives start on the offense's own 40-yard line! 20-yd Walk-Off Punt option (outside opp 40) or no-rush punt.",
+                        "2 Coaches permitted on field (5+ yds behind deepest player) • Minimum 6 plays per JV player (excluding special teams) • Varsity starters may not play JV skill positions.",
+                        "Defense: Max 6 on LOS, LBs 3+ yds back (9-2 Goal Line inside 10). NO BLITZING (+15 yds & Coach Unsportsmanlike Warning). 22+ pt 2nd-half Mercy Clock (mandatory at 35+)."
+                )
+        ));
+
+        // BAYFL 3: Mighty Mites Varsity
+        list.add(new LevelSpec(
+                "bayfl_mighty_varsity", "BAYFL Mighty Mites V", "U9 Jul 1 • Sun Varsity",
+                "BAYFL Mighty Mites Varsity (2026 Bylaws & Rules)",
+                "Quarter", 4, 8, 100, 40, false, 0, "yards_10", 3, 22,
+                "kansas_10", 10,
+                "PIAA 10-Yard Overtime (Playoffs & Championship ONLY)",
+                "Regular season games may end in a Tie (1 standings pt). Playoffs & Championship use PIAA 10-yard overtime!",
+                Arrays.asList(new ClockPreset("45s Play", 45, false), new ClockPreset("5s Warn", 5, false)),
+                bayflTackleScoringPlays(),
+                bayflTacklePatChoices(),
+                Arrays.asList("Big Tackle", "1st Down Run", "Pass Completion", "Fumble Rec", "Interception"),
+                bayflTacklePenalties(false),
+                Arrays.asList(
+                        "Eligibility (2026 Art. VII): May not turn 9 prior to July 1st • Sunday afternoon Varsity slate (follows Midgets & Mites) • Wilson K-2 / GST K-2 ball.",
+                        "Kickoff starts 1st Half & 2nd Half, while ALL possessions after a score start automatically on the own 40-yard line (Art. III Sec. 4)!",
+                        "2 Coaches permitted on field (5+ yds behind deepest player). Max 6 defenders on LOS, LBs 3+ yds back (9-2 Goal Line inside 10). NO BLITZING (15-yd foul + Coach Warning).",
+                        "Scoring: TD = 6, Run/Pass PAT = +1, Run/Pass PAT from 5-yd line = +2, Kicked PAT = +2, FG = 3. Home team reports Varsity score within 12 hrs (Win=2, Tie=1, Loss=0)."
+                )
+        ));
+
+        // BAYFL 4: Mites JV
+        list.add(new LevelSpec(
+                "bayfl_mites_jv", "BAYFL Mites JV", "U11 Jul 1 • Sat JV",
+                "BAYFL Mites Junior Varsity (2026 Bylaws & Rules)",
+                "Quarter", 4, 8, 100, 30, false, 0, "yards_10", 3, 22,
+                "kansas_10", 10,
+                "BAYFL JV Developmental (Min 6 Plays/Player)",
+                "JV developmental division (scores not reported to BAYFL Secretary).",
+                Arrays.asList(new ClockPreset("45s Play", 45, false), new ClockPreset("5s Warn", 5, false)),
+                bayflTackleScoringPlays(),
+                bayflTacklePatChoices(),
+                Arrays.asList("Big Tackle / TFL", "1st Down", "Pass Breakup", "Fumble Rec", "Interception"),
+                bayflTacklePenalties(false),
+                Arrays.asList(
+                        "Eligibility (2026 Art. VII): May not turn 11 prior to July 1st • Saturday JV game #2 (follows Mighty Mites JV) • Wilson K-2 / GST K-2 ball.",
+                        "1 Coach permitted on field (5+ yds behind deepest player) • Minimum 6 plays per JV player (excluding special teams).",
+                        "Kickoffs start each half and follow each score. Punting options: standard punt (NO defensive rush!), go for 1st down, or 20-yd Walk-Off Punt (outside opp 40).",
+                        "Defense: Max 6 on LOS, LBs 3+ yds back (9-2 Goal Line inside 10). NO BLITZING at JV Mite level (15-yd penalty + Coach Warning)."
+                )
+        ));
+
+        // BAYFL 5: Mites Varsity
+        list.add(new LevelSpec(
+                "bayfl_mites_varsity", "BAYFL Mites Varsity", "U11 Jul 1 • Sun Varsity",
+                "BAYFL Mites Varsity (2026 Bylaws & Rules)",
+                "Quarter", 4, 8, 100, 30, false, 0, "yards_10", 3, 22,
+                "kansas_10", 10,
+                "PIAA 10-Yard Overtime (Playoffs & Championship ONLY)",
+                "Regular season games may end in a Tie (1 standings pt). Playoffs & Championship use PIAA 10-yard overtime!",
+                Arrays.asList(new ClockPreset("45s Play", 45, false), new ClockPreset("5s Warn", 5, false)),
+                bayflTackleScoringPlays(),
+                bayflTacklePatChoices(),
+                Arrays.asList("QB Sack / Blitz", "Big Tackle", "Pass TD / Grab", "Fumble Rec", "Interception"),
+                bayflTacklePenalties(true),
+                Arrays.asList(
+                        "Eligibility (2026 Art. VII): May not turn 11 prior to July 1st • Sunday Varsity game #2 (follows Midgets) • Wilson K-2 / GST K-2 ball.",
+                        "NO Coaches permitted on the field for Varsity Mites. BLITZING IS ALLOWED at Varsity Mites! (Max 6 on LOS outside 10-yd line; 9-2 Goal Line inside 10).",
+                        "Full kickoffs to start halves & after scores. Four 8-min quarters, 45s play clock (1st delay = warning, 2nd+ = Loss of Down), 22-pt / 35-pt 2nd-half Mercy Clock."
+                )
+        ));
+
+        // BAYFL 6: Midgets JV
+        list.add(new LevelSpec(
+                "bayfl_midgets_jv", "BAYFL Midgets JV", "U13 Jul 1 • No 8th Gr",
+                "BAYFL Midgets Junior Varsity (2026 Bylaws & Rules)",
+                "Quarter", 4, 8, 100, 30, false, 0, "yards_10", 3, 22,
+                "kansas_10", 10,
+                "BAYFL Midgets JV Developmental",
+                "Min 6 non-special-teams plays per JV player; JV players with >50% Sunday Varsity snaps cannot play JV the next week.",
+                Arrays.asList(new ClockPreset("45s Play", 45, false), new ClockPreset("5s Warn", 5, false)),
+                bayflTackleScoringPlays(),
+                bayflTacklePatChoices(),
+                Arrays.asList("QB Sack", "Big Tackle / TFL", "Clutch Catch", "Fumble Rec", "Interception"),
+                bayflTacklePenalties(true),
+                Arrays.asList(
+                        "Eligibility (2026 Art. VII): May not turn 13 prior to July 1st — 8th grade students are strictly INELIGIBLE regardless of age (and no dual Jr. High participation).",
+                        "Football: Wilson GST TDJ (Leather or Composite) • NO Coaches on field • Blitzing ALLOWED • Max 6 on LOS (9-2 Goal Line inside 10).",
+                        "Tweener Ejection Rule (2026 Art. XV Sec. 2): A 'Tweener' ejected from a Saturday JV game is suspended 7 consecutive days (ineligible until the following Sunday)."
+                )
+        ));
+
+        // BAYFL 7: Midgets Varsity
+        list.add(new LevelSpec(
+                "bayfl_midgets_varsity", "BAYFL Midgets Varsity", "U13 • Sun 12:30p",
+                "BAYFL Midgets Varsity (2026 Bylaws & Rules)",
+                "Quarter", 4, 8, 100, 30, false, 0, "yards_10", 3, 22,
+                "kansas_10", 10,
+                "PIAA 10-Yard Overtime (Playoffs & Championship ONLY)",
+                "Regular season ties earn 1 standings pt. Playoffs & Championship use PIAA 10-yard overtime!",
+                Arrays.asList(new ClockPreset("45s Play", 45, false), new ClockPreset("5s Warn", 5, false)),
+                bayflTackleScoringPlays(),
+                bayflTacklePatChoices(),
+                Arrays.asList("QB Sack", "Big Tackle / TFL", "Deep Pass", "Fumble Rec", "Interception"),
+                bayflTacklePenalties(true),
+                Arrays.asList(
+                        "Eligibility (2026 Art. VII): May not turn 13 prior to July 1st — 8th grade students are strictly INELIGIBLE regardless of age • Opens Sunday Varsity triple-header @ 12:30 PM!",
+                        "Football: Wilson GST TDJ (Leather or Composite) • NO Coaches on field • Blitzing ALLOWED • Max 6 on LOS outside 10-yd line (9-2 Goal Line inside 10).",
+                        "Four 8-min quarters, 3 TO/half, 45s play clock (1st delay = warning, 2nd+ = Loss of Down), +2 Kicked PAT / +2 5-yd PAT / +1 Run-Pass PAT, 22-pt (35-pt mandatory) 2nd-half Mercy Clock."
+                )
+        ));
 
         // 1. Youth Flag (5v5)
         list.add(new LevelSpec(

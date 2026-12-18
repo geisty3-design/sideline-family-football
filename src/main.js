@@ -20,6 +20,15 @@ import {
 } from './firebase.js';
 import { FOOTBALL_LEVELS, getLevelById } from './presets.js';
 import {
+  BAYFL_BYLAWS_2026_DIGEST,
+  BAYFL_DIVISIONS_META,
+  DEFAULT_BAYFL_2026_CLUBS,
+  isBayflLevel,
+  isBayflWalkOff20PuntLevel,
+  loadBayflSeasonConfig,
+  saveBayflSeasonConfig,
+} from './bayfl.js';
+import {
   fetchTeamRoster,
   fetchTeamsDirectory,
   parsePastedCollegeRoster,
@@ -336,11 +345,11 @@ function isInFlagNoRunZone() {
   if (!lvl.noRunZones) return false;
   const mid = game.fieldLength / 2;
   if (game.possession === 'away') {
-    const nearMid = game.ballOn >= mid - 5 && game.ballOn < mid;
+    const nearMid = game.fieldLength <= 50 && game.ballOn >= mid - 5 && game.ballOn < mid;
     const nearGoal = game.ballOn >= game.fieldLength - 5 && game.ballOn < game.fieldLength;
     return nearMid || nearGoal;
   }
-  const nearMid = game.ballOn <= mid + 5 && game.ballOn > mid;
+  const nearMid = game.fieldLength <= 50 && game.ballOn <= mid + 5 && game.ballOn > mid;
   const nearGoal = game.ballOn <= 5 && game.ballOn > 0;
   return nearMid || nearGoal;
 }
@@ -376,11 +385,18 @@ let lastSyncedEspnPlayId = '';
 let liveEspnTimer = null;
 
 function isMercyClockActive(lvl) {
-  return lvl.mercyRuleDiff > 0 && Math.abs(game.awayScore - game.homeScore) >= lvl.mercyRuleDiff;
+  const threshold = Number(lvl.mercyDiff || lvl.mercyRuleDiff || 0);
+  if (threshold <= 0) return false;
+  const diff = Math.abs(game.awayScore - game.homeScore);
+  if (isBayflLevel(lvl.id)) {
+    return game.period >= 3 && diff >= threshold;
+  }
+  return diff >= threshold;
 }
 
 function pauseDeadBallClocks(lvl) {
   stopPlayClock();
+  if (lvl.id === 'bayfl_flag') return; // BAYFL Flag Rule T: running clock on incompletions & OOB
   if (sidelineAutopilotEnabled && !isMercyClockActive(lvl)) {
     stopClock();
   }
@@ -447,6 +463,28 @@ function handleAutopilotClockZero() {
   }
 
   if (game.awayScore === game.homeScore && game.period < 8) {
+    if (isBayflLevel(game.levelId)) {
+      const bayflCfg = loadBayflSeasonConfig();
+      if (game.levelId === 'bayfl_flag' || !bayflCfg.playoffMode) {
+        stopClock();
+        stopPlayClock();
+        game.status = 'final';
+        pendingPatSide = null;
+        appendSystemWebPlay(
+          game.levelId === 'bayfl_flag'
+            ? '🏆 FINAL — BAYFL Flag Friendly Tie (Rule HH)'
+            : '🏆 FINAL — BAYFL Regular-Season Tie (+1 Standings Pt)'
+        );
+        renderAll();
+        saveGameToCloud(false);
+        return;
+      }
+      startOrAdvanceOvertime();
+      appendSystemWebPlay('⏱ Tied at 0:00 — Auto-Started BAYFL Playoff PIAA 10-Yd Overtime!');
+      renderAll();
+      scheduleCloudAutoSync();
+      return;
+    }
     startOrAdvanceOvertime();
     appendSystemWebPlay('⏱ Tied at 0:00 — Auto-Started Overtime!');
     renderAll();
@@ -983,12 +1021,96 @@ function clearPlayerSelection() {
   renderQuickPlayerChips();
 }
 
+function checkWebBayflFlagTdCap(side, playerTag) {
+  if (game.levelId !== 'bayfl_flag' || !playerTag) return;
+  const halfLabel = getPeriodShortLabel(game.period, game.totalPeriods);
+  const tdCount = game.plays.filter(
+    (pe) =>
+      pe &&
+      pe.periodLabel === halfLabel &&
+      pe.side === side &&
+      Number(pe.points) >= 6 &&
+      String(pe.player || '').toLowerCase() === playerTag.toLowerCase()
+  ).length;
+  if (tdCount === 2) {
+    const msg = `⚠ BAYFL Rule BB: ${playerTag} reached 2 TDs in ${halfLabel} — cannot carry/catch past LOS until next half!`;
+    appendSystemWebPlay(msg);
+    showAlert(msg);
+  } else if (tdCount > 2) {
+    showAlert(
+      `🚨 BAYFL Rule BB Cap Exceeded: ${playerTag} already had 2 TDs in ${halfLabel}! Tap Undo if wiped by ref.`
+    );
+  }
+}
+
+function applyWebBayflFlagTurnoverSpot(prevOffSide, nextSide, lvl) {
+  const mid = game.fieldLength / 2;
+  const shortOfMid =
+    (prevOffSide === 'away' && game.ballOn < mid) ||
+    (prevOffSide === 'home' && game.ballOn > mid);
+  if (lvl.id === 'bayfl_flag' && shortOfMid) {
+    spotNewDrive(nextSide, lvl);
+  } else {
+    game.possession = nextSide;
+    scoringTargetSide = nextSide;
+    game.down = 1;
+    game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, nextSide);
+  }
+}
+
+function handleWebBayflFlagNoFumble() {
+  if (isSpectatorReadOnly) return;
+  pushUndoSnapshot();
+  const lvl = getLevelById(game.levelId);
+  const offSide = game.possession;
+  const offTeam = offSide === 'away' ? game.awayName : game.homeName;
+  if (game.down >= 4) {
+    playToneSequence('whistle');
+    const nextSide = offSide === 'away' ? 'home' : 'away';
+    game.plays.unshift({
+      id: `${Date.now()}_bf4`,
+      periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+      time: formatClock(game.clockSeconds),
+      side: offSide,
+      teamName: offTeam,
+      points: 0,
+      label: 'BAYFL Rule J: Fumble on 4th Down (Dead at Spot → Turnover on Downs)',
+      player: getActivePlayerLabel(),
+      awayScore: game.awayScore,
+      homeScore: game.homeScore,
+    });
+    applyWebBayflFlagTurnoverSpot(offSide, nextSide, lvl);
+  } else {
+    game.down += 1;
+    game.plays.unshift({
+      id: `${Date.now()}_bf`,
+      periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+      time: formatClock(game.clockSeconds),
+      side: offSide,
+      teamName: offTeam,
+      points: 0,
+      label: 'BAYFL Rule J: No Fumbles (Ball Dead at Spot • Offense Retains, Loss of Down)',
+      player: getActivePlayerLabel(),
+      awayScore: game.awayScore,
+      homeScore: game.homeScore,
+    });
+    showAlert(`BAYFL Flag Rule J: No fumbles! Offense retains ball (Down ${game.down}).`);
+  }
+  resetPlayClockToDefault(lvl);
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
 function recordPlay({ side, points, label, isTD = false }) {
   if (isSpectatorReadOnly) return;
   const lowerLbl = String(label || '').toLowerCase();
   if (points === 0 && sidelineAutopilotEnabled) {
     if (lowerLbl.includes('sack')) {
       adjustBallYards(-5, false, label);
+      return;
+    }
+    if (game.levelId === 'bayfl_flag' && lowerLbl.includes('fumble') && !lowerLbl.includes('int')) {
+      handleWebBayflFlagNoFumble();
       return;
     }
     if (
@@ -1005,7 +1127,12 @@ function recordPlay({ side, points, label, isTD = false }) {
   pushUndoSnapshot();
   const lvl = getLevelById(game.levelId);
   if (points > 0 || isTD) {
-    pauseDeadBallClocks(lvl);
+    if (lvl.id === 'bayfl_flag') {
+      stopClock();
+      stopPlayClock();
+    } else {
+      pauseDeadBallClocks(lvl);
+    }
   } else {
     stopPlayClock();
   }
@@ -1038,6 +1165,10 @@ function recordPlay({ side, points, label, isTD = false }) {
     awayScore: game.awayScore,
     homeScore: game.homeScore,
   });
+
+  if (isTD && player) {
+    checkWebBayflFlagTdCap(side, player);
+  }
 
   if (points === 0 && sidelineAutopilotEnabled && lowerLbl.includes('1st down')) {
     game.down = 1;
@@ -1185,14 +1316,15 @@ function adjustBallYards(deltaYards, outOfBounds = false, customLabel = '') {
 
   pushUndoSnapshot();
   game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, rawSpot));
+  const offSide = game.possession;
 
   if (customLabel) {
-    const offTeam = game.possession === 'away' ? game.awayName : game.homeName;
+    const offTeam = offSide === 'away' ? game.awayName : game.homeName;
     game.plays.unshift({
       id: `${Date.now()}_yd`,
       periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
       time: formatClock(game.clockSeconds),
-      side: game.possession,
+      side: offSide,
       teamName: offTeam,
       points: 0,
       label: customLabel,
@@ -1213,12 +1345,13 @@ function adjustBallYards(deltaYards, outOfBounds = false, customLabel = '') {
   } else if (game.down >= 4 && sidelineAutopilotEnabled) {
     pauseDeadBallClocks(lvl);
     playToneSequence('whistle');
-    const offTeam = game.possession === 'away' ? game.awayName : game.homeName;
+    const offTeam = offSide === 'away' ? game.awayName : game.homeName;
+    const nextSide = offSide === 'away' ? 'home' : 'away';
     game.plays.unshift({
       id: `${Date.now()}_tod`,
       periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
       time: formatClock(game.clockSeconds),
-      side: game.possession,
+      side: offSide,
       teamName: offTeam,
       points: 0,
       label: 'Turnover on Downs (4th Down Stop)',
@@ -1226,10 +1359,7 @@ function adjustBallYards(deltaYards, outOfBounds = false, customLabel = '') {
       awayScore: game.awayScore,
       homeScore: game.homeScore,
     });
-    game.possession = game.possession === 'away' ? 'home' : 'away';
-    scoringTargetSide = game.possession;
-    game.down = 1;
-    game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+    applyWebBayflFlagTurnoverSpot(offSide, nextSide, lvl);
     resetPlayClockToDefault(lvl);
   } else {
     const distToGoal =
@@ -1256,6 +1386,7 @@ function executeIncompleteWebPlay() {
   const offTeam = offSide === 'away' ? game.awayName : game.homeName;
   if (game.down >= 4 && sidelineAutopilotEnabled) {
     playToneSequence('whistle');
+    const nextSide = offSide === 'away' ? 'home' : 'away';
     game.plays.unshift({
       id: `${Date.now()}_inc4`,
       periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
@@ -1268,10 +1399,7 @@ function executeIncompleteWebPlay() {
       awayScore: game.awayScore,
       homeScore: game.homeScore,
     });
-    game.possession = offSide === 'away' ? 'home' : 'away';
-    scoringTargetSide = game.possession;
-    game.down = 1;
-    game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+    applyWebBayflFlagTurnoverSpot(offSide, nextSide, lvl);
   } else {
     if (game.down < 4) game.down += 1;
     game.plays.unshift({
@@ -1281,13 +1409,51 @@ function executeIncompleteWebPlay() {
       side: offSide,
       teamName: offTeam,
       points: 0,
-      label: 'Incomplete Pass (Clock Stopped)',
+      label: lvl.id === 'bayfl_flag' ? 'Incomplete Pass (Running Clock)' : 'Incomplete Pass (Clock Stopped)',
       player: getActivePlayerLabel(),
       awayScore: game.awayScore,
       homeScore: game.homeScore,
     });
   }
   resetPlayClockToDefault(lvl);
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+function executeBayflWalkOff20WebPlay() {
+  if (isSpectatorReadOnly) return;
+  const distToDefGoal =
+    game.possession === 'away' ? game.fieldLength - game.ballOn : game.ballOn;
+  if (distToDefGoal < 40) {
+    showAlert("⚠ BAYFL Rule Sec. 4: 20-Yd Walk-Off Punt is NOT permitted inside opponent's 40-yard line!");
+    return;
+  }
+  pushUndoSnapshot();
+  const lvl = getLevelById(game.levelId);
+  pauseDeadBallClocks(lvl);
+  playToneSequence('whistle');
+  const kickSide = game.possession;
+  const kickTeam = kickSide === 'away' ? game.awayName : game.homeName;
+  const recSide = kickSide === 'away' ? 'home' : 'away';
+  const signed = kickSide === 'away' ? 20 : -20;
+  game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, game.ballOn + signed));
+  game.possession = recSide;
+  scoringTargetSide = recSide;
+  game.down = 1;
+  game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, recSide);
+  resetPlayClockToDefault(lvl);
+  game.plays.unshift({
+    id: `${Date.now()}_wop20`,
+    periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+    time: formatClock(game.clockSeconds),
+    side: kickSide,
+    teamName: kickTeam,
+    points: 0,
+    label: 'BAYFL Walk-Off Punt (+20 yds)',
+    player: getActivePlayerLabel(),
+    awayScore: game.awayScore,
+    homeScore: game.homeScore,
+  });
   renderAll();
   scheduleCloudAutoSync();
 }
@@ -1301,12 +1467,25 @@ function executePuntWebPlay(puntYards = 35) {
   const kickSide = game.possession;
   const kickTeam = kickSide === 'away' ? game.awayName : game.homeName;
   const recSide = kickSide === 'away' ? 'home' : 'away';
-  const signed = kickSide === 'away' ? puntYards : -puntYards;
+
+  let effYards = puntYards;
+  let customPuntLabel = '';
+  if (lvl.id === 'bayfl_flag') {
+    const distToDefGoal = kickSide === 'away' ? game.fieldLength - game.ballOn : game.ballOn;
+    effYards = distToDefGoal <= 40 ? Math.max(1, Math.floor(distToDefGoal / 2)) : 30;
+    customPuntLabel =
+      distToDefGoal <= 40
+        ? `BAYFL Coach Punt (Half-Distance +${effYards} yds)`
+        : 'BAYFL Coach Punt (+30 yds)';
+  }
+
+  const signed = kickSide === 'away' ? effYards : -effYards;
   const rawLand = game.ballOn + signed;
   const tb = Math.max(5, Math.min(20, Math.floor(game.fieldLength / 5)));
   const isTb =
-    (kickSide === 'away' && rawLand >= game.fieldLength) ||
-    (kickSide === 'home' && rawLand <= 0);
+    lvl.id !== 'bayfl_flag' &&
+    ((kickSide === 'away' && rawLand >= game.fieldLength) ||
+      (kickSide === 'home' && rawLand <= 0));
   game.ballOn = isTb
     ? recSide === 'away'
       ? tb
@@ -1324,7 +1503,7 @@ function executePuntWebPlay(puntYards = 35) {
     side: kickSide,
     teamName: kickTeam,
     points: 0,
-    label: isTb ? `Punt (${puntYards} yds • Touchback)` : `Punt (${puntYards} yds)`,
+    label: customPuntLabel || (isTb ? `Punt (${effYards} yds • Touchback)` : `Punt (${effYards} yds)`),
     player: getActivePlayerLabel(),
     awayScore: game.awayScore,
     homeScore: game.homeScore,
@@ -1335,6 +1514,11 @@ function executePuntWebPlay(puntYards = 35) {
 
 function executeInstantTurnoverWebPlay(label = 'Turnover (INT / Fumble)') {
   if (isSpectatorReadOnly) return;
+  const lower = String(label || '').toLowerCase();
+  if (game.levelId === 'bayfl_flag' && lower.includes('fumble') && !lower.includes('int')) {
+    handleWebBayflFlagNoFumble();
+    return;
+  }
   pushUndoSnapshot();
   const lvl = getLevelById(game.levelId);
   pauseDeadBallClocks(lvl);
@@ -1384,13 +1568,19 @@ function renderGridironSvg() {
   }
 
   let noRunSvg = '';
-  if (lvl.noRunZones && fl === 50) {
-    const zones = [
-      [0, 5],
-      [20, 25],
-      [25, 30],
-      [45, 50],
-    ];
+  if (lvl.noRunZones) {
+    const zones =
+      fl <= 50
+        ? [
+            [0, 5],
+            [fl / 2 - 5, fl / 2],
+            [fl / 2, fl / 2 + 5],
+            [fl - 5, fl],
+          ]
+        : [
+            [0, 5],
+            [fl - 5, fl],
+          ];
     for (const [zStart, zEnd] of zones) {
       const zx = yardToX(zStart);
       const zw = yardToX(zEnd) - zx;
@@ -1428,13 +1618,13 @@ function renderGridironSvg() {
       : Math.max(0, game.ballOn - game.yardsToGo);
   const fdX = yardToX(targetYard);
 
-  // In Youth/Olympic Flag, show 7-yard Rusher Blitz Line dashed in white/coral!
   let rusherLineSvg = '';
   if (lvl.noRunZones) {
+    const rushDist = Number(lvl.rusherDistanceYards) || 7;
     const rushYard =
       game.possession === 'away'
-        ? Math.min(fl, game.ballOn + 7)
-        : Math.max(0, game.ballOn - 7);
+        ? Math.min(fl, game.ballOn + rushDist)
+        : Math.max(0, game.ballOn - rushDist);
     if (rushYard > 0 && rushYard < fl) {
       const rx = yardToX(rushYard);
       rusherLineSvg = `<line x1="${rx.toFixed(1)}" y1="10" x2="${rx.toFixed(1)}" y2="${H - 10}" stroke="#FB923C" stroke-width="1.8" stroke-dasharray="5 4" />`;
@@ -1749,8 +1939,27 @@ function renderScorebug() {
   );
 
   const scoreDiff = Math.abs(game.awayScore - game.homeScore);
-  const showMercy = lvl.mercyDiff > 0 && scoreDiff >= lvl.mercyDiff;
-  $('mercy-alert-tag').classList.toggle('hidden', !showMercy);
+  const showMercy = isMercyClockActive(lvl);
+  const mercyEl = $('mercy-alert-tag');
+  mercyEl.classList.toggle('hidden', !showMercy);
+  if (showMercy) {
+    mercyEl.textContent =
+      isBayflLevel(lvl.id) && scoreDiff >= 35
+        ? '35+ PIAA MERCY'
+        : isBayflLevel(lvl.id)
+          ? '22+ MERCY CLOCK'
+          : 'RUNNING CLOCK';
+  }
+
+  $('btn-qp-walkoff20')?.classList.toggle('hidden', !isBayflWalkOff20PuntLevel(lvl.id));
+  if ($('btn-qp-punt')) {
+    $('btn-qp-punt').textContent = lvl.id === 'bayfl_flag' ? 'Coach Punt (30y) 🏈' : 'Punt 🏈';
+  }
+  if ($('btn-qp-turnover')) {
+    $('btn-qp-turnover').textContent =
+      lvl.id === 'bayfl_flag' ? 'Interception ⇄' : 'INT / Fumble ⇄';
+  }
+  renderBayflGuidanceBanner();
 
   renderClockState();
   renderPlayClockControls();
@@ -3666,6 +3875,301 @@ async function loadLiveEspnGamesList(league = 'all') {
   }
 }
 
+let activeBayflModalTab = 'divisions';
+
+function renderBayflGuidanceBanner() {
+  const banner = $('bayfl-guidance-banner');
+  if (!banner) return;
+  if (!isBayflLevel(game.levelId)) {
+    banner.classList.add('hidden');
+    return;
+  }
+  banner.classList.remove('hidden');
+  const cfg = loadBayflSeasonConfig();
+  const meta = BAYFL_DIVISIONS_META.find((m) => m.levelId === game.levelId);
+  if ($('bayfl-banner-title')) {
+    $('bayfl-banner-title').textContent = `🏈 ${cfg.seasonYear} BAYFL • ${meta ? meta.badge : game.levelLabel}: `;
+  }
+  if ($('bayfl-banner-sub')) {
+    $('bayfl-banner-sub').textContent = meta
+      ? `${meta.coachesAndBlitz} • ${meta.ballAndPunt}`
+      : 'Official BAYFL rules active.';
+  }
+  const otBtn = $('btn-bayfl-playoff-toggle');
+  if (otBtn) {
+    otBtn.classList.toggle('hidden', game.levelId === 'bayfl_flag');
+    otBtn.textContent = cfg.playoffMode ? '🏆 Playoff OT: ON' : 'Reg Season (Ties)';
+  }
+  if ($('btn-bayfl-open-hub-inline')) {
+    $('btn-bayfl-open-hub-inline').textContent = `Clubs & ${cfg.seasonYear}`;
+  }
+}
+
+function openBayflModal(tab = 'divisions') {
+  activeBayflModalTab = tab;
+  $('modal-bayfl')?.classList.remove('hidden');
+  renderBayflHubModal();
+}
+
+function renderBayflHubModal() {
+  const body = $('bayfl-hub-body');
+  if (!body) return;
+  const cfg = loadBayflSeasonConfig();
+  if ($('modal-bayfl-title')) {
+    $('modal-bayfl-title').textContent = `🏈 BAYFL Youth Hub (${cfg.seasonYear} Season & 2027 Editor)`;
+  }
+
+  document.querySelectorAll('[data-bayfl-tab]').forEach((btn) => {
+    const isSel = btn.getAttribute('data-bayfl-tab') === activeBayflModalTab;
+    btn.className = isSel ? 'primary-btn' : 'secondary-btn';
+  });
+
+  body.innerHTML = '';
+
+  if (activeBayflModalTab === 'divisions') {
+    const otCard = document.createElement('div');
+    otCard.className = 'saved-item-card';
+    otCard.innerHTML = `
+      <div>
+        <strong>Regular Season vs Playoff Overtime Rule</strong>
+        <p class="panel-caption">BAYFL Rules Sec. 11: Regular-season ties stand (+1 standings pt). PIAA 10-Yd Overtime is used ONLY in Playoffs &amp; Championships.</p>
+      </div>
+      <div>
+        <button type="button" id="btn-modal-bayfl-ot" class="${cfg.playoffMode ? 'primary-btn' : 'secondary-btn'}">
+          ${cfg.playoffMode ? '🏆 Playoffs / Championship Mode (PIAA OT ON)' : '📅 Regular Season Mode (Ties Stand)'}
+        </button>
+      </div>
+    `;
+    otCard.querySelector('#btn-modal-bayfl-ot').addEventListener('click', () => {
+      saveBayflSeasonConfig({ playoffMode: !cfg.playoffMode });
+      renderBayflGuidanceBanner();
+      renderBayflHubModal();
+    });
+    body.appendChild(otCard);
+
+    const divHeading = document.createElement('h3');
+    divHeading.className = 'panel-title';
+    divHeading.textContent = '1. Select Official BAYFL Division (7 Levels)';
+    body.appendChild(divHeading);
+
+    BAYFL_DIVISIONS_META.forEach((div) => {
+      const isAct = game.levelId === div.levelId;
+      const card = document.createElement('div');
+      card.className = 'saved-item-card';
+      card.style.borderColor = isAct ? 'var(--away-team-hex, #1b5e3a)' : '';
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong>${escapeXml(div.title)} <span style="opacity:0.75;font-size:0.82rem;">[${escapeXml(div.badge)}]</span></strong>
+          <button type="button" class="${isAct ? 'primary-btn' : 'secondary-btn'} btn-use-bayfl-div">
+            ${isAct ? '✓ Active Division' : 'Use Division'}
+          </button>
+        </div>
+        <div class="panel-caption">• ${escapeXml(div.ageCutoff)}</div>
+        <div class="panel-caption">• ${escapeXml(div.scheduleSlot)}</div>
+        <div class="panel-caption">• ${escapeXml(div.coachesAndBlitz)}</div>
+        <div class="panel-caption">• ${escapeXml(div.ballAndPunt)}</div>
+      `;
+      card.querySelector('.btn-use-bayfl-div').addEventListener('click', () => {
+        if (isSpectatorReadOnly) return;
+        switchFootballLevel(div.levelId);
+        renderBayflHubModal();
+      });
+      body.appendChild(card);
+    });
+
+    const clubHeading = document.createElement('h3');
+    clubHeading.className = 'panel-title';
+    clubHeading.style.marginTop = '8px';
+    clubHeading.textContent = `2. Set Matchup from BAYFL Member Organizations (${cfg.seasonYear})`;
+    body.appendChild(clubHeading);
+
+    cfg.clubs
+      .filter((c) => c.active !== false)
+      .forEach((club) => {
+        const fullName = club.mascot ? `${club.organization} ${club.mascot}` : club.organization;
+        const card = document.createElement('div');
+        card.className = 'saved-item-card';
+        card.innerHTML = `
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="width:16px;height:16px;border-radius:999px;background:${escapeXml(club.primaryHex || '#1B5E3A')};display:inline-block;border:1.5px solid rgba(255,255,255,0.45);"></span>
+            <strong>${escapeXml(fullName)}</strong>
+            ${club.charterMember ? '<span class="pixel-badge">★ Charter (2× Vote)</span>' : ''}
+          </div>
+          <div class="panel-caption">${escapeXml(club.territory || '')} • ${escapeXml(club.uniformSpec || '')}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+            <button type="button" class="${game.awayName === fullName ? 'primary-btn' : 'secondary-btn'} btn-bayfl-away">
+              ${game.awayName === fullName ? '✓ Away Team' : 'Set Away'}
+            </button>
+            <button type="button" class="${game.homeName === fullName ? 'primary-btn' : 'secondary-btn'} btn-bayfl-home">
+              ${game.homeName === fullName ? '✓ Home Team' : 'Set Home'}
+            </button>
+          </div>
+        `;
+        const applyClubSide = (side) => {
+          if (isSpectatorReadOnly) return;
+          pushUndoSnapshot();
+          if (!isBayflLevel(game.levelId)) {
+            switchFootballLevel('bayfl_mighty_varsity');
+          }
+          if (side === 'away') {
+            game.awayName = fullName;
+            game.awayColor = sanitizeHexColor(club.primaryHex, '#C8102E');
+          } else {
+            game.homeName = fullName;
+            game.homeColor = sanitizeHexColor(club.primaryHex, '#1B5E3A');
+          }
+          game.title = `${game.awayName} @ ${game.homeName} (${cfg.seasonYear} BAYFL)`;
+          renderAll();
+          scheduleCloudAutoSync();
+          renderBayflHubModal();
+        };
+        card.querySelector('.btn-bayfl-away').addEventListener('click', () => applyClubSide('away'));
+        card.querySelector('.btn-bayfl-home').addEventListener('click', () => applyClubSide('home'));
+        body.appendChild(card);
+      });
+    return;
+  }
+
+  if (activeBayflModalTab === 'bylaws') {
+    if (cfg.seasonNotes) {
+      const customCard = document.createElement('div');
+      customCard.className = 'saved-item-card';
+      customCard.innerHTML = `
+        <strong>📌 Custom ${escapeXml(cfg.seasonYear)} BAYFL Season Amendments</strong>
+        <p class="panel-caption" style="white-space:pre-wrap;">${escapeXml(cfg.seasonNotes)}</p>
+      `;
+      body.appendChild(customCard);
+    }
+    BAYFL_BYLAWS_2026_DIGEST.forEach((bullet) => {
+      const c = document.createElement('div');
+      c.className = 'saved-item-card';
+      c.innerHTML = `<div style="font-size:0.9rem;line-height:1.45;">• ${escapeXml(bullet)}</div>`;
+      body.appendChild(c);
+    });
+    return;
+  }
+
+  // --- TAB 3: 2026 -> 2027 SEASON & MEMBER CLUB EDITOR ---
+  const editorCard = document.createElement('div');
+  editorCard.className = 'saved-item-card';
+  editorCard.innerHTML = `
+    <strong>Season Year &amp; 2027 Bylaws Amendment Notes</strong>
+    <p class="panel-caption">Loaded with official 2026 BAYFL Bylaws. When 2027 bylaws are released, switch to 2027 and save any rule or member updates right here.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;">
+      <button type="button" class="${cfg.seasonYear === '2026' ? 'primary-btn' : 'secondary-btn'}" id="btn-yr-2026">2026 Official</button>
+      <button type="button" class="${cfg.seasonYear === '2027' ? 'primary-btn' : 'secondary-btn'}" id="btn-yr-2027">Switch to 2027</button>
+      <input id="inp-bayfl-year" type="text" maxlength="8" value="${escapeXml(cfg.seasonYear)}" style="width:96px;padding:7px 10px;border-radius:12px;" />
+    </div>
+    <textarea id="inp-bayfl-notes" rows="3" placeholder="2027 Bylaws updates / rule changes (e.g. age cutoff, new club, clock rule)..." style="width:100%;padding:8px 10px;border-radius:12px;">${escapeXml(cfg.seasonNotes)}</textarea>
+    <div style="margin-top:8px;">
+      <button type="button" class="primary-btn" id="btn-save-bayfl-yr">Save Season Year &amp; Notes</button>
+    </div>
+  `;
+  editorCard.querySelector('#btn-yr-2026').addEventListener('click', () => {
+    editorCard.querySelector('#inp-bayfl-year').value = '2026';
+  });
+  editorCard.querySelector('#btn-yr-2027').addEventListener('click', () => {
+    editorCard.querySelector('#inp-bayfl-year').value = '2027';
+  });
+  editorCard.querySelector('#btn-save-bayfl-yr').addEventListener('click', () => {
+    const newYr = editorCard.querySelector('#inp-bayfl-year').value.trim() || '2027';
+    const newNotes = editorCard.querySelector('#inp-bayfl-notes').value.trim();
+    saveBayflSeasonConfig({ seasonYear: newYr, seasonNotes: newNotes });
+    showAlert(`Saved BAYFL Season ${newYr} configuration!`);
+    renderBayflGuidanceBanner();
+    renderBayflHubModal();
+  });
+  body.appendChild(editorCard);
+
+  const addCard = document.createElement('div');
+  addCard.className = 'saved-item-card';
+  addCard.innerHTML = `
+    <strong>Add New BAYFL Organization (2027+)</strong>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:6px;">
+      <input id="inp-new-bayfl-org" type="text" placeholder="Organization / Town" style="padding:7px 10px;border-radius:10px;" />
+      <input id="inp-new-bayfl-mascot" type="text" placeholder="Mascot (e.g. Eagles)" style="padding:7px 10px;border-radius:10px;" />
+      <input id="inp-new-bayfl-terr" type="text" placeholder="School District / Territory" style="padding:7px 10px;border-radius:10px;" />
+      <input id="inp-new-bayfl-unif" type="text" placeholder="Uniform Colors" style="padding:7px 10px;border-radius:10px;" />
+      <div style="display:flex;align-items:center;gap:8px;">
+        <input id="inp-new-bayfl-color" type="color" value="#1D4ED8" />
+        <label style="font-size:0.85rem;"><input id="inp-new-bayfl-charter" type="checkbox" /> Charter</label>
+      </div>
+    </div>
+    <div style="margin-top:8px;">
+      <button type="button" class="secondary-btn" id="btn-add-bayfl-org">+ Add Organization to BAYFL</button>
+    </div>
+  `;
+  addCard.querySelector('#btn-add-bayfl-org').addEventListener('click', () => {
+    const org = addCard.querySelector('#inp-new-bayfl-org').value.trim();
+    if (!org) {
+      showAlert('Enter an organization name first.');
+      return;
+    }
+    const mascot = addCard.querySelector('#inp-new-bayfl-mascot').value.trim();
+    const territory =
+      addCard.querySelector('#inp-new-bayfl-terr').value.trim() || `${org} School District`;
+    const uniformSpec =
+      addCard.querySelector('#inp-new-bayfl-unif').value.trim() || 'Official Club Colors';
+    const primaryHex = addCard.querySelector('#inp-new-bayfl-color').value || '#1D4ED8';
+    const charterMember = addCard.querySelector('#inp-new-bayfl-charter').checked;
+    const updated = [
+      ...cfg.clubs,
+      {
+        id: `custom_${Date.now()}`,
+        organization: org,
+        mascot,
+        territory,
+        uniformSpec,
+        primaryHex,
+        charterMember,
+        active: true,
+      },
+    ];
+    saveBayflSeasonConfig({ clubs: updated });
+    showAlert(`Added ${org}${mascot ? ` ${mascot}` : ''} to BAYFL!`);
+    renderBayflHubModal();
+  });
+  body.appendChild(addCard);
+
+  cfg.clubs.forEach((club, idx) => {
+    const fullName = club.mascot ? `${club.organization} ${club.mascot}` : club.organization;
+    const isAct = club.active !== false;
+    const row = document.createElement('div');
+    row.className = 'saved-item-card';
+    row.style.display = 'flex';
+    row.style.justifyContent = 'space-between';
+    row.style.alignItems = 'center';
+    row.style.flexDirection = 'row';
+    row.innerHTML = `
+      <span style="opacity:${isAct ? '1' : '0.55'};">${isAct ? '✓' : '○'} <strong>${escapeXml(fullName)}</strong> <span class="panel-caption">(${escapeXml(club.territory || '')})</span></span>
+      <button type="button" class="secondary-btn btn-toggle-bayfl-club">${isAct ? 'Active' : 'Inactive'}</button>
+    `;
+    row.querySelector('.btn-toggle-bayfl-club').addEventListener('click', () => {
+      const updated = cfg.clubs.map((c, i) => (i === idx ? { ...c, active: !isAct } : c));
+      saveBayflSeasonConfig({ clubs: updated });
+      renderBayflHubModal();
+    });
+    body.appendChild(row);
+  });
+
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'danger-text-btn';
+  resetBtn.textContent = 'Reset to Official 2026 BAYFL Bylaws & 12 Member Clubs';
+  resetBtn.addEventListener('click', () => {
+    saveBayflSeasonConfig({
+      seasonYear: '2026',
+      seasonNotes: '',
+      playoffMode: false,
+      clubs: DEFAULT_BAYFL_2026_CLUBS,
+    });
+    showAlert('Restored official 2026 BAYFL Bylaws & 12 Member Clubs.');
+    renderBayflGuidanceBanner();
+    renderBayflHubModal();
+  });
+  body.appendChild(resetBtn);
+}
+
 function initAutomationAndLiveSync() {
   updateAutopilotBtnUi();
   $('btn-autopilot-toggle')?.addEventListener('click', () => {
@@ -3685,9 +4189,36 @@ function initAutomationAndLiveSync() {
   );
   $('btn-qp-sack')?.addEventListener('click', () => adjustBallYards(-5, false, 'Sack (-5 yds)'));
   $('btn-qp-punt')?.addEventListener('click', () => executePuntWebPlay(35));
+  $('btn-qp-walkoff20')?.addEventListener('click', executeBayflWalkOff20WebPlay);
   $('btn-qp-turnover')?.addEventListener('click', () =>
-    executeInstantTurnoverWebPlay('Turnover (INT / Fumble)')
+    executeInstantTurnoverWebPlay(
+      game.levelId === 'bayfl_flag' ? 'Interception ⇄' : 'Turnover (INT / Fumble)'
+    )
   );
+
+  $('btn-open-bayfl')?.addEventListener('click', () => openBayflModal('divisions'));
+  $('btn-roster-tab-bayfl')?.addEventListener('click', () => openBayflModal('divisions'));
+  $('btn-bayfl-open-hub-inline')?.addEventListener('click', () => openBayflModal('divisions'));
+  $('btn-close-bayfl')?.addEventListener('click', () => {
+    $('modal-bayfl')?.classList.add('hidden');
+  });
+  $('btn-bayfl-playoff-toggle')?.addEventListener('click', () => {
+    const cfg = loadBayflSeasonConfig();
+    const next = !cfg.playoffMode;
+    saveBayflSeasonConfig({ playoffMode: next });
+    showAlert(
+      next
+        ? 'BAYFL Playoffs / Championship Mode: PIAA 10-Yd Overtime enabled!'
+        : 'BAYFL Regular Season Mode: Ties stand (+1 Standings Pt).'
+    );
+    renderBayflGuidanceBanner();
+  });
+  document.querySelectorAll('[data-bayfl-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeBayflModalTab = btn.getAttribute('data-bayfl-tab') || 'divisions';
+      renderBayflHubModal();
+    });
+  });
 
   $('btn-open-live-espn')?.addEventListener('click', () => {
     $('modal-live-espn')?.classList.remove('hidden');

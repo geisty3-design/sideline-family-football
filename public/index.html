@@ -123,13 +123,13 @@
   </div>
 
   <main class="app-shell">
-    <!-- Division / Level Filter Chips (12 Official Rulebooks) -->
+    <!-- Division / Level Filter Chips (19 Official Rulebooks) -->
     <section class="level-strip-section" aria-label="Football Division and Ruleset">
       <div class="level-strip-header">
-        <span class="section-label">12 Official Rulebooks</span>
+        <span class="section-label">19 Official Rulebooks (BAYFL Youth to NFL)</span>
         <span id="active-rule-summary" class="rule-summary-text"></span>
       </div>
-      <div id="level-pills" class="level-pills" role="tablist" aria-label="Football levels from Youth Flag to NFL"></div>
+      <div id="level-pills" class="level-pills" role="tablist" aria-label="Football levels from BAYFL Youth Flag to NFL"></div>
     </section>
 
     <!-- VIEW 1: LIVE SCOREBOARD & FIELD -->
@@ -150,6 +150,9 @@
         </div>
 
         <div class="game-meta-controls">
+          <button id="btn-open-bayfl" type="button" class="directory-cta-btn" title="Berks Area Youth Football League Divisions, 12 Member Clubs &amp; 2027 Season Editor">
+            <span>🏈 BAYFL Youth</span>
+          </button>
           <button id="btn-voice-play" type="button" class="primary-btn" title="Call plays hands-free by voice">
             🎙 Voice Play
           </button>
@@ -182,6 +185,17 @@
           <button id="btn-new-game" type="button" class="ghost-dark-btn" title="Start a fresh game">
             Reset
           </button>
+        </div>
+      </div>
+
+      <div id="bayfl-guidance-banner" class="viewer-notice hidden">
+        <div>
+          <strong id="bayfl-banner-title">🏈 2026 BAYFL:</strong>
+          <span id="bayfl-banner-sub">Official division rules active.</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button id="btn-bayfl-playoff-toggle" type="button" class="inline-action-btn">Reg Season (Ties)</button>
+          <button id="btn-bayfl-open-hub-inline" type="button" class="inline-action-btn">Clubs &amp; 2027</button>
         </div>
       </div>
 
@@ -429,6 +443,7 @@
                 <button id="btn-qp-oob" type="button" class="yard-btn">Out of Bounds (+4)</button>
                 <button id="btn-qp-sack" type="button" class="yard-btn">Sack (−5)</button>
                 <button id="btn-qp-punt" type="button" class="yard-btn gain">Punt 🏈</button>
+                <button id="btn-qp-walkoff20" type="button" class="yard-btn gain hidden">Walk-Off Punt (+20)</button>
                 <button id="btn-qp-turnover" type="button" class="yard-btn penalty">INT / Fumble ⇄</button>
               </div>
               <div class="situation-btn-group">
@@ -470,12 +485,17 @@
           <div>
             <h2 class="panel-heading-lg">Family Athletes &amp; Team Rosters</h2>
             <p class="panel-caption">
-              Add family players for 1-tap play attribution, or import live rosters across all 32 NFL franchises and 750+ NCAA D1–D3 programs.
+              Add family players for 1-tap play attribution, pick from 12 official BAYFL Youth Member Clubs, or import live rosters across all 32 NFL franchises and 750+ NCAA D1–D3 programs.
             </p>
           </div>
-          <button id="btn-roster-tab-pull" type="button" class="directory-cta-btn">
-            <span>Pull NFL &amp; College Rosters</span>
-          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-roster-tab-bayfl" type="button" class="secondary-btn">
+              <span>🏈 BAYFL Clubs &amp; 2027</span>
+            </button>
+            <button id="btn-roster-tab-pull" type="button" class="directory-cta-btn">
+              <span>Pull NFL &amp; College Rosters</span>
+            </button>
+          </div>
         </div>
 
         <form id="form-add-player" class="roster-form">
@@ -822,21 +842,21 @@
       <div class="pixel-install-grid">
         <div class="pixel-options-col">
           <div class="pixel-option-box">
-            <span class="pixel-badge">OPTION 1 • 100% NATIVE ANDROID 18 APK (v3.2 • AUTOPILOT + VOICE + OTA)</span>
+            <span class="pixel-badge">OPTION 1 • 100% NATIVE ANDROID 18 APK (v3.3 • BAYFL + AUTOPILOT + OTA)</span>
             <h3 class="pixel-opt-heading">Standalone Native Pixel App (<code>SidelineFamily-Pixel.apk</code>)</h3>
             <p class="panel-caption">
-              100% native compiled Android 18 app — Smart Sideline Autopilot, Hands-Free Voice Play Caller, Live ESPN 20s Auto-Sync, GitHub Releases OTA Auto-Updater, custom Canvas turf field, and offline SQLite database.
+              100% native compiled Android 18 app — Official 2026 BAYFL Divisions, 12 Member Clubs &amp; 2027 Season Editor, Smart Sideline Autopilot, Voice Play Caller, Live ESPN 20s Auto-Sync, GitHub Releases OTA Auto-Updater, and offline SQLite database.
             </p>
             <a
               id="link-download-pixel-apk"
-              href="/downloads/SidelineFamily-Pixel.apk?v=3.2"
+              href="/downloads/SidelineFamily-Pixel.apk?v=3.3"
               download="SidelineFamily-Pixel.apk"
               class="primary-btn pixel-download-link"
             >
-              Download SidelineFamily-Pixel.apk (v3.2 Native + Autopilot)
+              Download SidelineFamily-Pixel.apk (v3.3 Native + BAYFL)
             </a>
             <ol class="pixel-steps-list">
-              <li>If you already installed <strong>v3.1</strong>, just open the app on your Pixel and tap the gold <strong>Update v3.2.0 ready to install</strong> banner!</li>
+              <li>If you already installed <strong>v3.1+</strong>, just open the app on your Pixel and tap the gold <strong>Update v3.3.0 ready to install</strong> banner!</li>
               <li>Or tap <strong>Download</strong> above once to install directly on your Pixel.</li>
               <li>Works 100% offline on the sideline with instant SQLite autosave &amp; hands-free voice play calling.</li>
             </ol>
@@ -894,6 +914,28 @@
       </div>
       <p id="live-espn-modal-status" class="panel-caption" style="margin-bottom:10px;">Fetching live ESPN scoreboard...</p>
       <div id="live-espn-games-list" style="display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- Android 18 Bottom Sheet: Official BAYFL Youth Hub & 2027 Season Editor -->
+  <div id="modal-bayfl" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-bayfl-title">
+    <div class="modal-card modal-wide">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-bayfl-title">🏈 BAYFL Youth Hub (2026 Bylaws &amp; 2027 Editor)</h2>
+          <p class="panel-caption">
+            Berks Area Youth Football League • 7 Official Divisions, 12 Member Organizations, Bylaws Digest &amp; 2026→2027 Season Editor
+          </p>
+        </div>
+        <button id="btn-close-bayfl" type="button" class="modal-close" aria-label="Close BAYFL Youth Hub">✕</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <button type="button" class="primary-btn" data-bayfl-tab="divisions">Divisions &amp; 12 Clubs</button>
+        <button type="button" class="secondary-btn" data-bayfl-tab="bylaws">2026 Bylaws Digest</button>
+        <button type="button" class="secondary-btn" data-bayfl-tab="editor">2027 Season Editor</button>
+      </div>
+      <div id="bayfl-hub-body" style="display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow-y:auto;padding-right:4px;"></div>
     </div>
   </div>
 

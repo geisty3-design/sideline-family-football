@@ -238,11 +238,11 @@ public final class GameState {
         if (!lvl.noRunZones) return false;
         int mid = fieldLength / 2;
         if ("away".equals(possession)) {
-            boolean beforeMid = ballOn >= mid - 5 && ballOn < mid;
+            boolean beforeMid = fieldLength <= 50 && ballOn >= mid - 5 && ballOn < mid;
             boolean beforeGoal = ballOn >= fieldLength - 5 && ballOn < fieldLength;
             return beforeMid || beforeGoal;
         } else {
-            boolean beforeMid = ballOn <= mid + 5 && ballOn > mid;
+            boolean beforeMid = fieldLength <= 50 && ballOn <= mid + 5 && ballOn > mid;
             boolean beforeGoal = ballOn <= 5 && ballOn > 0;
             return beforeMid || beforeGoal;
         }

@@ -5,3 +5,9 @@
 *.log
 android-pixel/build/
 android-pixel/keystore/
+geisty3-design/
+upload/
+GeistCommandCenter-*
+*.aab
+*.pdf
+*.idsig
