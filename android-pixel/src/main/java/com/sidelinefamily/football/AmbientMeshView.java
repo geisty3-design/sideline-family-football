@@ -21,6 +21,7 @@ public final class AmbientMeshView extends View {
     private int baseSurfaceColor = 0xFFF3F7F0;
     private int awayColor = 0xFFC44D21;
     private int homeColor = 0xFF1B5E3A;
+    private boolean awayHighlighted = true;
     private boolean isNight = false;
     private int lastW = 0;
     private int lastH = 0;
@@ -30,9 +31,15 @@ public final class AmbientMeshView extends View {
     }
 
     public void updateColors(int surfaceColor, int away, int home, boolean nightMode) {
+        updateColors(surfaceColor, away, home, true, nightMode);
+    }
+
+    public void updateColors(
+            int surfaceColor, int away, int home, boolean awayActive, boolean nightMode) {
         if (this.baseSurfaceColor == surfaceColor
                 && this.awayColor == away
                 && this.homeColor == home
+                && this.awayHighlighted == awayActive
                 && this.isNight == nightMode
                 && lastW == getWidth()
                 && lastH == getHeight()) {
@@ -41,6 +48,7 @@ public final class AmbientMeshView extends View {
         this.baseSurfaceColor = surfaceColor;
         this.awayColor = away;
         this.homeColor = home;
+        this.awayHighlighted = awayActive;
         this.isNight = nightMode;
         rebuildShaders(getWidth(), getHeight());
         invalidate();
@@ -57,32 +65,41 @@ public final class AmbientMeshView extends View {
         lastW = w;
         lastH = h;
 
-        int alphaPrimary = isNight ? 58 : 44;
-        int alphaBottom = isNight ? 46 : 34;
-        float radius = Math.max(w, h) * 0.62f;
+        int activeAlpha = isNight ? 96 : 72;
+        int passiveAlpha = isNight ? 30 : 22;
+        int bottomAlpha = isNight ? 62 : 46;
+        float maxDim = Math.max(w, h);
 
         awayOrbPaint.setShader(new RadialGradient(
-                w * 0.12f,
-                h * 0.08f,
-                radius,
-                new int[] {UiTheme.withAlpha(awayColor, alphaPrimary), Color.TRANSPARENT},
+                awayHighlighted ? (w * 0.24f) : (w * 0.08f),
+                h * 0.09f,
+                maxDim * (awayHighlighted ? 0.80f : 0.50f),
+                new int[] {
+                    UiTheme.withAlpha(awayColor, awayHighlighted ? activeAlpha : passiveAlpha),
+                    Color.TRANSPARENT
+                },
                 null,
                 Shader.TileMode.CLAMP));
 
         homeOrbPaint.setShader(new RadialGradient(
-                w * 0.88f,
-                h * 0.14f,
-                radius,
-                new int[] {UiTheme.withAlpha(homeColor, alphaPrimary), Color.TRANSPARENT},
+                awayHighlighted ? (w * 0.92f) : (w * 0.76f),
+                h * 0.11f,
+                maxDim * (awayHighlighted ? 0.50f : 0.80f),
+                new int[] {
+                    UiTheme.withAlpha(homeColor, awayHighlighted ? passiveAlpha : activeAlpha),
+                    Color.TRANSPARENT
+                },
                 null,
                 Shader.TileMode.CLAMP));
 
-        int mixed = UiTheme.blendColors(awayColor, homeColor, 0.5f);
+        int activeColor = awayHighlighted ? awayColor : homeColor;
+        int accentWash = UiTheme.blendColors(
+                activeColor, awayHighlighted ? homeColor : awayColor, 0.20f);
         bottomOrbPaint.setShader(new RadialGradient(
                 w * 0.5f,
-                h * 0.94f,
-                radius * 0.85f,
-                new int[] {UiTheme.withAlpha(mixed, alphaBottom), Color.TRANSPARENT},
+                h * 0.92f,
+                maxDim * 0.88f,
+                new int[] {UiTheme.withAlpha(accentWash, bottomAlpha), Color.TRANSPARENT},
                 null,
                 Shader.TileMode.CLAMP));
     }

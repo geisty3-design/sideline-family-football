@@ -54,29 +54,45 @@ public final class UiTheme {
     public final int bugLedGold;
     public final int bugRunningGreen;
 
+    public final int activeTeamColor;
+
     public UiTheme(boolean isNight) {
+        this(isNight, 0xFFC44D21);
+    }
+
+    public UiTheme(boolean isNight, int rawTeamColor) {
         this.isNight = isNight;
+        int teamRgb = 0xFF000000 | (rawTeamColor & 0x00FFFFFF);
+        this.activeTeamColor = teamRgb;
+        double teamLum = relativeLuminance(teamRgb);
+
         if (isNight) {
-            // Android 18 Pixel OLED Dark with disciplined luminance caps
-            surfaceBg = 0xFF0C1014;
-            glassCardBg = 0xC8161D24;
-            glassTileBg = 0xCC1E2730;
-            glassDockBg = 0xD8182028;
-            glassSheetBg = 0xF2151C23;
-            glassRimStroke = 0x1FFFFFFF;
+            // Android 18 Pixel OLED Dark tinted subtly with the highlighted team's color
+            surfaceBg = blendColors(0xFF0B0F14, teamRgb, 0.06f);
+            glassCardBg = withAlpha(blendColors(0xFF151C24, teamRgb, 0.11f), 206);
+            glassTileBg = withAlpha(blendColors(0xFF1D2630, teamRgb, 0.15f), 214);
+            glassDockBg = withAlpha(blendColors(0xFF161F28, teamRgb, 0.16f), 226);
+            glassSheetBg = withAlpha(blendColors(0xFF141B23, teamRgb, 0.10f), 245);
+            glassRimStroke = withAlpha(blendColors(0xFFFFFFFF, teamRgb, 0.48f), 52);
 
-            textPrimary = 0xFFF1F5EE;
-            textSecondary = 0xFFA7B3BE;
+            textPrimary = 0xFFF3F6F2;
+            textSecondary = 0xFFAAB6C2;
 
-            primary = 0xFFF4895F;
-            onPrimary = 0xFF3A1204;
-            primaryContainer = 0xD85E2611;
-            onPrimaryContainer = 0xFFFFDBD0;
+            int liftedPrimary = teamRgb;
+            if (teamLum < 0.12) {
+                liftedPrimary = blendColors(teamRgb, 0xFFFFFFFF, 0.38f);
+            } else if (teamLum < 0.28) {
+                liftedPrimary = blendColors(teamRgb, 0xFFFFFFFF, 0.22f);
+            }
+            primary = liftedPrimary;
+            onPrimary = relativeLuminance(primary) > 0.40 ? 0xFF0C1218 : 0xFFFFFFFF;
+            primaryContainer = withAlpha(blendColors(0xFF141C24, primary, 0.44f), 226);
+            onPrimaryContainer = blendColors(0xFFFFFFFF, primary, 0.22f);
 
-            secondary = 0xFF34A85A;
-            onSecondary = 0xFFFFFFFF;
-            secondaryContainer = 0xD81C472B;
-            onSecondaryContainer = 0xFFBDF2CC;
+            secondary = primary;
+            onSecondary = onPrimary;
+            secondaryContainer = withAlpha(blendColors(0xFF151E26, primary, 0.34f), 220);
+            onSecondaryContainer = blendColors(0xFFFFFFFF, primary, 0.18f);
 
             tertiaryContainer = 0xD85A430D;
             onTertiaryContainer = 0xFFFFE29A;
@@ -84,34 +100,40 @@ public final class UiTheme {
             errorContainer = 0xD85C1920;
             onErrorContainer = 0xFFFFD9DC;
 
-            bugChassisBg = 0xEE111820;
-            bugIslandBg = 0xCC1B2430;
+            bugChassisBg = withAlpha(blendColors(0xFF101720, teamRgb, 0.14f), 240);
+            bugIslandBg = 0xCC1A232F;
             bugPillBg = 0x1FFFFFFF;
             bugText = 0xFFF5F8F3;
-            bugMuted = 0xFFA4B2BF;
+            bugMuted = 0xFFA6B4C0;
             bugLedGold = 0xFFFCC934;
             bugRunningGreen = 0xFF5CE085;
         } else {
-            // Android 18 Daylight Turf Frosted Glass
-            surfaceBg = 0xFFF3F7F0;
-            glassCardBg = 0xCCFFFFFF;
-            glassTileBg = 0xD6EBF1E8;
-            glassDockBg = 0xE0EDF3EA;
-            glassSheetBg = 0xF5F6F9F4;
-            glassRimStroke = 0x99FFFFFF;
+            // Android 18 Daylight Frosted Glass tinted subtly with the highlighted team's color
+            surfaceBg = blendColors(0xFFF4F7F4, teamRgb, 0.06f);
+            glassCardBg = withAlpha(blendColors(0xFFFFFFFF, teamRgb, 0.04f), 218);
+            glassTileBg = withAlpha(blendColors(0xFFECF1EE, teamRgb, 0.11f), 224);
+            glassDockBg = withAlpha(blendColors(0xFFEEF3F0, teamRgb, 0.13f), 232);
+            glassSheetBg = withAlpha(blendColors(0xFFF7F9F7, teamRgb, 0.07f), 246);
+            glassRimStroke = withAlpha(blendColors(0xFFFFFFFF, teamRgb, 0.32f), 178);
 
-            textPrimary = 0xFF152018;
-            textSecondary = 0xFF4B5B4F;
+            textPrimary = 0xFF141E18;
+            textSecondary = 0xFF4A5950;
 
-            primary = 0xFFC1491D;
-            onPrimary = 0xFFFFFFFF;
-            primaryContainer = 0xE6FAD9CD;
-            onPrimaryContainer = 0xFF461302;
+            int crispPrimary = teamRgb;
+            if (teamLum > 0.72) {
+                crispPrimary = blendColors(teamRgb, 0xFF10171E, 0.28f);
+            } else if (teamLum > 0.56) {
+                crispPrimary = blendColors(teamRgb, 0xFF10171E, 0.16f);
+            }
+            primary = crispPrimary;
+            onPrimary = relativeLuminance(primary) > 0.44 ? 0xFF0E151B : 0xFFFFFFFF;
+            primaryContainer = withAlpha(blendColors(0xFFFFFFFF, primary, 0.20f), 236);
+            onPrimaryContainer = blendColors(0xFF0F171E, primary, 0.44f);
 
-            secondary = 0xFF216B39;
-            onSecondary = 0xFFFFFFFF;
-            secondaryContainer = 0xE6CEEBD5;
-            onSecondaryContainer = 0xFF0A3318;
+            secondary = primary;
+            onSecondary = onPrimary;
+            secondaryContainer = withAlpha(blendColors(0xFFFFFFFF, primary, 0.16f), 234);
+            onSecondaryContainer = onPrimaryContainer;
 
             tertiaryContainer = 0xEEFCE4A6;
             onTertiaryContainer = 0xFF3D2A00;
@@ -119,14 +141,25 @@ public final class UiTheme {
             errorContainer = 0xEEFAD6D9;
             onErrorContainer = 0xFF5C1118;
 
-            bugChassisBg = 0xF4141D26;
-            bugIslandBg = 0xCC202B37;
+            bugChassisBg = withAlpha(blendColors(0xFF131C25, teamRgb, 0.16f), 244);
+            bugIslandBg = 0xCC1F2A36;
             bugPillBg = 0x1FFFFFFF;
             bugText = 0xFFF7FAF5;
             bugMuted = 0xFFABB8C4;
             bugLedGold = 0xFFFCC934;
             bugRunningGreen = 0xFF5CE085;
         }
+    }
+
+    public static double relativeLuminance(int color) {
+        double r = srgbChannelToLinear(Color.red(color) / 255.0);
+        double g = srgbChannelToLinear(Color.green(color) / 255.0);
+        double b = srgbChannelToLinear(Color.blue(color) / 255.0);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    private static double srgbChannelToLinear(double c) {
+        return (c <= 0.03928) ? (c / 12.92) : Math.pow((c + 0.055) / 1.055, 2.4);
     }
 
     public static int dp(Context ctx, float dpVal) {
@@ -148,13 +181,20 @@ public final class UiTheme {
 
     public static GradientDrawable scorebugGradient(
             Context ctx, int awayColor, int homeColor, int baseChassis) {
-        int leftBlend = blendColors(baseChassis, awayColor, 0.28f);
-        int rightBlend = blendColors(baseChassis, homeColor, 0.28f);
+        return scorebugGradient(ctx, awayColor, homeColor, true, baseChassis);
+    }
+
+    public static GradientDrawable scorebugGradient(
+            Context ctx, int awayColor, int homeColor, boolean awayHighlighted, int baseChassis) {
+        int leftBlend = blendColors(baseChassis, awayColor, awayHighlighted ? 0.44f : 0.18f);
+        int midBlend = blendColors(baseChassis, awayHighlighted ? awayColor : homeColor, 0.14f);
+        int rightBlend = blendColors(baseChassis, homeColor, awayHighlighted ? 0.18f : 0.44f);
         GradientDrawable gd = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] {leftBlend, baseChassis, rightBlend});
+                new int[] {leftBlend, midBlend, rightBlend});
         gd.setCornerRadius(dp(ctx, 30f));
-        gd.setStroke(Math.max(1, dp(ctx, 1f)), 0x26FFFFFF);
+        int activeRim = withAlpha(awayHighlighted ? awayColor : homeColor, 140);
+        gd.setStroke(Math.max(1, dp(ctx, 1.5f)), activeRim);
         return gd;
     }
 

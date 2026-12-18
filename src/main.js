@@ -1833,13 +1833,23 @@ function renderLevelPills() {
       <span class="level-pill-sub">${lvl.subLabel}</span>
     `;
     btn.addEventListener('click', () => {
-      if (isSpectatorReadOnly || lvl.id === game.levelId) return;
+      if (isSpectatorReadOnly) return;
+      container.classList.add('is-collapsed');
+      const toggleBtn = $('btn-toggle-level-drawer');
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        toggleBtn.textContent = 'Rulebook (19) ▾';
+      }
+      if (lvl.id === game.levelId) return;
       switchFootballLevel(lvl.id);
     });
     container.appendChild(btn);
   }
 
   const activeLvl = getLevelById(game.levelId);
+  if ($('active-level-badge-name')) {
+    $('active-level-badge-name').textContent = `🏈 ${activeLvl.shortName}`;
+  }
   const fdNote =
     activeLvl.firstDownMode === 'midfield'
       ? 'Midfield 1st Down'
@@ -2035,6 +2045,112 @@ function triggerScorePop(el) {
   el.classList.add('score-pop');
 }
 
+function parseHexToRgb(hex, fallback = [196, 77, 33]) {
+  const clean = String(hex || '').replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return fallback;
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function mixRgb(base, overlay, ratio) {
+  const inv = 1 - ratio;
+  return [
+    Math.round(base[0] * inv + overlay[0] * ratio),
+    Math.round(base[1] * inv + overlay[1] * ratio),
+    Math.round(base[2] * inv + overlay[2] * ratio),
+  ];
+}
+
+function rgbToCss(rgb, alpha = 1) {
+  if (alpha < 1) return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
+function relativeLuminanceRgb([r, g, b]) {
+  const lin = (v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function applyHighlightedTeamPalette() {
+  const root = document.documentElement;
+  const activeSide = scoringTargetSide === 'home' ? 'home' : 'away';
+  const activeHex = activeSide === 'home' ? game.homeColor : game.awayColor;
+  const passiveHex = activeSide === 'home' ? game.awayColor : game.homeColor;
+  const isNight = root.getAttribute('data-theme') === 'night';
+
+  root.setAttribute('data-active-side', activeSide);
+  root.style.setProperty('--away-team-hex', game.awayColor);
+  root.style.setProperty('--home-team-hex', game.homeColor);
+  root.style.setProperty('--active-team-hex', activeHex);
+  root.style.setProperty('--passive-team-hex', passiveHex);
+
+  const teamRgb = parseHexToRgb(activeHex);
+  const lum = relativeLuminanceRgb(teamRgb);
+
+  if (isNight) {
+    let primaryRgb = teamRgb;
+    if (lum < 0.12) {
+      primaryRgb = mixRgb(teamRgb, [255, 255, 255], 0.38);
+    } else if (lum < 0.28) {
+      primaryRgb = mixRgb(teamRgb, [255, 255, 255], 0.22);
+    }
+    const hoverRgb = mixRgb(primaryRgb, [255, 255, 255], 0.12);
+    const onPrimary = relativeLuminanceRgb(primaryRgb) > 0.4 ? '#0c1218' : '#ffffff';
+    const containerRgb = mixRgb([20, 28, 36], primaryRgb, 0.44);
+    const onContainerRgb = mixRgb([255, 255, 255], primaryRgb, 0.22);
+
+    root.style.setProperty('--m3-primary', rgbToCss(primaryRgb));
+    root.style.setProperty('--m3-primary-hover', rgbToCss(hoverRgb));
+    root.style.setProperty('--m3-on-primary', onPrimary);
+    root.style.setProperty('--m3-primary-container', rgbToCss(containerRgb, 0.88));
+    root.style.setProperty('--m3-on-primary-container', rgbToCss(onContainerRgb));
+    root.style.setProperty('--m3-secondary', rgbToCss(primaryRgb));
+    root.style.setProperty('--m3-on-secondary', onPrimary);
+    root.style.setProperty('--m3-secondary-container', rgbToCss(mixRgb([21, 30, 38], primaryRgb, 0.34), 0.86));
+    root.style.setProperty('--m3-on-secondary-container', rgbToCss(mixRgb([255, 255, 255], primaryRgb, 0.18)));
+  } else {
+    let primaryRgb = teamRgb;
+    if (lum > 0.72) {
+      primaryRgb = mixRgb(teamRgb, [16, 23, 30], 0.28);
+    } else if (lum > 0.56) {
+      primaryRgb = mixRgb(teamRgb, [16, 23, 30], 0.16);
+    }
+    const hoverRgb = mixRgb(primaryRgb, [12, 18, 24], 0.14);
+    const onPrimary = relativeLuminanceRgb(primaryRgb) > 0.44 ? '#0e151b' : '#ffffff';
+    const containerRgb = mixRgb([255, 255, 255], primaryRgb, 0.2);
+    const onContainerRgb = mixRgb([15, 23, 30], primaryRgb, 0.44);
+
+    root.style.setProperty('--m3-primary', rgbToCss(primaryRgb));
+    root.style.setProperty('--m3-primary-hover', rgbToCss(hoverRgb));
+    root.style.setProperty('--m3-on-primary', onPrimary);
+    root.style.setProperty('--m3-primary-container', rgbToCss(containerRgb, 0.92));
+    root.style.setProperty('--m3-on-primary-container', rgbToCss(onContainerRgb));
+    root.style.setProperty('--m3-secondary', rgbToCss(primaryRgb));
+    root.style.setProperty('--m3-on-secondary', onPrimary);
+    root.style.setProperty('--m3-secondary-container', rgbToCss(mixRgb([255, 255, 255], primaryRgb, 0.16), 0.9));
+    root.style.setProperty('--m3-on-secondary-container', rgbToCss(onContainerRgb));
+  }
+
+  const awayCard = $('score-card-away');
+  const homeCard = $('score-card-home');
+  if (awayCard) {
+    awayCard.classList.toggle('is-highlighted-team', activeSide === 'away');
+    const tag = awayCard.querySelector('.team-role-tag');
+    if (tag) tag.textContent = activeSide === 'away' ? '★ AWAY • ACTIVE' : 'AWAY';
+  }
+  if (homeCard) {
+    homeCard.classList.toggle('is-highlighted-team', activeSide === 'home');
+    const tag = homeCard.querySelector('.team-role-tag');
+    if (tag) tag.textContent = activeSide === 'home' ? '★ HOME • ACTIVE' : 'HOME';
+  }
+}
+
 function renderScorebug() {
   const lvl = getLevelById(game.levelId);
   $('input-game-title').value = game.title;
@@ -2042,8 +2158,7 @@ function renderScorebug() {
 
   $('away-swatch').style.backgroundColor = game.awayColor;
   $('home-swatch').style.backgroundColor = game.homeColor;
-  document.documentElement.style.setProperty('--away-team-hex', game.awayColor);
-  document.documentElement.style.setProperty('--home-team-hex', game.homeColor);
+  applyHighlightedTeamPalette();
   $('away-team-name').textContent = game.awayName;
   $('home-team-name').textContent = game.homeName;
 
@@ -2141,6 +2256,8 @@ function renderScoringPad() {
   const lvl = getLevelById(game.levelId);
   $('btn-undo-play').disabled = isSpectatorReadOnly || undoStack.length === 0;
   $('btn-open-penalty').disabled = isSpectatorReadOnly;
+
+  applyHighlightedTeamPalette();
 
   $('dot-target-away').style.backgroundColor = game.awayColor;
   $('dot-target-home').style.backgroundColor = game.homeColor;
@@ -3044,6 +3161,7 @@ function initEventListeners() {
     if (metaTheme) {
       metaTheme.setAttribute('content', isNight ? '#0F1317' : '#F5F8F3');
     }
+    applyHighlightedTeamPalette();
   };
 
   try {
@@ -3052,9 +3170,11 @@ function initEventListeners() {
       applyThemeState(savedTheme);
     } else if (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches) {
       applyThemeState('night');
+    } else {
+      applyHighlightedTeamPalette();
     }
   } catch {
-    // Ignore storage restriction
+    applyHighlightedTeamPalette();
   }
 
   $('btn-theme-toggle').addEventListener('click', () => {
@@ -3065,6 +3185,30 @@ function initEventListeners() {
       localStorage.setItem('sideline_m3_theme', next);
     } catch {
       // Ignore storage restriction
+    }
+  });
+
+  // Collapsible 19-Rulebook Picker Drawer
+  $('btn-toggle-level-drawer')?.addEventListener('click', () => {
+    const pills = $('level-pills');
+    const toggleBtn = $('btn-toggle-level-drawer');
+    if (!pills || !toggleBtn) return;
+    const isCollapsed = pills.classList.toggle('is-collapsed');
+    toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+    toggleBtn.textContent = isCollapsed ? 'Rulebook (19) ▾' : 'Hide Rulebooks ▴';
+  });
+
+  // Categorized Sideline Toolbox Bottom Sheet
+  $('btn-open-toolbox')?.addEventListener('click', () => {
+    $('modal-toolbox')?.classList.remove('hidden');
+  });
+  $('btn-close-toolbox')?.addEventListener('click', () => {
+    $('modal-toolbox')?.classList.add('hidden');
+  });
+  $('modal-toolbox')?.addEventListener('click', (e) => {
+    const actionBtn = e.target.closest('.toolbox-actions-grid button');
+    if (actionBtn && actionBtn.id !== 'btn-autopilot-toggle') {
+      $('modal-toolbox')?.classList.add('hidden');
     }
   });
 
@@ -3321,15 +3465,23 @@ function initEventListeners() {
   $('btn-quick-flag').addEventListener('click', openPenaltyModal);
   $('btn-close-penalty').addEventListener('click', () => $('modal-penalty').classList.add('hidden'));
 
-  // Scoring target switcher & undo
-  $('btn-target-away').addEventListener('click', () => {
-    scoringTargetSide = 'away';
+  // Scoring target switcher, Scorebug team-column highlight tap & undo
+  const highlightTeamSide = (side) => {
+    scoringTargetSide = side === 'home' ? 'home' : 'away';
     renderScoringPad();
+  };
+
+  $('btn-target-away').addEventListener('click', () => highlightTeamSide('away'));
+  $('btn-target-home').addEventListener('click', () => highlightTeamSide('home'));
+
+  $('score-card-away')?.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    highlightTeamSide('away');
   });
 
-  $('btn-target-home').addEventListener('click', () => {
-    scoringTargetSide = 'home';
-    renderScoringPad();
+  $('score-card-home')?.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    highlightTeamSide('home');
   });
 
   $('btn-undo-play').addEventListener('click', undoLastAction);

@@ -1,7 +1,9 @@
 :root {
-  /* Dynamic Team-Reactive Mesh Shader Seeds (updated live by src/main.js) */
+  /* Dynamic Team-Reactive Mesh & Highlighted Team Palette Seeds (updated live by src/main.js) */
   --away-team-hex: #c44d21;
   --home-team-hex: #1b5e3a;
+  --active-team-hex: #c44d21;
+  --passive-team-hex: #1b5e3a;
 
   /* Android 18 Spatial Frosted Glass & Expressive Tonal Tokens — Daylight */
   --m3-surface: hsl(96, 22%, 96%);
@@ -10,30 +12,32 @@
   --m3-surface-high: hsl(96, 15%, 85.5%);
   --m3-surface-highest: hsl(96, 14%, 81.5%);
 
-  /* Translucent Frosted Glass Layers + Specular Refraction Rim */
-  --a18-glass-panel: hsla(96, 30%, 98%, 0.72);
-  --a18-glass-elevated: hsla(96, 26%, 96%, 0.82);
-  --a18-glass-dock: hsla(96, 28%, 95%, 0.76);
-  --a18-glass-sheet: hsla(96, 26%, 96%, 0.88);
-  --a18-glass-tile: hsla(96, 22%, 93%, 0.78);
-  --a18-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.78), inset 0 0 0 1px rgba(255, 255, 255, 0.42);
-  --a18-mesh-opacity: 0.16;
+  /* Translucent Frosted Glass Layers + Team-Tinted Specular Refraction Rim */
+  --a18-glass-panel: color-mix(in srgb, hsla(96, 30%, 98.5%, 0.78) 95%, var(--active-team-hex));
+  --a18-glass-elevated: color-mix(in srgb, hsla(96, 26%, 97%, 0.85) 93%, var(--active-team-hex));
+  --a18-glass-dock: color-mix(in srgb, hsla(96, 28%, 96%, 0.80) 92%, var(--active-team-hex));
+  --a18-glass-sheet: hsla(96, 26%, 97%, 0.92);
+  --a18-glass-tile: color-mix(in srgb, hsla(96, 22%, 94%, 0.82) 93%, var(--active-team-hex));
+  --a18-glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    inset 0 0 0 1px color-mix(in srgb, var(--active-team-hex) 22%, rgba(255, 255, 255, 0.52));
+  --a18-mesh-opacity: 0.24;
 
   --m3-on-surface: hsl(142, 22%, 10%);
   --m3-on-surface-variant: hsl(136, 11%, 33%);
   --m3-outline-variant: hsla(138, 16%, 22%, 0.11);
 
-  /* Pigskin Terracotta Primary + Turf Secondary + Referee Flag Tertiary */
+  /* Highlighted Team Primary & Secondary Accents (dynamically derived in src/main.js) */
   --m3-primary: hsl(17, 76%, 43%);
   --m3-primary-hover: hsl(17, 78%, 37%);
   --m3-on-primary: #ffffff;
-  --m3-primary-container: hsla(18, 84%, 88%, 0.85);
+  --m3-primary-container: hsla(18, 84%, 88%, 0.88);
   --m3-on-primary-container: hsl(16, 84%, 16%);
 
-  --m3-secondary: hsl(144, 52%, 27%);
+  --m3-secondary: hsl(17, 76%, 43%);
   --m3-on-secondary: #ffffff;
-  --m3-secondary-container: hsla(142, 42%, 84%, 0.85);
-  --m3-on-secondary-container: hsl(144, 64%, 13%);
+  --m3-secondary-container: hsla(18, 80%, 89%, 0.88);
+  --m3-on-secondary-container: hsl(16, 84%, 16%);
 
   --m3-tertiary-container: hsla(44, 94%, 82%, 0.88);
   --m3-on-tertiary-container: hsl(35, 88%, 15%);
@@ -52,8 +56,8 @@
   --bug-led: hsl(42, 96%, 60%);
   --bug-running: hsl(142, 76%, 64%);
 
-  --shadow-elevated: 0 12px 32px rgba(14, 22, 17, 0.07), 0 2px 6px rgba(14, 22, 17, 0.03);
-  --shadow-bug: 0 20px 44px rgba(10, 17, 24, 0.2), 0 4px 12px rgba(10, 17, 24, 0.08);
+  --shadow-elevated: 0 14px 36px rgba(14, 22, 17, 0.065), 0 2px 6px rgba(14, 22, 17, 0.03);
+  --shadow-bug: 0 22px 48px rgba(10, 17, 24, 0.22), 0 4px 12px rgba(10, 17, 24, 0.08);
   --shadow-nav: 0 14px 38px rgba(12, 20, 15, 0.16), 0 3px 10px rgba(12, 20, 15, 0.07);
 
   /* Android 18 Fluid Geometry & 120Hz Spring Curves */
@@ -72,35 +76,37 @@
 }
 
 html[data-theme='night'] {
-  /* Android 18 Pixel OLED Night — Disciplined Luminance Caps (Zero purple; crisp OLED contrast) */
+  /* Android 18 Pixel OLED Night — Tinted subtly with the highlighted team's color */
   --m3-surface: hsl(208, 20%, 6%);
   --m3-surface-low: hsl(208, 18%, 9.5%);
   --m3-surface-container: hsl(208, 17%, 13.5%);
   --m3-surface-high: hsl(208, 16%, 17.5%);
   --m3-surface-highest: hsl(208, 15%, 22%);
 
-  --a18-glass-panel: hsla(208, 20%, 11%, 0.72);
-  --a18-glass-elevated: hsla(208, 19%, 14%, 0.8);
-  --a18-glass-dock: hsla(208, 20%, 13%, 0.74);
-  --a18-glass-sheet: hsla(208, 20%, 11.5%, 0.88);
-  --a18-glass-tile: hsla(208, 18%, 15.5%, 0.76);
-  --a18-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-  --a18-mesh-opacity: 0.22;
+  --a18-glass-panel: color-mix(in srgb, hsla(208, 20%, 11.5%, 0.76) 91%, var(--active-team-hex));
+  --a18-glass-elevated: color-mix(in srgb, hsla(208, 19%, 14.5%, 0.82) 89%, var(--active-team-hex));
+  --a18-glass-dock: color-mix(in srgb, hsla(208, 20%, 13%, 0.80) 88%, var(--active-team-hex));
+  --a18-glass-sheet: hsla(208, 20%, 11.5%, 0.92);
+  --a18-glass-tile: color-mix(in srgb, hsla(208, 18%, 16%, 0.80) 88%, var(--active-team-hex));
+  --a18-glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 0 0 1px color-mix(in srgb, var(--active-team-hex) 34%, rgba(255, 255, 255, 0.06));
+  --a18-mesh-opacity: 0.30;
 
   --m3-on-surface: hsl(96, 18%, 95%);
-  --m3-on-surface-variant: hsl(206, 12%, 70%);
+  --m3-on-surface-variant: hsl(206, 12%, 71%);
   --m3-outline-variant: hsla(206, 18%, 84%, 0.11);
 
   --m3-primary: hsl(18, 88%, 64%);
   --m3-primary-hover: hsl(18, 90%, 70%);
   --m3-on-primary: hsl(16, 78%, 12%);
-  --m3-primary-container: hsla(17, 60%, 24%, 0.84);
+  --m3-primary-container: hsla(17, 60%, 24%, 0.86);
   --m3-on-primary-container: hsl(18, 92%, 91%);
 
-  --m3-secondary: hsl(143, 55%, 42%);
-  --m3-on-secondary: hsl(144, 72%, 9%);
-  --m3-secondary-container: hsla(144, 42%, 20%, 0.84);
-  --m3-on-secondary-container: hsl(142, 66%, 87%);
+  --m3-secondary: hsl(18, 88%, 64%);
+  --m3-on-secondary: hsl(16, 78%, 12%);
+  --m3-secondary-container: hsla(17, 52%, 22%, 0.86);
+  --m3-on-secondary-container: hsl(18, 90%, 90%);
 
   --m3-tertiary-container: hsla(42, 72%, 23%, 0.85);
   --m3-on-tertiary-container: hsl(44, 96%, 87%);
@@ -110,12 +116,12 @@ html[data-theme='night'] {
   --m3-on-error-container: hsl(356, 90%, 90%);
 
   --bug-bg: hsl(208, 24%, 9.5%);
-  --bug-panel: hsla(208, 20%, 15%, 0.72);
+  --bug-panel: hsla(208, 20%, 15%, 0.74);
   --bug-pill: hsla(208, 22%, 96%, 0.08);
   --bug-pill-hover: hsla(208, 22%, 96%, 0.15);
 
-  --shadow-elevated: 0 14px 36px rgba(0, 0, 0, 0.42);
-  --shadow-bug: 0 22px 48px rgba(0, 0, 0, 0.52);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.44);
+  --shadow-bug: 0 24px 52px rgba(0, 0, 0, 0.54);
   --shadow-nav: 0 16px 44px rgba(0, 0, 0, 0.62);
 }
 
@@ -135,7 +141,7 @@ body {
   font-family: var(--font-sans);
   background-color: var(--m3-surface);
   color: var(--m3-on-surface);
-  line-height: 1.45;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100dvh;
   position: relative;
@@ -153,11 +159,18 @@ body {
   z-index: 0;
   opacity: var(--a18-mesh-opacity);
   background:
-    radial-gradient(62% 48% at 10% 8%, var(--away-team-hex) 0%, transparent 72%),
-    radial-gradient(62% 48% at 90% 12%, var(--home-team-hex) 0%, transparent 72%),
-    radial-gradient(55% 42% at 50% 96%, color-mix(in srgb, var(--away-team-hex) 50%, var(--home-team-hex)) 0%, transparent 76%);
-  filter: saturate(115%);
-  transition: background 0.5s var(--ease-standard), opacity 0.3s ease;
+    radial-gradient(78% 60% at 22% 8%, var(--active-team-hex) 0%, transparent 74%),
+    radial-gradient(46% 38% at 88% 12%, color-mix(in srgb, var(--passive-team-hex) 55%, transparent) 0%, transparent 70%),
+    radial-gradient(64% 48% at 50% 96%, color-mix(in srgb, var(--active-team-hex) 78%, var(--passive-team-hex)) 0%, transparent 78%);
+  filter: saturate(118%);
+  transition: background 0.45s var(--ease-standard), opacity 0.3s ease;
+}
+
+html[data-active-side='home'] .a18-ambient-mesh {
+  background:
+    radial-gradient(46% 38% at 12% 12%, color-mix(in srgb, var(--passive-team-hex) 55%, transparent) 0%, transparent 70%),
+    radial-gradient(78% 60% at 78% 8%, var(--active-team-hex) 0%, transparent 74%),
+    radial-gradient(64% 48% at 50% 96%, color-mix(in srgb, var(--active-team-hex) 78%, var(--passive-team-hex)) 0%, transparent 78%);
 }
 
 /* Smooth directional blur falloff so scrolling cards melt cleanly under floating bars */
@@ -534,9 +547,9 @@ html[data-theme='night'] .brand-football {
 .app-shell {
   position: relative;
   z-index: 1;
-  max-width: 1240px;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 0.55rem 1rem calc(116px + env(safe-area-inset-bottom));
+  padding: 1.15rem 1.5rem calc(134px + env(safe-area-inset-bottom));
 }
 
 .view-panel {
@@ -559,34 +572,34 @@ html[data-theme='night'] .brand-football {
    ========================================================================== */
 .m3-bottom-nav {
   position: fixed;
-  left: 14px;
-  right: 14px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  max-width: 500px;
+  left: 16px;
+  right: 16px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  max-width: 520px;
   margin: 0 auto;
   z-index: 820;
   background: var(--a18-glass-dock);
   backdrop-filter: blur(28px) saturate(165%);
   -webkit-backdrop-filter: blur(28px) saturate(165%);
   box-shadow: var(--a18-glass-rim), var(--shadow-nav);
-  padding: 0.42rem 0.55rem;
+  padding: 0.46rem 0.65rem;
   border-radius: var(--radius-pill);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 0.2rem;
+  gap: 0.3rem;
 }
 
 .view-tab {
   background: transparent;
   color: var(--m3-on-surface-variant);
-  padding: 0.22rem 0.2rem;
+  padding: 0.24rem 0.22rem;
   border-radius: var(--radius-pill);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.18rem;
-  min-height: 54px;
+  gap: 0.2rem;
+  min-height: 56px;
 }
 
 .view-tab:hover {
@@ -595,8 +608,8 @@ html[data-theme='night'] .brand-football {
 
 .m3-nav-pill {
   position: relative;
-  width: 60px;
-  height: 31px;
+  width: 62px;
+  height: 32px;
   border-radius: var(--radius-pill);
   display: inline-flex;
   align-items: center;
@@ -609,7 +622,7 @@ html[data-theme='night'] .brand-football {
   position: absolute;
   inset: 0;
   border-radius: var(--radius-pill);
-  background: var(--m3-secondary-container);
+  background: var(--m3-primary-container);
   box-shadow: var(--a18-glass-rim);
   transform: scaleX(0.32);
   opacity: 0;
@@ -624,7 +637,7 @@ html[data-theme='night'] .brand-football {
 }
 
 .view-tab.active .m3-nav-pill {
-  color: var(--m3-on-secondary-container);
+  color: var(--m3-on-primary-container);
 }
 
 .view-tab.active .m3-nav-pill::before {
@@ -661,20 +674,41 @@ html[data-theme='night'] .brand-football {
 }
 
 /* ==========================================================================
-   12 OFFICIAL FOOTBALL DIVISIONS — FROSTED GLASS CAPSULE CHIPS
+   19 OFFICIAL FOOTBALL DIVISIONS — COLLAPSIBLE FROSTED RULEBOOK CAPSULE
    ========================================================================== */
 .level-strip-section {
-  margin-bottom: 0.9rem;
+  background: var(--a18-glass-panel);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: var(--a18-glass-rim), var(--shadow-elevated);
+  border-radius: var(--radius-lg);
+  padding: 0.85rem 1.25rem;
+  margin-bottom: 1.35rem;
 }
 
 .level-strip-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.45rem;
-  padding: 0 0.25rem;
+  gap: 0.85rem;
   flex-wrap: wrap;
+}
+
+.level-active-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.level-active-badge {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--m3-on-surface);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  padding: 0.36rem 0.9rem;
+  border-radius: var(--radius-pill);
 }
 
 .section-label {
@@ -685,38 +719,42 @@ html[data-theme='night'] .brand-football {
 }
 
 .rule-summary-text {
-  font-size: 0.77rem;
+  font-size: 0.82rem;
   color: var(--m3-on-surface-variant);
   font-weight: 600;
 }
 
-.level-pills {
-  display: flex;
-  gap: 0.45rem;
-  overflow-x: auto;
-  padding: 0.12rem 0.1rem 0.45rem;
-  scrollbar-width: none;
+.level-drawer-toggle-btn {
+  min-height: 38px;
+  padding: 0.4rem 1rem;
 }
 
-.level-pills::-webkit-scrollbar {
+.level-pills.is-collapsed {
   display: none;
 }
 
+.level-pills:not(.is-collapsed) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 0.65rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--m3-outline-variant);
+}
+
 .level-pill {
-  flex: 0 0 auto;
-  background: var(--a18-glass-panel);
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  background: var(--a18-glass-tile);
   box-shadow: var(--a18-glass-rim);
   color: var(--m3-on-surface);
-  border-radius: 19px;
-  padding: 0.5rem 0.95rem;
-  font-size: 0.82rem;
+  border-radius: 18px;
+  padding: 0.62rem 0.95rem;
+  font-size: 0.83rem;
   font-weight: 700;
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.06rem;
+  gap: 0.12rem;
+  text-align: left;
 }
 
 .level-pill:hover {
@@ -726,19 +764,17 @@ html[data-theme='night'] .brand-football {
 .level-pill.active {
   background: var(--m3-primary-container);
   color: var(--m3-on-primary-container);
-  border-radius: var(--radius-pill);
-  padding-left: 1.12rem;
-  padding-right: 1.12rem;
+  box-shadow: inset 0 0 0 2px var(--m3-primary);
 }
 
 .level-pill-sub {
-  font-size: 0.68rem;
+  font-size: 0.69rem;
   font-weight: 600;
-  opacity: 0.8;
+  opacity: 0.82;
 }
 
 /* ==========================================================================
-   FROSTED GAME HEADER & CAPSULE CONTROLS
+   FROSTED GAME HEADER & SPACIOUS 5-ACTION BAR
    ========================================================================== */
 .game-meta-bar {
   background: var(--a18-glass-panel);
@@ -746,40 +782,40 @@ html[data-theme='night'] .brand-football {
   -webkit-backdrop-filter: blur(22px) saturate(140%);
   box-shadow: var(--a18-glass-rim), var(--shadow-elevated);
   border-radius: var(--radius-lg);
-  padding: 0.72rem 0.95rem;
+  padding: 1rem 1.35rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.95rem;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
   flex-wrap: wrap;
 }
 
 .game-title-group {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  flex: 1 1 260px;
+  gap: 0.7rem;
+  flex: 1 1 280px;
 }
 
 .game-title-input {
   width: 100%;
-  max-width: 340px;
-  min-height: 42px;
+  max-width: 360px;
+  min-height: 44px;
   background: var(--m3-surface);
   color: var(--m3-on-surface);
   border: none;
   border-radius: var(--radius-pill);
-  padding: 0.45rem 1rem;
-  font-size: 0.92rem;
+  padding: 0.5rem 1.1rem;
+  font-size: 0.94rem;
   font-weight: 700;
   box-shadow: var(--a18-glass-rim);
 }
 
 .sync-chip {
-  font-size: 0.73rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 0.32rem 0.74rem;
+  padding: 0.36rem 0.82rem;
   border-radius: var(--radius-pill);
   white-space: nowrap;
 }
@@ -797,22 +833,22 @@ html[data-theme='night'] .brand-football {
 .game-meta-controls {
   display: flex;
   align-items: center;
-  gap: 0.42rem;
+  gap: 0.62rem;
   flex-wrap: wrap;
 }
 
 .primary-btn {
-  min-height: 42px;
+  min-height: 44px;
   background: var(--m3-primary);
   color: var(--m3-on-primary);
   border-radius: var(--radius-pill);
-  padding: 0.5rem 1.12rem;
-  font-size: 0.83rem;
+  padding: 0.55rem 1.2rem;
+  font-size: 0.84rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
 }
 
 .primary-btn:hover {
@@ -820,18 +856,18 @@ html[data-theme='night'] .brand-football {
 }
 
 .secondary-btn {
-  min-height: 42px;
+  min-height: 44px;
   background: var(--a18-glass-tile);
   box-shadow: var(--a18-glass-rim);
   color: var(--m3-on-surface);
   border-radius: var(--radius-pill);
-  padding: 0.5rem 0.98rem;
-  font-size: 0.82rem;
+  padding: 0.55rem 1.08rem;
+  font-size: 0.83rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.38rem;
+  gap: 0.42rem;
 }
 
 .secondary-btn:hover {
@@ -839,18 +875,18 @@ html[data-theme='night'] .brand-football {
 }
 
 .directory-cta-btn {
-  min-height: 42px;
-  background: var(--m3-secondary-container);
+  min-height: 44px;
+  background: var(--m3-primary-container);
   box-shadow: var(--a18-glass-rim);
-  color: var(--m3-on-secondary-container);
+  color: var(--m3-on-primary-container);
   border-radius: var(--radius-pill);
-  padding: 0.5rem 1.05rem;
-  font-size: 0.82rem;
+  padding: 0.55rem 1.12rem;
+  font-size: 0.83rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.42rem;
+  gap: 0.45rem;
 }
 
 .directory-cta-btn:hover {
@@ -858,12 +894,12 @@ html[data-theme='night'] .brand-football {
 }
 
 .ghost-dark-btn {
-  min-height: 42px;
+  min-height: 44px;
   background: transparent;
   color: var(--m3-on-surface-variant);
   border-radius: var(--radius-pill);
-  padding: 0.5rem 0.85rem;
-  font-size: 0.81rem;
+  padding: 0.55rem 0.95rem;
+  font-size: 0.82rem;
   font-weight: 600;
 }
 
@@ -879,13 +915,13 @@ html[data-theme='night'] .brand-football {
   box-shadow: var(--a18-glass-rim);
   color: var(--m3-on-secondary-container);
   border-radius: var(--radius-lg);
-  padding: 0.78rem 1.15rem;
-  margin-bottom: 0.95rem;
-  font-size: 0.86rem;
+  padding: 0.95rem 1.3rem;
+  margin-bottom: 1.35rem;
+  font-size: 0.87rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.9rem;
   flex-wrap: wrap;
 }
 
@@ -900,52 +936,88 @@ html[data-theme='night'] .brand-football {
 }
 
 /* ==========================================================================
-   ANDROID 18 SPATIAL TEAM-MESH LIVE SCOREBUG
+   ANDROID 18 SPATIAL TEAM-MESH LIVE SCOREBUG (HIGHLIGHTED-TEAM GLOW)
    ========================================================================== */
 .scorebug {
   position: relative;
   background:
-    radial-gradient(60% 95% at 0% 50%, color-mix(in srgb, var(--away-team-hex) 34%, transparent) 0%, transparent 72%),
-    radial-gradient(60% 95% at 100% 50%, color-mix(in srgb, var(--home-team-hex) 34%, transparent) 0%, transparent 72%),
+    radial-gradient(66% 100% at 0% 50%, color-mix(in srgb, var(--away-team-hex) 46%, transparent) 0%, transparent 74%),
+    radial-gradient(66% 100% at 100% 50%, color-mix(in srgb, var(--home-team-hex) 22%, transparent) 0%, transparent 72%),
     var(--bug-bg);
   color: var(--bug-text);
   border-radius: var(--radius-xl);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--shadow-bug);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--active-team-hex) 58%, rgba(255, 255, 255, 0.14)),
+    var(--shadow-bug);
   display: grid;
-  grid-template-columns: 1fr minmax(252px, 314px) 1fr;
+  grid-template-columns: 1fr minmax(264px, 326px) 1fr;
   overflow: hidden;
-  margin-bottom: 1.05rem;
-  transition: background 0.45s var(--ease-standard);
+  margin-bottom: 1.6rem;
+  transition: background 0.45s var(--ease-standard), box-shadow 0.35s ease;
+}
+
+html[data-active-side='home'] .scorebug {
+  background:
+    radial-gradient(66% 100% at 0% 50%, color-mix(in srgb, var(--away-team-hex) 22%, transparent) 0%, transparent 72%),
+    radial-gradient(66% 100% at 100% 50%, color-mix(in srgb, var(--home-team-hex) 46%, transparent) 0%, transparent 74%),
+    var(--bug-bg);
 }
 
 .team-column {
   position: relative;
-  padding: 1.3rem 1.5rem;
+  padding: 1.65rem 1.85rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  cursor: pointer;
+  border-radius: var(--radius-lg);
+  margin: 0.45rem;
+  transition:
+    background-color 0.26s ease,
+    box-shadow 0.26s ease,
+    opacity 0.24s ease;
+}
+
+.team-column.is-highlighted-team {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--active-team-hex) 28%, rgba(255, 255, 255, 0.05)) 0%,
+    rgba(255, 255, 255, 0.02) 88%
+  );
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--active-team-hex) 84%, rgba(255, 255, 255, 0.4)),
+    0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+.team-column:not(.is-highlighted-team) {
+  opacity: 0.84;
+}
+
+.team-column:not(.is-highlighted-team):hover {
+  opacity: 0.96;
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .team-swatch-bar {
   position: absolute;
-  top: 20px;
-  bottom: 20px;
+  top: 22px;
+  bottom: 22px;
   width: 6px;
   border-radius: var(--radius-pill);
 }
 
 .away-column .team-swatch-bar {
-  left: 9px;
+  left: 10px;
 }
 
 .home-column .team-swatch-bar {
-  right: 9px;
+  right: 10px;
 }
 
 .team-header-row {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.7rem;
 }
 
 .home-column .team-header-row {
@@ -1379,8 +1451,8 @@ html[data-theme='night'] .pat-choice-btn.skip {
    ========================================================================== */
 .workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  gap: 1.65rem;
   align-items: start;
 }
 
@@ -1388,7 +1460,7 @@ html[data-theme='night'] .pat-choice-btn.skip {
 .feed-stack {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.65rem;
 }
 
 .panel-card {
@@ -1397,57 +1469,57 @@ html[data-theme='night'] .pat-choice-btn.skip {
   -webkit-backdrop-filter: blur(24px) saturate(140%);
   box-shadow: var(--a18-glass-rim), var(--shadow-elevated);
   border-radius: var(--radius-lg);
-  padding: 1.18rem 1.24rem;
+  padding: 1.55rem 1.65rem;
 }
 
 .panel-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.9rem;
+  gap: 0.9rem;
+  margin-bottom: 1.15rem;
   flex-wrap: wrap;
 }
 
 .panel-title {
   margin: 0;
-  font-size: 1.06rem;
+  font-size: 1.1rem;
   font-weight: 800;
   letter-spacing: -0.01em;
 }
 
 .panel-heading-lg {
   margin: 0;
-  font-size: 1.32rem;
+  font-size: 1.36rem;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
 .panel-caption {
-  margin: 0.18rem 0 0;
-  font-size: 0.8rem;
+  margin: 0.22rem 0 0;
+  font-size: 0.81rem;
   color: var(--m3-on-surface-variant);
 }
 
 .panel-header-btns {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.55rem;
   flex-wrap: wrap;
 }
 
 .penalty-flag-btn {
-  min-height: 40px;
+  min-height: 42px;
   background: var(--m3-tertiary-container);
   box-shadow: var(--a18-glass-rim);
   color: var(--m3-on-tertiary-container);
   border-radius: var(--radius-pill);
-  padding: 0.42rem 0.95rem;
-  font-size: 0.81rem;
+  padding: 0.45rem 1rem;
+  font-size: 0.82rem;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
-  gap: 0.38rem;
+  gap: 0.4rem;
 }
 
 .penalty-flag-btn:hover {
@@ -1455,13 +1527,13 @@ html[data-theme='night'] .pat-choice-btn.skip {
 }
 
 .undo-btn {
-  min-height: 40px;
+  min-height: 42px;
   background: var(--a18-glass-tile);
   box-shadow: var(--a18-glass-rim);
   color: var(--m3-on-surface);
   border-radius: var(--radius-pill);
-  padding: 0.42rem 0.9rem;
-  font-size: 0.8rem;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.81rem;
   font-weight: 700;
 }
 
@@ -1469,46 +1541,43 @@ html[data-theme='night'] .pat-choice-btn.skip {
   background: var(--m3-surface-high);
 }
 
-/* Frosted Segmented Team Switch */
+/* Frosted Segmented Team Switch (highlights active team color) */
 .scoring-team-switch {
   background: var(--a18-glass-tile);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
-  padding: 0.32rem;
+  padding: 0.36rem;
   border-radius: var(--radius-pill);
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.32rem;
-  margin-bottom: 0.85rem;
+  gap: 0.4rem;
+  margin-bottom: 1.15rem;
 }
 
 .target-team-btn {
-  min-height: 44px;
+  min-height: 46px;
   background: transparent;
   color: var(--m3-on-surface-variant);
   border-radius: var(--radius-pill);
-  padding: 0.5rem 0.85rem;
-  font-size: 0.9rem;
+  padding: 0.55rem 0.95rem;
+  font-size: 0.92rem;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
 }
 
 .target-team-btn.active {
-  background: var(--m3-surface);
-  color: var(--m3-on-surface);
-  box-shadow: var(--a18-glass-rim), 0 3px 10px rgba(0, 0, 0, 0.08);
-}
-
-html[data-theme='night'] .target-team-btn.active {
-  background: var(--m3-surface-highest);
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  box-shadow: var(--a18-glass-rim), 0 4px 12px rgba(0, 0, 0, 0.14);
 }
 
 .target-team-btn .dot {
   width: 12px;
   height: 12px;
   border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.65);
 }
 
 /* Player Attribution Chips & Capsule Input */
@@ -1516,24 +1585,24 @@ html[data-theme='night'] .target-team-btn.active {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
-  margin-bottom: 0.85rem;
+  gap: 0.55rem;
+  margin-bottom: 1.1rem;
 }
 
 .player-chips-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.38rem;
+  gap: 0.45rem;
 }
 
 .player-chip {
-  min-height: 34px;
+  min-height: 36px;
   background: var(--a18-glass-tile);
   box-shadow: var(--a18-glass-rim);
   color: var(--m3-on-surface);
   border-radius: var(--radius-pill);
-  padding: 0.28rem 0.78rem;
-  font-size: 0.78rem;
+  padding: 0.32rem 0.85rem;
+  font-size: 0.79rem;
   font-weight: 600;
 }
 
@@ -1548,21 +1617,21 @@ html[data-theme='night'] .target-team-btn.active {
 
 .custom-player-inline {
   position: relative;
-  flex: 1 1 180px;
+  flex: 1 1 190px;
   display: flex;
   align-items: center;
 }
 
 .quick-player-input {
   width: 100%;
-  min-height: 38px;
+  min-height: 40px;
   background: var(--a18-glass-tile);
   box-shadow: var(--a18-glass-rim);
   color: var(--m3-on-surface);
   border: none;
   border-radius: var(--radius-pill);
-  padding: 0.38rem 2rem 0.38rem 0.9rem;
-  font-size: 0.81rem;
+  padding: 0.42rem 2.1rem 0.42rem 1rem;
+  font-size: 0.82rem;
   font-weight: 500;
 }
 
@@ -1582,84 +1651,84 @@ html[data-theme='night'] .target-team-btn.active {
   background: var(--a18-glass-tile);
   box-shadow: var(--a18-glass-rim);
   border-radius: var(--radius-md);
-  padding: 0.75rem 0.85rem;
-  margin-bottom: 0.9rem;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1.15rem;
 }
 
 .active-roster-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.45rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
-  margin-bottom: 0.55rem;
+  margin-bottom: 0.65rem;
 }
 
 .active-roster-title {
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   font-weight: 800;
 }
 
 .active-roster-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.28rem;
+  gap: 0.35rem;
 }
 
 .mini-unit-btn {
-  min-height: 28px;
+  min-height: 30px;
   background: var(--m3-surface);
   color: var(--m3-on-surface-variant);
   border-radius: var(--radius-pill);
-  padding: 0.2rem 0.62rem;
-  font-size: 0.72rem;
+  padding: 0.22rem 0.68rem;
+  font-size: 0.73rem;
   font-weight: 700;
 }
 
 .mini-unit-btn.active {
-  background: var(--m3-on-surface);
-  color: var(--m3-surface);
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
 }
 
 .active-roster-search {
-  min-height: 30px;
+  min-height: 32px;
   background: var(--m3-surface);
   color: var(--m3-on-surface);
   border: none;
   border-radius: var(--radius-pill);
-  padding: 0.2rem 0.75rem;
-  font-size: 0.76rem;
-  width: 150px;
+  padding: 0.22rem 0.8rem;
+  font-size: 0.77rem;
+  width: 160px;
 }
 
 .active-roster-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  max-height: 122px;
+  gap: 0.42rem;
+  max-height: 132px;
   overflow-y: auto;
 }
 
-/* Android 18 Translucent Play Tiles (Morphing Shape & Spring Physics) */
+/* Android 18 Translucent Play Tiles (Morphing Shape & Highlighted-Team Primary Touchdown) */
 .scoring-buttons-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
-  gap: 0.62rem;
-  margin-bottom: 0.9rem;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.15rem;
 }
 
 .score-action-btn {
-  min-height: 86px;
+  min-height: 96px;
   background: var(--a18-glass-tile);
   box-shadow: var(--a18-glass-rim);
   color: var(--m3-on-surface);
   border-radius: var(--radius-md);
-  padding: 0.8rem 0.92rem;
+  padding: 0.95rem 1.08rem;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.16rem;
+  gap: 0.22rem;
   text-align: left;
 }
 
@@ -1675,15 +1744,55 @@ html[data-theme='night'] .target-team-btn.active {
 .score-action-btn.td-primary {
   background: linear-gradient(
     140deg,
-    var(--m3-secondary) 0%,
-    color-mix(in srgb, var(--m3-secondary) 78%, #0c331d) 100%
+    var(--m3-primary) 0%,
+    var(--m3-primary-hover) 100%
   );
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 16px rgba(18, 72, 38, 0.2);
-  color: var(--m3-on-secondary);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 20px color-mix(in srgb, var(--active-team-hex) 34%, transparent);
+  color: var(--m3-on-primary);
 }
 
-html[data-theme='night'] .score-action-btn.td-primary {
-  color: #ffffff;
+/* Categorized Sideline Toolbox Sheet */
+.toolbox-sections-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  max-height: 66vh;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.toolbox-category-card {
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  border-radius: var(--radius-md);
+  padding: 1.15rem 1.25rem;
+}
+
+.toolbox-category-title {
+  margin: 0 0 0.85rem;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--m3-on-surface-variant);
+}
+
+.toolbox-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 0.7rem;
+}
+
+.toolbox-actions-grid > button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0.65rem 1rem;
+  text-align: left;
+}
+
+.toolbox-danger-btn {
+  color: var(--m3-error);
 }
 
 .score-action-btn.td-primary:hover:not(:disabled) {

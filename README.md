@@ -3,13 +3,16 @@
 **Sideline Family** is a full-featured American Football scorekeeper, official rulebook & penalty enforcer, live NFL & NCAA (D1–D3) roster importer, and **Android 18** native Google Pixel app designed for families from Saturday morning Youth Flag Football all the way up to Sunday Pro NFL.
 
 - **Live Web App:** https://sideline-family.cloud.run *(also active at https://sideline-family-football-160011858577.us-east1.run.app)*
-- **Google Pixel Installer (`v3.5.0` Highlight Cam + PA + Watch + Brackets + Gazette + OTA):** https://sideline-family.cloud.run/?install=pixel
+- **Google Pixel Installer (`v3.6.0` Dynamic Team Coloring + Spacious Android 18 UI + Highlight Cam + PA + Watch + OTA):** https://sideline-family.cloud.run/?install=pixel
 - **GitHub Releases (`SidelineFamily-Pixel.apk`):** https://github.com/geisty3-design/sideline-family-football/releases
 
 ---
 
 ## Features
 
+- **Dynamic Highlighted-Team Coloring & Spacious Flagship Android 18 Layout (`v3.6.0` — Native Pixel & Web):**
+  - **🎨 Live Highlighted-Team Color Palette (`UiTheme.java`, `AmbientMeshView.java`, `src/main.js`):** Tap either team's Scorebug card, possession badge, or the `Away / Home` scoring selector to highlight that team—dynamically deriving WCAG-contrast-safe Material 3 Expressive accents (`primary`, `primaryContainer`, `onPrimary`, `secondary`, Touchdown tiles, active navigation pill, Scorebug glow ring, and dominant multi-stop ambient mesh lighting) from the **highlighted team's jersey color** in both Daylight and OLED Night modes!
+  - **🧰 Decluttered Header, Categorized Sideline Toolbox & Airy Spacing:** Replaces dense horizontal chip ribbons with a sleek **19-Rulebook Picker Drawer/Sheet**, a crisp **4–5 primary gameday action bar** (`🎙 Voice`, `🎥 Highlight Cam`, `🧰 Sideline Tools`, `Save`), a 3-section categorized **Sideline Toolbox** (*Gameday & Clocks*, *Broadcast, PA & Pixel Watch*, *League, Weather, Playoffs & Rosters*), and expanded padding & vertical rhythm across every card.
 - **Wave 2 Overachiever Suite (`v3.5.0` — Native Google Pixel, Pixel Watch & Web):**
   - **🎥 Broadcast Highlight Cam Recorder (`BroadcastHighlightRecorder.java`, `src/wave2Suite.js`):** Record 10s or 15s live rear-camera sideline clips with the **ESPN/FOX-style Live Scorebug (`AWAY | HOME • Clock • Down & Distance • Latest Play Ticker`) burned directly onto every H.264 MP4 frame** (plus automatic animated Turf Replay fallback) ready to text via Android's native Share Sheet!
   - **📢 Bluetooth Speaker / Tailgate PA Stadium Announcer (`StadiumPaAnnouncer.java`):** Pair your Pixel to any Bluetooth tailgate speaker for energetic sportscaster TTS play calls (*"Touchdown Fleetwood Tigers! Number 12, Leo!"*) + 16-bit PCM **Hammond Stadium Organ `"CHARGE!"`**, **Crowd Touchdown Roar**, and **3rd-Down Hype Bell** soundboard stingers.
