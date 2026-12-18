@@ -2,8 +2,8 @@
 
 **Sideline Family** is a full-featured American Football scorekeeper, official rulebook & penalty enforcer, live NFL & NCAA (D1–D3) roster importer, and **Android 18** native Google Pixel app designed for families from Saturday morning Youth Flag Football all the way up to Sunday Pro NFL.
 
-- **Live Web App:** https://sideline-family-football-160011858577.us-east1.run.app
-- **Google Pixel Installer (`v3.0.0` Native):** https://sideline-family-football-160011858577.us-east1.run.app/?install=pixel
+- **Live Web App:** https://sideline-family.cloud.run *(also active at https://sideline-family-football-160011858577.us-east1.run.app)*
+- **Google Pixel Installer (`v3.0.0` Native):** https://sideline-family.cloud.run/?install=pixel
 - **GitHub Releases (`SidelineFamily-Pixel.apk`):** https://github.com/geisty3-design/sideline-family-football/releases
 
 ---
