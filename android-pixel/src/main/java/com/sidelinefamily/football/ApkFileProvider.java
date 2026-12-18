@@ -20,6 +20,7 @@ import java.io.IOException;
 public final class ApkFileProvider extends ContentProvider {
 
     private static final String MIME_APK = "application/vnd.android.package-archive";
+    private static final String MIME_PNG = "image/png";
     private static final String[] DEFAULT_COLUMNS = {
         OpenableColumns.DISPLAY_NAME,
         OpenableColumns.SIZE
@@ -38,33 +39,46 @@ public final class ApkFileProvider extends ContentProvider {
                 .build();
     }
 
+    public static Uri getUriForSharedPng(Context context, File pngFile) {
+        return new Uri.Builder()
+                .scheme("content")
+                .authority(authority(context))
+                .appendPath("shares")
+                .appendPath(pngFile.getName())
+                .build();
+    }
+
     @Override
     public boolean onCreate() {
         return true;
     }
 
-    private File resolveSafeApkFile(Uri uri) throws FileNotFoundException {
+    private File resolveSafeFile(Uri uri) throws FileNotFoundException {
         Context ctx = getContext();
         if (ctx == null || uri == null) {
             throw new FileNotFoundException("Invalid context or URI");
         }
+        java.util.List<String> segs = uri.getPathSegments();
+        String folder = (segs != null && segs.size() >= 2 && "shares".equals(segs.get(0)))
+                ? "shares"
+                : "updates";
         String fileName = uri.getLastPathSegment();
         if (fileName == null || fileName.trim().isEmpty()
                 || fileName.contains("/") || fileName.contains("..")) {
-            throw new FileNotFoundException("Invalid APK filename in URI: " + uri);
+            throw new FileNotFoundException("Invalid filename in URI: " + uri);
         }
         try {
-            File updatesDir = new File(ctx.getCacheDir(), "updates").getCanonicalFile();
-            File target = new File(updatesDir, fileName).getCanonicalFile();
-            String dirPrefix = updatesDir.getPath().endsWith(File.separator)
-                    ? updatesDir.getPath()
-                    : updatesDir.getPath() + File.separator;
+            File baseDir = new File(ctx.getCacheDir(), folder).getCanonicalFile();
+            File target = new File(baseDir, fileName).getCanonicalFile();
+            String dirPrefix = baseDir.getPath().endsWith(File.separator)
+                    ? baseDir.getPath()
+                    : baseDir.getPath() + File.separator;
             if (!target.getPath().startsWith(dirPrefix) || !target.isFile()) {
-                throw new FileNotFoundException("APK file not found in cache/updates: " + fileName);
+                throw new FileNotFoundException("File not found in cache/" + folder + ": " + fileName);
             }
             return target;
         } catch (IOException e) {
-            throw new FileNotFoundException("Unable to resolve APK path: " + e.getMessage());
+            throw new FileNotFoundException("Unable to resolve path: " + e.getMessage());
         }
     }
 
@@ -77,7 +91,7 @@ public final class ApkFileProvider extends ContentProvider {
             String sortOrder) {
         File file;
         try {
-            file = resolveSafeApkFile(uri);
+            file = resolveSafeFile(uri);
         } catch (FileNotFoundException e) {
             return null;
         }
@@ -111,12 +125,16 @@ public final class ApkFileProvider extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
+        String last = uri != null ? uri.getLastPathSegment() : null;
+        if (last != null && last.toLowerCase(java.util.Locale.US).endsWith(".png")) {
+            return MIME_PNG;
+        }
         return MIME_APK;
     }
 
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-        File file = resolveSafeApkFile(uri);
+        File file = resolveSafeFile(uri);
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
     }
 

@@ -1,13 +1,13 @@
 {
   "name": "sideline-family-football",
-  "version": "3.3.0",
-  "description": "Family American Football scorekeeper from BAYFL Youth Flag & Tackle to NFL and NCAA D1-D3 live rosters",
+  "version": "3.4.0",
+  "description": "Family American Football scorekeeper from BAYFL Youth Flag & Tackle to NFL, NCAA D1-D3 rosters, Bleacher QR Cast & QB Wristband Designer",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
+    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
     "start": "node server.js",
     "dev": "node server.js"
   }

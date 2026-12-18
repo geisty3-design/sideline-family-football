@@ -144,7 +144,20 @@ public final class GameState {
     public boolean otHomePossessed = false;
     public String pendingPatSide = null; // null | "away" | "home"
 
+    // Coin Toss & 2nd-Half Defer Memory
+    public String coinTossWinner = ""; // "" | "away" | "home"
+    public boolean coinTossDeferred = false;
+    public String openingReceiver = "away"; // "away" | "home"
+
+    // Youth / BAYFL Minimum-Play (6-Play JV MPR) & Tweener (>50% Varsity) Snap Counters
+    public final java.util.Map<String, Integer> playerSnaps = new java.util.LinkedHashMap<>();
+    public final java.util.Map<String, Integer> playerVarsitySnaps = new java.util.LinkedHashMap<>();
+
     public final List<PlayEntry> plays = new ArrayList<>();
+
+    public String getSecondHalfReceiver() {
+        return "away".equals(openingReceiver) ? "home" : "away";
+    }
 
     public static GameState createFresh(String levelId) {
         FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(levelId);
@@ -157,6 +170,7 @@ public final class GameState {
         g.homeTimeouts = lvl.timeoutsPerHalf;
         g.fieldLength = lvl.fieldLength;
         g.possession = "away";
+        g.openingReceiver = "away";
         g.down = 1;
         g.ballOn = lvl.defaultStartYard;
         g.yardsToGo = computeDefaultYardsToGo(lvl, g.ballOn, g.possession);
@@ -320,6 +334,21 @@ public final class GameState {
             o.put("otAwayPossessed", otAwayPossessed);
             o.put("otHomePossessed", otHomePossessed);
             o.put("pendingPatSide", pendingPatSide == null ? "" : pendingPatSide);
+            o.put("coinTossWinner", coinTossWinner == null ? "" : coinTossWinner);
+            o.put("coinTossDeferred", coinTossDeferred);
+            o.put("openingReceiver", openingReceiver == null ? "away" : openingReceiver);
+
+            JSONObject snapsObj = new JSONObject();
+            for (java.util.Map.Entry<String, Integer> e : playerSnaps.entrySet()) {
+                snapsObj.put(e.getKey(), e.getValue());
+            }
+            o.put("playerSnaps", snapsObj);
+
+            JSONObject vSnapsObj = new JSONObject();
+            for (java.util.Map.Entry<String, Integer> e : playerVarsitySnaps.entrySet()) {
+                vSnapsObj.put(e.getKey(), e.getValue());
+            }
+            o.put("playerVarsitySnaps", vSnapsObj);
 
             JSONArray arr = new JSONArray();
             int limit = Math.min(plays.size(), 100);
@@ -361,6 +390,26 @@ public final class GameState {
             g.otHomePossessed = o.optBoolean("otHomePossessed", false);
             String pat = o.optString("pendingPatSide", "");
             g.pendingPatSide = pat.isEmpty() ? null : pat;
+            g.coinTossWinner = o.optString("coinTossWinner", "");
+            g.coinTossDeferred = o.optBoolean("coinTossDeferred", false);
+            g.openingReceiver = "home".equals(o.optString("openingReceiver")) ? "home" : "away";
+
+            JSONObject snapsObj = o.optJSONObject("playerSnaps");
+            if (snapsObj != null) {
+                java.util.Iterator<String> it = snapsObj.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    g.playerSnaps.put(k, Math.max(0, snapsObj.optInt(k, 0)));
+                }
+            }
+            JSONObject vSnapsObj = o.optJSONObject("playerVarsitySnaps");
+            if (vSnapsObj != null) {
+                java.util.Iterator<String> it = vSnapsObj.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    g.playerVarsitySnaps.put(k, Math.max(0, vSnapsObj.optInt(k, 0)));
+                }
+            }
 
             JSONArray ap = o.optJSONArray("awayPeriods");
             if (ap != null) {

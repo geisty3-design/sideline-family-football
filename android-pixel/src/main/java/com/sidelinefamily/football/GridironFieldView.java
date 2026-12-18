@@ -39,6 +39,9 @@ public final class GridironFieldView extends View {
     private int homeColor = 0xFF1B5E3A;
     private boolean showNoRunZones = true;
     private int rushLineYards = 7;
+    private int windMph = -1;
+    private int windDeg = 0;
+    private String windCardinal = "";
 
     private OnBallSpotListener spotListener;
 
@@ -52,6 +55,13 @@ public final class GridironFieldView extends View {
 
     public void setOnBallSpotListener(OnBallSpotListener listener) {
         this.spotListener = listener;
+    }
+
+    public void setWindOverlay(int windMph, int windDeg, String windCardinal) {
+        this.windMph = windMph;
+        this.windDeg = windDeg;
+        this.windCardinal = windCardinal == null ? "" : windCardinal;
+        invalidate();
     }
 
     public void bindState(GameState g, FootballRulesEngine.LevelSpec lvl) {
@@ -207,6 +217,37 @@ public final class GridironFieldView extends View {
         textPaint.setTextSize(UiTheme.dp(getContext(), 10f));
         String arrow = "away".equals(possession) ? (down + "▶") : ("◀" + down);
         canvas.drawText(arrow, ballX, rect.centerY() + UiTheme.dp(getContext(), 3.6f), textPaint);
+
+        // 8. Live Sideline Wind Vector Compass Pill (for punts, kicks & deep passes)
+        if (windMph >= 0) {
+            float badgeW = UiTheme.dp(getContext(), 92f);
+            float badgeH = UiTheme.dp(getContext(), 20f);
+            float bx = w - ezW - badgeW - UiTheme.dp(getContext(), 6f);
+            float by = UiTheme.dp(getContext(), 6f);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xCC0D161E);
+            rect.set(bx, by, bx + badgeW, by + badgeH);
+            canvas.drawRoundRect(rect, badgeH / 2f, badgeH / 2f, paint);
+
+            // Rotated directional wind arrow (meteorological windDeg = direction FROM, so blows toward +180)
+            float acx = bx + UiTheme.dp(getContext(), 12f);
+            float acy = by + badgeH * 0.5f;
+            float aLen = UiTheme.dp(getContext(), 5f);
+            int sc = canvas.save();
+            canvas.rotate((windDeg + 180) % 360, acx, acy);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(0xFF56D4FF);
+            paint.setStrokeWidth(UiTheme.dp(getContext(), 1.8f));
+            canvas.drawLine(acx, acy + aLen, acx, acy - aLen, paint);
+            canvas.drawLine(acx, acy - aLen, acx - aLen * 0.6f, acy - aLen * 0.15f, paint);
+            canvas.drawLine(acx, acy - aLen, acx + aLen * 0.6f, acy - aLen * 0.15f, paint);
+            canvas.restoreToCount(sc);
+
+            textPaint.setColor(0xFFEAF6FF);
+            textPaint.setTextSize(UiTheme.dp(getContext(), 9.3f));
+            String wLbl = windMph + " mph " + windCardinal;
+            canvas.drawText(wLbl, bx + UiTheme.dp(getContext(), 53f), by + badgeH * 0.68f, textPaint);
+        }
 
         // Outer subtle white chalk border
         paint.setStyle(Paint.Style.STROKE);

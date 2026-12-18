@@ -3,13 +3,20 @@
 **Sideline Family** is a full-featured American Football scorekeeper, official rulebook & penalty enforcer, live NFL & NCAA (D1–D3) roster importer, and **Android 18** native Google Pixel app designed for families from Saturday morning Youth Flag Football all the way up to Sunday Pro NFL.
 
 - **Live Web App:** https://sideline-family.cloud.run *(also active at https://sideline-family-football-160011858577.us-east1.run.app)*
-- **Google Pixel Installer (`v3.3.0` Native + BAYFL + Autopilot + OTA):** https://sideline-family.cloud.run/?install=pixel
+- **Google Pixel Installer (`v3.4.0` Overachiever Suite + BAYFL + Autopilot + OTA):** https://sideline-family.cloud.run/?install=pixel
 - **GitHub Releases (`SidelineFamily-Pixel.apk`):** https://github.com/geisty3-design/sideline-family-football/releases
 
 ---
 
 ## Features
 
+- **Overachiever Sideline Suite (`v3.4.0` — All 6 Pillars on Native Pixel & Web):**
+  - **🔒 Google Pixel Lock-Screen Scorebug, 30m PIAA Lightning Delay & Live Turf Wind (`LockScreenScorebugReceiver.java`, `SidelineSafetyAndCastManager.java`):** Ongoing Android 18 Lock-Screen & Always-On Display Scorebug (`▶ Start/Pause`, `+6 Away`, `+6 Home` without unlocking your phone), mandatory **30-Minute PIAA / NFHS Lightning Delay Countdown** (auto-pauses clocks, resets to `30:00` on new thunder/flash, displays earliest safe resume time), and live Open-Meteo **Stadium Weather, PIAA Heat-Index Advisory & Rotated Wind Vector Compass** rendered directly on the turf field.
+  - **✓ Youth & BAYFL Participation / Compliance Trackers (`ProSidelineAnalyticsAndCards.java`, `src/overachieverSuite.js`):** Mandatory **6-Play Minimum-Play Requirement (BAYFL JV MPR)** tracker with automatic 4th-Quarter `<6 plays` alert, **BAYFL Tweener (>50% Varsity Snaps)** JV-eligibility tracker, and live **`(1/2 TD)` / `🔒2/2 CAP`** badges directly on player chips *before* the snap.
+  - **🪙 Guided Pregame Coin Toss + Halftime Auto-Defer & 📈 Visual Drive Chart:** Animated coin flip (`Heads / Tails`), toss winner & `Receive` vs `Defer to 2nd Half` memory (Sideline Autopilot automatically spots the deferred team at Halftime!), plus a chronological **Visual Drive Chart** plotting team-colored drive arrows & outcomes across the field.
+  - **🏆 Season Standings, Career Stat Leaders & 🖼 Broadcast Score Card PNGs:** Automatic Season Hub rolling up saved games into team `W-L-T` + **BAYFL `2/1/0` Standings Points** & Career Athlete Leaders, plus a 1-tap `1080×1320` ESPN/FOX-style **Broadcast Final-Score PNG Card** shared via Android's native Share Sheet or Web Share API.
+  - **📺 Native Pixel → Live Family Bleacher QR Cast (`QrCodeGenerator.java`, `/api/bleacher-cast`):** 1-tap live broadcast from the native Pixel app (with offline queueing when rural field signal drops) or Web app, zero-dependency **ISO Version 4-L Scannable QR Code**, zero-login `?cast=XXXXXX` spectator scoreboard for parents & grandparents, and live **`👏 🔥 🏈 📣` Bleacher Cheer Reactions** beamed back to the scorekeeper!
+  - **📋 Color-Coded 6-Play QB Wristband Play Designer:** Interactive touch-canvas route drawer (5 color-coded receiver/runner pens across `8v8 BAYFL Flag`, `5v5 Flag`, `7v7`, and `11v11 Tackle`) with 1-tap **`1400×980` 6-Panel Printable QB Wristband Card PNG** export.
 - **Official Berks Area Youth Football League (BAYFL) Youth Hub & 2027 Season Editor (`v3.3.0`):**
   - **7 Official BAYFL Divisions (`BayflLeagueManager.java`, `src/bayfl.js`):** `BAYFL Flag (8v8)`, `BAYFL Mighty Mites JV`, `BAYFL Mighty Mites Varsity`, `BAYFL Mites JV`, `BAYFL Mites Varsity`, `BAYFL Midgets JV`, and `BAYFL Midgets Varsity`—with exact July 1st age cutoffs, Saturday/Sunday game slots, coach-on-field & blitz restrictions, ball specifications (`Wilson K-2` / `Wilson GST TDJ`), and official BAYFL penalty catalogs.
   - **All 12 Official 2026 BAYFL Member Organizations:** 1-tap `Set Away` / `Set Home` matchup picker with Charter status (`2×` weighted board vote), school district territories, and jersey colors (`Fleetwood Tigers`, `Hamburg Hawks`, `Oley Valley Lynx`, `Schuylkill Valley Panthers`, `Blue Mountain Eagles`, `Conrad Weiser Little Scouts`, `Kutztown Brandywine Cougars`, `Lebanon Cedar Lions`, `Muhlenberg Muhls`, `Myerstown Panthers`, `Reading Nightmare`, and `Twin Valley Raiders`).

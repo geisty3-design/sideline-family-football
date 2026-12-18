@@ -159,6 +159,24 @@
           <button id="btn-autopilot-toggle" type="button" class="secondary-btn" aria-pressed="true" title="Toggle Smart Sideline Autopilot">
             ⚡ Autopilot: ON
           </button>
+          <button id="btn-open-cointoss" type="button" class="secondary-btn" title="Guided Coin Toss &amp; 2nd-Half Defer">
+            🪙 Coin Toss
+          </button>
+          <button id="btn-open-bleacher-cast" type="button" class="secondary-btn" title="Broadcast live scoreboard with scannable QR code">
+            📺 Bleacher QR Cast
+          </button>
+          <button id="btn-open-weather-lightning" type="button" class="secondary-btn" title="Live Stadium Weather, Wind &amp; 30-Min PIAA Lightning Delay">
+            ⚡ Weather &amp; Lightning
+          </button>
+          <button id="btn-open-mpr" type="button" class="secondary-btn" title="BAYFL 6-Play Minimum-Play &amp; Tweener Tracker">
+            ✓ 6-Play MPR
+          </button>
+          <button id="btn-share-png-card" type="button" class="secondary-btn" title="Generate &amp; share broadcast PNG score card">
+            🖼 Share Score Card
+          </button>
+          <button id="btn-open-wristband" type="button" class="secondary-btn" title="Design &amp; export 6-play color-coded QB wristband card">
+            📋 QB Wristband
+          </button>
           <button id="btn-open-live-espn" type="button" class="secondary-btn" title="Auto-sync live ESPN NFL &amp; NCAA games every 20 seconds">
             📡 Live ESPN Sync
           </button>
@@ -185,6 +203,30 @@
           <button id="btn-new-game" type="button" class="ghost-dark-btn" title="Start a fresh game">
             Reset
           </button>
+        </div>
+      </div>
+
+      <div id="lightning-delay-banner" class="viewer-notice hidden" style="border-color:#ff5c6c;">
+        <div>
+          <strong id="lightning-banner-text">⚡ PIAA / NFHS 30-MIN LIGHTNING DELAY: 30:00 remaining</strong>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button id="btn-lightning-new-strike" type="button" class="inline-action-btn">⚡ New Strike (Reset 30:00)</button>
+          <button id="btn-lightning-clear" type="button" class="inline-action-btn">✓ All Clear</button>
+        </div>
+      </div>
+
+      <div id="bleacher-spectator-banner" class="viewer-notice hidden">
+        <div>
+          <strong id="bleacher-spectator-title">📺 Live Bleacher Cast:</strong>
+          <span id="bleacher-spectator-sub">Connected to live Pixel sideline feed! Send a cheer:</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="inline-action-btn" data-bleacher-react="clap">👏 Clap</button>
+          <button type="button" class="inline-action-btn" data-bleacher-react="fire">🔥 Big Play</button>
+          <button type="button" class="inline-action-btn" data-bleacher-react="football">🏈 TD!</button>
+          <button type="button" class="inline-action-btn" data-bleacher-react="cheer">📣 Go Team</button>
+          <button id="btn-exit-bleacher-cast" type="button" class="inline-action-btn">Exit</button>
         </div>
       </div>
 
@@ -455,8 +497,17 @@
           </div>
         </div>
 
-        <!-- Right Column: Box Score & Play-by-Play Feed -->
+        <!-- Right Column: Visual Drive Chart, Box Score & Play-by-Play Feed -->
         <aside class="feed-stack">
+          <div id="drive-chart-card" class="panel-card">
+            <div class="panel-header">
+              <h3 class="panel-title">📈 Visual Drive Chart</h3>
+              <span id="drive-count-label" class="play-count-tag">0 drives</span>
+            </div>
+            <div id="drive-chart-svg-wrap"></div>
+            <div id="drive-chart-list" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
+          </div>
+
           <div class="panel-card">
             <h3 class="panel-title">Box Score</h3>
             <div class="boxscore-scroll">
@@ -531,17 +582,18 @@
       </div>
     </section>
 
-    <!-- VIEW 3: SAVED FAMILY GAMES -->
+    <!-- VIEW 3: SAVED FAMILY GAMES & SEASON HUB -->
     <section id="view-games" class="view-panel hidden">
       <div class="panel-card">
         <div class="panel-header">
           <div>
-            <h2 class="panel-heading-lg">Saved Scoreboards</h2>
+            <h2 class="panel-heading-lg">Season Standings, Career Stats &amp; Saved Scoreboards</h2>
             <p class="panel-caption">
-              Resume any live game, share a live spectator link with family, or copy full game recaps.
+              Automatic W-L-T + BAYFL 2/1/0 Standings Points, Career Athlete Stat Leaders, 1-tap Broadcast Score Card PNGs, and saved games.
             </p>
           </div>
         </div>
+        <div id="season-hub-container" class="cards-list" style="margin-bottom:14px;"></div>
         <div id="saved-games-container" class="cards-list"></div>
       </div>
     </section>
@@ -842,21 +894,21 @@
       <div class="pixel-install-grid">
         <div class="pixel-options-col">
           <div class="pixel-option-box">
-            <span class="pixel-badge">OPTION 1 • 100% NATIVE ANDROID 18 APK (v3.3 • BAYFL + AUTOPILOT + OTA)</span>
+            <span class="pixel-badge">OPTION 1 • 100% NATIVE ANDROID 18 APK (v3.4 • OVERACHIEVER SUITE + OTA)</span>
             <h3 class="pixel-opt-heading">Standalone Native Pixel App (<code>SidelineFamily-Pixel.apk</code>)</h3>
             <p class="panel-caption">
-              100% native compiled Android 18 app — Official 2026 BAYFL Divisions, 12 Member Clubs &amp; 2027 Season Editor, Smart Sideline Autopilot, Voice Play Caller, Live ESPN 20s Auto-Sync, GitHub Releases OTA Auto-Updater, and offline SQLite database.
+              100% native compiled Android 18 app — Lock-Screen Scorebug, 30m Lightning Delay &amp; Live Turf Wind, Bleacher QR Cast + Live Cheers, 6-Play MPR &amp; Tweener Tracker, Coin Toss + Auto-Defer, Visual Drive Chart, Season Hub, Broadcast PNG Cards, QB Wristband Designer, Official BAYFL 2026/2027 Hub, and GitHub OTA Auto-Updater.
             </p>
             <a
               id="link-download-pixel-apk"
-              href="/downloads/SidelineFamily-Pixel.apk?v=3.3"
+              href="/downloads/SidelineFamily-Pixel.apk?v=3.4"
               download="SidelineFamily-Pixel.apk"
               class="primary-btn pixel-download-link"
             >
-              Download SidelineFamily-Pixel.apk (v3.3 Native + BAYFL)
+              Download SidelineFamily-Pixel.apk (v3.4 Overachiever Native)
             </a>
             <ol class="pixel-steps-list">
-              <li>If you already installed <strong>v3.1+</strong>, just open the app on your Pixel and tap the gold <strong>Update v3.3.0 ready to install</strong> banner!</li>
+              <li>If you already installed <strong>v3.1+</strong>, just open the app on your Pixel and tap the gold <strong>Update v3.4.0 ready to install</strong> banner!</li>
               <li>Or tap <strong>Download</strong> above once to install directly on your Pixel.</li>
               <li>Works 100% offline on the sideline with instant SQLite autosave &amp; hands-free voice play calling.</li>
             </ol>
@@ -936,6 +988,21 @@
         <button type="button" class="secondary-btn" data-bayfl-tab="editor">2027 Season Editor</button>
       </div>
       <div id="bayfl-hub-body" style="display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow-y:auto;padding-right:4px;"></div>
+    </div>
+  </div>
+
+  <!-- Android 18 Bottom Sheet: Overachiever Sideline Tools (Coin Toss, Bleacher QR Cast, Weather/Lightning, 6-Play MPR, QB Wristband Designer) -->
+  <div id="modal-overachiever" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="overachiever-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h2 id="overachiever-modal-title">Sideline Tool</h2>
+          <p id="overachiever-modal-sub" class="panel-caption"></p>
+        </div>
+        <button id="btn-close-overachiever" type="button" class="modal-close" aria-label="Close dialog">✕</button>
+      </div>
+      <div id="overachiever-modal-body" style="display:flex;flex-direction:column;gap:10px;max-height:64vh;overflow-y:auto;padding-right:4px;"></div>
     </div>
   </div>
 

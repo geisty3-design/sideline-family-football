@@ -559,18 +559,337 @@ function parseEspnScoreboardEvents(root, league, ruleLevelId) {
   return out;
 }
 
+const bleacherCastRooms = new Map(); // roomCode -> { writeToken, updatedAt, gameState, reactions }
+const weatherCache = new Map(); // key -> { expiresAt, payload }
+
+function pruneBleacherRooms() {
+  const cutoff = Date.now() - 12 * 60 * 60 * 1000;
+  for (const [code, entry] of bleacherCastRooms.entries()) {
+    if (!entry || entry.updatedAt < cutoff) {
+      bleacherCastRooms.delete(code);
+    }
+  }
+  if (bleacherCastRooms.size > 500) {
+    const oldest = [...bleacherCastRooms.entries()].sort((a, b) => a[1].updatedAt - b[1].updatedAt);
+    for (let i = 0; i < oldest.length - 450; i += 1) {
+      bleacherCastRooms.delete(oldest[i][0]);
+    }
+  }
+}
+
+function readJsonBody(req, maxBytes = 65536) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(new Error('Payload too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8').trim();
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch (e) {
+        reject(new Error('Invalid JSON payload'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function degToCardinal(deg) {
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const norm = ((Number(deg) || 0) % 360 + 360) % 360;
+  return dirs[Math.round(norm / 45) % 8];
+}
+
+function describeWmoWeather(code) {
+  const c = Number(code) || 0;
+  if (c === 0) return 'Clear Turf Skies';
+  if (c <= 3) return 'Partly Cloudy';
+  if (c === 45 || c === 48) return 'Field Fog';
+  if (c >= 51 && c <= 67) return 'Rain / Wet Ball';
+  if (c >= 71 && c <= 77) return 'Snow / Cold Turf';
+  if (c >= 80 && c <= 82) return 'Rain Showers';
+  if (c >= 95) return 'Thunderstorm — Check 30m Lightning Rule!';
+  return 'Sideline Conditions';
+}
+
+function classifyPiaaHeatAlert(feelsLikeF, weatherCode) {
+  if (Number(weatherCode) >= 95) {
+    return {
+      tier: 'lightning',
+      badge: '⚡ THUNDERSTORM ALERT — Enforce 30-Min PIAA/NFHS Delay',
+    };
+  }
+  if (feelsLikeF >= 95) {
+    return {
+      tier: 'danger',
+      badge: '🚨 PIAA HEAT DANGER (95°F+) — Mandatory Gear/Water Restrictions',
+    };
+  }
+  if (feelsLikeF >= 88) {
+    return {
+      tier: 'warning',
+      badge: '⚠ PIAA HEAT CAUTION (88°F+) — Mandatory Hydration Breaks Each Quarter',
+    };
+  }
+  if (feelsLikeF >= 82) {
+    return {
+      tier: 'advisory',
+      badge: '💧 Warm Turf (82°F+) — Schedule Extra Water Breaks',
+    };
+  }
+  if (feelsLikeF <= 36) {
+    return {
+      tier: 'cold',
+      badge: '❄ Cold Sideline (≤36°F) — Lock-Screen Scorebug Recommended',
+    };
+  }
+  return {
+    tier: 'normal',
+    badge: '✓ Ideal Football Weather',
+  };
+}
+
 const server = http.createServer(async (req, res) => {
   const method = req.method || 'GET';
-  if (method !== 'GET' && method !== 'HEAD') {
+  const parsedUrl = new URL(req.url || '/', 'http://localhost');
+  const pathname = decodeURIComponent(parsedUrl.pathname);
+
+  if (pathname.startsWith('/api/bleacher-cast') || pathname === '/api/sideline-weather') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+  }
+
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
     return;
   }
 
-  const parsedUrl = new URL(req.url || '/', 'http://localhost');
-  const pathname = decodeURIComponent(parsedUrl.pathname);
-
   if (pathname === '/api/health') {
-    sendJson(res, 200, { status: 'ok', timestamp: new Date().toISOString() });
+    sendJson(res, 200, { status: 'ok', version: '3.4.0', timestamp: new Date().toISOString() });
+    return;
+  }
+
+  // Native Pixel <-> Live Family Bleacher Cast Sync & Reactions
+  if (pathname === '/api/bleacher-cast') {
+    pruneBleacherRooms();
+    if (method === 'GET') {
+      const code = String(parsedUrl.searchParams.get('room') || '')
+        .trim()
+        .toUpperCase();
+      if (!/^[A-Z0-9]{4,12}$/.test(code)) {
+        sendJson(res, 400, { error: 'Valid 4-12 character room code required.' });
+        return;
+      }
+      const room = bleacherCastRooms.get(code);
+      if (!room) {
+        sendJson(res, 404, { error: 'Live Bleacher Cast room not found or ended.' });
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(
+        JSON.stringify({
+          roomCode: code,
+          updatedAt: room.updatedAt,
+          gameState: room.gameState,
+          reactions: room.reactions,
+        })
+      );
+      return;
+    }
+
+    if (method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 65536);
+        const code = String(body.roomCode || '')
+          .trim()
+          .toUpperCase();
+        const token = String(body.writeToken || '').trim();
+        if (!/^[A-Z0-9]{4,12}$/.test(code) || token.length < 6) {
+          sendJson(res, 400, { error: 'Valid roomCode and writeToken required.' });
+          return;
+        }
+        const existing = bleacherCastRooms.get(code);
+        if (existing && existing.writeToken !== token) {
+          sendJson(res, 403, { error: 'Room code belongs to another active scorekeeper.' });
+          return;
+        }
+        const gameState =
+          typeof body.gameState === 'string' ? JSON.parse(body.gameState) : body.gameState;
+        if (!gameState || typeof gameState !== 'object') {
+          sendJson(res, 400, { error: 'Valid gameState object required.' });
+          return;
+        }
+        const reactions = existing?.reactions || {
+          clap: 0,
+          fire: 0,
+          football: 0,
+          cheer: 0,
+          total: 0,
+          recent: [],
+        };
+        const updatedAt = Date.now();
+        bleacherCastRooms.set(code, {
+          writeToken: token,
+          updatedAt,
+          gameState,
+          reactions,
+        });
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(
+          JSON.stringify({
+            ok: true,
+            roomCode: code,
+            updatedAt,
+            shareUrl: `https://sideline-family.cloud.run/?cast=${code}`,
+            reactions,
+          })
+        );
+      } catch (err) {
+        sendJson(res, 400, {
+          error: err instanceof Error ? err.message : 'Unable to update Bleacher Cast.',
+        });
+      }
+      return;
+    }
+  }
+
+  if (pathname === '/api/bleacher-cast/react' && method === 'POST') {
+    try {
+      const body = await readJsonBody(req, 4096);
+      const code = String(body.roomCode || '')
+        .trim()
+        .toUpperCase();
+      const kind = String(body.kind || 'football').trim();
+      const sender = String(body.sender || 'Family Fan')
+        .trim()
+        .slice(0, 22);
+      const room = bleacherCastRooms.get(code);
+      if (!room) {
+        sendJson(res, 404, { error: 'Live Bleacher Cast room not found.' });
+        return;
+      }
+      const allowed = ['clap', 'fire', 'football', 'cheer'];
+      const key = allowed.includes(kind) ? kind : 'football';
+      room.reactions[key] = (room.reactions[key] || 0) + 1;
+      room.reactions.total = (room.reactions.total || 0) + 1;
+      const emojiMap = { clap: '👏', fire: '🔥', football: '🏈', cheer: '📣' };
+      room.reactions.recent.unshift({
+        emoji: emojiMap[key],
+        sender: sender || 'Bleachers',
+        at: Date.now(),
+      });
+      if (room.reactions.recent.length > 10) {
+        room.reactions.recent.length = 10;
+      }
+      sendJson(res, 200, { ok: true, reactions: room.reactions });
+    } catch {
+      sendJson(res, 400, { error: 'Invalid reaction request.' });
+    }
+    return;
+  }
+
+  // Live Sideline Weather, Wind Vector & PIAA / NFHS Heat-Index Advisory
+  if (pathname === '/api/sideline-weather' && method === 'GET') {
+    try {
+      const q = String(parsedUrl.searchParams.get('q') || '').trim();
+      let lat = parseFloat(parsedUrl.searchParams.get('lat') || '');
+      let lon = parseFloat(parsedUrl.searchParams.get('lon') || '');
+      let locationLabel = 'Reading / Berks County, PA';
+
+      if (q) {
+        const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=en&format=json`;
+        const geoJson = await fetchJsonWithTimeout(geoUrl, 6000);
+        const hit = geoJson?.results?.[0];
+        if (hit && typeof hit.latitude === 'number' && typeof hit.longitude === 'number') {
+          lat = hit.latitude;
+          lon = hit.longitude;
+          locationLabel = [hit.name, hit.admin1 || hit.country_code].filter(Boolean).join(', ');
+        } else {
+          locationLabel = q;
+        }
+      }
+
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        lat = 40.3356;
+        lon = -75.9269;
+      } else if (!q) {
+        locationLabel = `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+      }
+
+      const cacheKey = `${lat.toFixed(2)},${lon.toFixed(2)}:${locationLabel}`;
+      const cached = weatherCache.get(cacheKey);
+      if (cached && Date.now() < cached.expiresAt) {
+        sendJson(res, 200, cached.payload);
+        return;
+      }
+
+      const wxUrl =
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}` +
+        `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+        `&temperature_unit=fahrenheit&wind_speed_unit=mph`;
+      const wxJson = await fetchJsonWithTimeout(wxUrl, 7000);
+      const cur = wxJson?.current || {};
+      const tempF = Math.round(Number(cur.temperature_2m ?? 68));
+      const feelsLikeF = Math.round(Number(cur.apparent_temperature ?? tempF));
+      const humidity = Math.round(Number(cur.relative_humidity_2m ?? 50));
+      const windMph = Math.round(Number(cur.wind_speed_10m ?? 0));
+      const windGustMph = Math.round(Number(cur.wind_gusts_10m ?? windMph));
+      const windDeg = Math.round(Number(cur.wind_direction_10m ?? 0));
+      const weatherCode = Number(cur.weather_code ?? 0);
+      const heat = classifyPiaaHeatAlert(feelsLikeF, weatherCode);
+
+      const payload = {
+        locationLabel,
+        latitude: lat,
+        longitude: lon,
+        tempF,
+        feelsLikeF,
+        humidity,
+        windMph,
+        windGustMph,
+        windDeg,
+        windCardinal: degToCardinal(windDeg),
+        weatherCode,
+        weatherText: describeWmoWeather(weatherCode),
+        heatTier: heat.tier,
+        heatBadge: heat.badge,
+        updatedAt: new Date().toISOString(),
+      };
+      weatherCache.set(cacheKey, { expiresAt: Date.now() + 5 * 60 * 1000, payload });
+      sendJson(res, 200, payload);
+    } catch (err) {
+      sendJson(res, 502, {
+        error: 'Weather feed temporarily unavailable',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
+  if (method !== 'GET' && method !== 'HEAD') {
+    sendJson(res, 405, { error: 'Method not allowed' });
     return;
   }
 

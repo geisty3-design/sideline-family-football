@@ -33,6 +33,20 @@ import {
   fetchTeamsDirectory,
   parsePastedCollegeRoster,
 } from './rostersApi.js';
+import {
+  WRISTBAND_ROUTE_COLORS,
+  WRISTBAND_ROUTE_LABELS,
+  buildWebDriveChart,
+  computeWebSeasonRollup,
+  drawWristbandPanelToCtx,
+  exportWebBroadcastScoreCardPng,
+  exportWebWristbandSheetPng,
+  getWebPlayerHalfTdCount,
+  loadWebWristbandPlaybook,
+  renderDriveChartSvgMarkup,
+  renderQrSvgMarkup,
+  saveWebWristbandPlaybook,
+} from './overachieverSuite.js';
 
 // --- Web Audio Sideline Whistle & Horn (zero external asset files) ---
 let soundEnabled = true;
@@ -149,6 +163,11 @@ function createFreshGameState(levelId = 'youth_flag') {
     yardsToGo: computeDefaultYardsToGo(lvl, lvl.defaultStartYard, 'away'),
     ballOn: lvl.defaultStartYard,
     fieldLength: lvl.fieldLength,
+    coinTossWinner: '',
+    coinTossDeferred: false,
+    openingReceiver: 'away',
+    playerSnaps: {},
+    playerVarsitySnaps: {},
     plays: [],
   };
 }
@@ -213,6 +232,24 @@ let activeRosterSearch = '';
 
 const urlParams = new URLSearchParams(window.location.search);
 let requestedSharedGameId = urlParams.get('game');
+let requestedCastRoomCode = String(urlParams.get('cast') || '')
+  .trim()
+  .toUpperCase();
+
+// Overachiever v3.4 Runtime State (Weather/Wind, 30m Lightning Delay, Bleacher QR Cast, QB Wristband)
+let activeSidelineWeather = null;
+let lightningExpiresAtMs = 0;
+let lightningTickTimer = null;
+let bleacherSpectatorRoom = '';
+let bleacherSpectatorPollTimer = null;
+let webCastEnabled = false;
+let webCastRoom = '';
+let webCastToken = '';
+let webCastReactions = { clap: 0, fire: 0, football: 0, cheer: 0, total: 0, recent: [] };
+let webCastDebounceTimer = null;
+let wristbandPlays = loadWebWristbandPlaybook();
+let wristbandActiveIndex = 0;
+let wristbandRouteIndex = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -440,9 +477,11 @@ function handleAutopilotClockZero() {
     game.clockSeconds = game.periodMinutes * 60;
     game.awayTimeouts = lvl.timeoutsPerHalf;
     game.homeTimeouts = lvl.timeoutsPerHalf;
-    spotNewDrive('home', lvl);
+    const h2Side = game.openingReceiver === 'home' ? 'away' : 'home';
+    const h2Team = h2Side === 'away' ? game.awayName : game.homeName;
+    spotNewDrive(h2Side, lvl);
     resetPlayClockToDefault(lvl);
-    appendSystemWebPlay('⏱ Halftime — Timeouts Reset & 2nd Half Spotted');
+    appendSystemWebPlay(`⏱ Halftime — Timeouts Reset & 2nd Half Spotted (${h2Team} receives)`);
     renderAll();
     scheduleCloudAutoSync();
     return;
@@ -457,6 +496,9 @@ function handleAutopilotClockZero() {
     resetPlayClockToDefault(lvl);
     const nextLbl = getPeriodShortLabel(game.period, game.totalPeriods);
     appendSystemWebPlay(`⏱ End of ${prevLbl} → Auto-advanced to ${nextLbl}`);
+    if (game.totalPeriods === 4 && game.period === 4) {
+      checkFourthQuarterMprAlert();
+    }
     renderAll();
     scheduleCloudAutoSync();
     return;
@@ -856,12 +898,20 @@ function buildValidatedGamePayload(uid, displayName) {
     playsJson = JSON.stringify(trimmedPlays);
   }
 
+  const rawLvl = getLevelById(game.levelId);
+  const safeFirestoreLevelId =
+    rawLvl.id === 'bayfl_flag'
+      ? 'youth_flag'
+      : rawLvl.id.startsWith('bayfl_')
+        ? 'youth_tackle'
+        : rawLvl.id;
+
   return {
     ownerId: uid,
     ownerName: clampString(displayName, 80, 'Family Scorekeeper'),
     title: clampString(game.title, 100, 'Family Football Game'),
-    levelId: getLevelById(game.levelId).id,
-    levelLabel: clampString(getLevelById(game.levelId).shortName, 60, 'Football'),
+    levelId: safeFirestoreLevelId,
+    levelLabel: clampString(rawLvl.shortName, 60, 'Football'),
     status: ['live', 'halftime', 'final'].includes(game.status) ? game.status : 'live',
     isSharedWithFamily: Boolean(game.isSharedWithFamily),
     awayName: clampString(game.awayName, 40, 'Away'),
@@ -944,6 +994,7 @@ async function saveGameToCloud(explicitPrompt = true) {
 }
 
 function scheduleCloudAutoSync() {
+  scheduleWebBleacherCastSync();
   if (isSpectatorReadOnly || !game.cloudId || !auth.currentUser) return;
   if (game.ownerId && game.ownerId !== auth.currentUser.uid) return;
   if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
@@ -956,14 +1007,24 @@ function hydrateGameFromDoc(docId, data, readOnly = false) {
   stopClock();
   stopPlayClock();
   let parsedPlays = [];
-  try {
-    parsedPlays = JSON.parse(data.playsJson || '[]');
-    if (!Array.isArray(parsedPlays)) parsedPlays = [];
-  } catch {
-    parsedPlays = [];
+  if (Array.isArray(data.plays)) {
+    parsedPlays = data.plays;
+  } else {
+    try {
+      parsedPlays = JSON.parse(data.playsJson || '[]');
+      if (!Array.isArray(parsedPlays)) parsedPlays = [];
+    } catch {
+      parsedPlays = [];
+    }
   }
 
-  const resolvedLvl = getLevelById(data.levelId);
+  const matchedByLabel = FOOTBALL_LEVELS.find(
+    (l) => l.shortName === data.levelLabel || l.fullName === data.levelLabel
+  );
+  const resolvedLvl = matchedByLabel || getLevelById(data.levelId);
+  const awayPeriodsRaw = data.awayPeriodScores || data.awayPeriods;
+  const homePeriodsRaw = data.homePeriodScores || data.homePeriods;
+
   game = {
     cloudId: docId,
     ownerId: data.ownerId || null,
@@ -974,15 +1035,15 @@ function hydrateGameFromDoc(docId, data, readOnly = false) {
     status: data.status || 'live',
     isSharedWithFamily: Boolean(data.isSharedWithFamily),
     awayName: data.awayName || 'Away',
-    awayColor: data.awayColor || '#C44D21',
+    awayColor: data.awayColor || data.awayColorHex || '#C44D21',
     awayScore: Number(data.awayScore) || 0,
     awayTimeouts: Number(data.awayTimeouts) || 0,
-    awayPeriodScores: Array.isArray(data.awayPeriodScores) ? [...data.awayPeriodScores] : [0, 0],
+    awayPeriodScores: Array.isArray(awayPeriodsRaw) ? [...awayPeriodsRaw] : [0, 0],
     homeName: data.homeName || 'Home',
-    homeColor: data.homeColor || '#1B5E3A',
+    homeColor: data.homeColor || data.homeColorHex || '#1B5E3A',
     homeScore: Number(data.homeScore) || 0,
     homeTimeouts: Number(data.homeTimeouts) || 0,
-    homePeriodScores: Array.isArray(data.homePeriodScores) ? [...data.homePeriodScores] : [0, 0],
+    homePeriodScores: Array.isArray(homePeriodsRaw) ? [...homePeriodsRaw] : [0, 0],
     period: Number(data.period) || 1,
     totalPeriods: Number(data.totalPeriods) || 2,
     periodMinutes: Number(data.periodMinutes) || 20,
@@ -992,6 +1053,14 @@ function hydrateGameFromDoc(docId, data, readOnly = false) {
     yardsToGo: Number(data.yardsToGo) || 10,
     ballOn: Number(data.ballOn) || 5,
     fieldLength: Number(data.fieldLength) || 50,
+    coinTossWinner: data.coinTossWinner || '',
+    coinTossDeferred: Boolean(data.coinTossDeferred),
+    openingReceiver: data.openingReceiver === 'home' ? 'home' : 'away',
+    playerSnaps: data.playerSnaps && typeof data.playerSnaps === 'object' ? { ...data.playerSnaps } : {},
+    playerVarsitySnaps:
+      data.playerVarsitySnaps && typeof data.playerVarsitySnaps === 'object'
+        ? { ...data.playerVarsitySnaps }
+        : {},
     plays: parsedPlays,
   };
 
@@ -1165,6 +1234,11 @@ function recordPlay({ side, points, label, isTD = false }) {
     awayScore: game.awayScore,
     homeScore: game.homeScore,
   });
+
+  if (player) {
+    if (!game.playerSnaps || typeof game.playerSnaps !== 'object') game.playerSnaps = {};
+    game.playerSnaps[player] = (Number(game.playerSnaps[player]) || 0) + 1;
+  }
 
   if (isTD && player) {
     checkWebBayflFlagTdCap(side, player);
@@ -1639,6 +1713,27 @@ function renderGridironSvg() {
   const awayLabel = escapeXml(game.awayName.slice(0, 10).toUpperCase());
   const homeLabel = escapeXml(game.homeName.slice(0, 10).toUpperCase());
 
+  let windOverlaySvg = '';
+  if (activeSidelineWeather && Number.isFinite(Number(activeSidelineWeather.windMph))) {
+    const wMph = Math.round(Number(activeSidelineWeather.windMph) || 0);
+    const wCard = escapeXml(activeSidelineWeather.windCardinal || 'N');
+    // Meteorological windDeg is FROM; +180 points WHERE the wind is blowing across the field
+    const blowDeg = ((Number(activeSidelineWeather.windDeg) || 0) + 180) % 360;
+    const tF = Number.isFinite(Number(activeSidelineWeather.tempF))
+      ? `${activeSidelineWeather.tempF}°F • `
+      : '';
+    windOverlaySvg = `
+      <g transform="translate(${W - endzoneW - 154}, 14)">
+        <rect x="0" y="0" width="148" height="24" rx="12" fill="rgba(10, 18, 25, 0.82)" stroke="rgba(56, 189, 248, 0.65)" stroke-width="1.2" />
+        <g transform="translate(14, 12) rotate(${blowDeg})">
+          <line x1="0" y1="5" x2="0" y2="-5" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" />
+          <polygon points="0,-7 -3.5,-1.5 3.5,-1.5" fill="#38BDF8" />
+        </g>
+        <text x="26" y="16" fill="#E8F4FA" font-family="system-ui, sans-serif" font-weight="700" font-size="11">${tF}💨 ${wMph} mph ${wCard}</text>
+      </g>
+    `;
+  }
+
   svg.innerHTML = `
     <rect x="0" y="0" width="${W}" height="${H}" fill="#1c4c2b" />
     <rect x="6" y="8" width="${endzoneW - 6}" height="${H - 16}" fill="${game.awayColor}" fill-opacity="0.88" />
@@ -1664,6 +1759,7 @@ function renderGridironSvg() {
       <ellipse cx="0" cy="0" rx="11" ry="7" fill="#B8441B" stroke="#FFF8EE" stroke-width="1.8" />
       <line x1="-4.5" y1="0" x2="4.5" y2="0" stroke="#FFF8EE" stroke-width="1.4" />
     </g>
+    ${windOverlaySvg}
   `;
 }
 
@@ -2125,10 +2221,22 @@ function renderQuickPlayerChips() {
 
   for (const p of familyRoster.slice(0, 8)) {
     const label = p.jersey ? `${p.name} #${p.jersey}` : p.name;
+    const snaps = Number(game.playerSnaps?.[label]) || 0;
+    const mprBadge = snaps >= 6 ? ' ✓6p' : snaps > 0 ? ` [${snaps}/6p]` : '';
+    let tdCapBadge = '';
+    if (game.levelId === 'bayfl_flag') {
+      const halfTds = getWebPlayerHalfTdCount(game, label);
+      if (halfTds >= 2) tdCapBadge = ' 🔒2/2 CAP';
+      else if (halfTds === 1) tdCapBadge = ' (1/2 TD)';
+    }
+
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = `player-chip ${selectedPlayerTag === label ? 'selected' : ''}`;
-    chip.textContent = label;
+    chip.textContent = `${label}${tdCapBadge}${mprBadge}`;
+    if (tdCapBadge.includes('CAP')) {
+      chip.style.borderColor = '#ff5c6c';
+    }
     chip.addEventListener('click', () => {
       if (selectedPlayerTag === label) {
         selectedPlayerTag = '';
@@ -2465,6 +2573,33 @@ async function saveCheckedDirectoryPlayersToCloud() {
 }
 
 function renderBoxScoreAndFeed() {
+  const lvl = getLevelById(game.levelId);
+  const drives = buildWebDriveChart(game, lvl.defaultStartYard || 20);
+  if ($('drive-count-label')) {
+    $('drive-count-label').textContent = `${drives.length} ${drives.length === 1 ? 'drive' : 'drives'}`;
+  }
+  const dcSvgWrap = $('drive-chart-svg-wrap');
+  const dcList = $('drive-chart-list');
+  if (dcSvgWrap && dcList) {
+    if (drives.length === 0) {
+      dcSvgWrap.innerHTML = `<div class="panel-caption">Team-colored drive arrows &amp; outcomes appear automatically as plays unfold.</div>`;
+      dcList.innerHTML = '';
+    } else {
+      dcSvgWrap.innerHTML = renderDriveChartSvgMarkup(game, drives);
+      dcList.innerHTML = drives
+        .slice(-6)
+        .reverse()
+        .map(
+          (d) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;gap:8px;padding:4px 8px;border-radius:10px;background:rgba(255,255,255,0.04);">
+            <span><span style="display:inline-block;width:8px;height:8px;border-radius:99px;background:${escapeXml(d.color)};margin-right:6px;"></span><strong>#${d.driveNumber} ${escapeXml(d.teamName)}</strong> <span style="opacity:0.75;">(${escapeXml(d.startPeriod)} ${escapeXml(d.startTime)})</span></span>
+            <span>${d.plays}p • ${d.netYards >= 0 ? `+${d.netYards}` : d.netYards}y • <strong>${escapeXml(d.outcome)}</strong></span>
+          </div>`
+        )
+        .join('');
+    }
+  }
+
   const colCount = Math.max(
     game.totalPeriods,
     game.period,
@@ -2576,8 +2711,61 @@ function renderRosterView() {
   }
 }
 
+function renderSeasonHubCard() {
+  const hubEl = $('season-hub-container');
+  if (!hubEl) return;
+  const { teamStandings, athleteLeaders } = computeWebSeasonRollup(savedGames, game);
+  if (teamStandings.length === 0 && athleteLeaders.length === 0) {
+    hubEl.innerHTML = '';
+    return;
+  }
+
+  const standingsRows = teamStandings
+    .slice(0, 8)
+    .map((t, idx) => {
+      const bayflPts = t.wins * 2 + t.ties;
+      const diff = t.pf - t.pa;
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,0.04);">
+          <span><strong>${idx + 1}. ${escapeXml(t.teamName)}</strong></span>
+          <span><strong>${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ''}</strong> • ${bayflPts} BAYFL pts • PF ${t.pf} / PA ${t.pa} (${diff >= 0 ? `+${diff}` : diff})</span>
+        </div>`;
+    })
+    .join('');
+
+  const leaderRows =
+    athleteLeaders.length === 0
+      ? `<div class="panel-caption">Tag athletes on touchdowns or highlights to build Career Stat Leaders automatically!</div>`
+      : athleteLeaders
+          .slice(0, 8)
+          .map(
+            (a, idx) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,0.04);">
+              <span><strong>🏅 ${idx + 1}. ${escapeXml(a.playerTag)}</strong></span>
+              <span><strong>${a.pts} pts</strong> (${a.tds} TD) • ${a.highlights} highlights${a.snaps ? ` • ${a.snaps} snaps` : ''}</span>
+            </div>`
+          )
+          .join('');
+
+  hubEl.innerHTML = `
+    <div class="saved-item-card">
+      <div class="saved-card-top">
+        <h3 class="saved-card-title">🏆 Season Standings (W-L-T &amp; BAYFL 2/1/0 Pts)</h3>
+        <button type="button" id="btn-season-share-active-png" class="secondary-btn">🖼 Share Active Score Card PNG</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${standingsRows}</div>
+      <h4 class="panel-title" style="margin-top:12px;">⭐ Career &amp; Season Athlete Leaders</h4>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${leaderRows}</div>
+    </div>
+  `;
+  hubEl.querySelector('#btn-season-share-active-png')?.addEventListener('click', () => {
+    exportWebBroadcastScoreCardPng(game, getLevelById(game.levelId));
+  });
+}
+
 function renderSavedGamesView() {
   $('games-count-badge').textContent = String(savedGames.length);
+  renderSeasonHubCard();
   const container = $('saved-games-container');
 
   if (!currentUser) {
@@ -2607,6 +2795,7 @@ function renderSavedGamesView() {
       <div class="saved-score-line">${escapeXml(g.awayName)} ${g.awayScore} — ${g.homeScore} ${escapeXml(g.homeName)}</div>
       <div class="saved-card-actions">
         <button type="button" class="primary-btn btn-open-game">Open Scoreboard</button>
+        <button type="button" class="secondary-btn btn-export-saved-png">🖼 PNG Card</button>
         <button type="button" class="danger-text-btn btn-delete-game">Delete</button>
       </div>
     `;
@@ -2618,6 +2807,19 @@ function renderSavedGamesView() {
       }
       hydrateGameFromDoc(g.id, g, false);
       switchActiveView('scoreboard');
+    });
+
+    card.querySelector('.btn-export-saved-png').addEventListener('click', () => {
+      let parsedPlays = [];
+      try {
+        parsedPlays = Array.isArray(g.plays) ? g.plays : JSON.parse(g.playsJson || '[]');
+      } catch {
+        parsedPlays = [];
+      }
+      exportWebBroadcastScoreCardPng(
+        { ...g, plays: parsedPlays },
+        { shortName: g.levelLabel || getLevelById(g.levelId).shortName }
+      );
     });
 
     card.querySelector('.btn-delete-game').addEventListener('click', async () => {
@@ -3250,7 +3452,13 @@ function initEventListeners() {
       const jersey = clampString($('roster-jersey').value, 6, '');
       const position = clampString($('roster-position').value, 30, 'Athlete');
       const defaultSide = $('roster-side').value === 'away' ? 'away' : 'home';
-      const levelId = getLevelById($('roster-level').value).id;
+      const rawLevelId = getLevelById($('roster-level').value).id;
+      const levelId =
+        rawLevelId === 'bayfl_flag'
+          ? 'youth_flag'
+          : rawLevelId.startsWith('bayfl_')
+            ? 'youth_tackle'
+            : rawLevelId;
 
       if (!name) return;
 
@@ -4237,8 +4445,862 @@ function initAutomationAndLiveSync() {
   });
 }
 
+// ============================================================================
+// OVERACHIEVER v3.4.0 COMPANION WEB CONTROLLERS (ALL 6 PILLARS)
+// ============================================================================
+function openOverachieverModal(title, subtitle = '') {
+  if ($('overachiever-modal-title')) $('overachiever-modal-title').textContent = title;
+  if ($('overachiever-modal-sub')) $('overachiever-modal-sub').textContent = subtitle;
+  const body = $('overachiever-modal-body');
+  if (body) body.innerHTML = '';
+  $('modal-overachiever')?.classList.remove('hidden');
+  return body;
+}
+
+function closeOverachieverModal() {
+  $('modal-overachiever')?.classList.add('hidden');
+}
+
+// --- Pillar 1: 30-Minute PIAA / NFHS Lightning Delay & Live Stadium Weather / Wind ---
+function renderLightningBanner() {
+  const banner = $('lightning-delay-banner');
+  const txt = $('lightning-banner-text');
+  if (!banner || !txt) return;
+  const remSec = Math.max(0, Math.ceil((lightningExpiresAtMs - Date.now()) / 1000));
+  if (remSec <= 0) {
+    banner.classList.add('hidden');
+    if (lightningTickTimer) {
+      clearInterval(lightningTickTimer);
+      lightningTickTimer = null;
+    }
+    return;
+  }
+  banner.classList.remove('hidden');
+  const resumeClock = new Date(lightningExpiresAtMs).toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  txt.textContent = `⚡ PIAA / NFHS 30-MIN LIGHTNING DELAY: ${formatClock(remSec)} remaining (Safe resume ≥ ${resumeClock})`;
+}
+
+function startOrResetWebLightningDelay(logToFeed = true) {
+  stopClock();
+  stopPlayClock();
+  playToneSequence('horn');
+  lightningExpiresAtMs = Date.now() + 30 * 60 * 1000;
+  try {
+    localStorage.setItem('sideline_lightning_expires_ms', String(lightningExpiresAtMs));
+  } catch {
+    // Ignored
+  }
+  if (logToFeed && !isSpectatorReadOnly) {
+    appendSystemWebPlay('⚡ 30-Min PIAA / NFHS Lightning Delay Started — Clocks Paused');
+    renderBoxScoreAndFeed();
+    scheduleCloudAutoSync();
+  }
+  renderLightningBanner();
+  if (!lightningTickTimer) {
+    lightningTickTimer = setInterval(() => {
+      if (Date.now() >= lightningExpiresAtMs && lightningExpiresAtMs > 0) {
+        lightningExpiresAtMs = 0;
+        try {
+          localStorage.removeItem('sideline_lightning_expires_ms');
+        } catch {
+          // Ignored
+        }
+        playToneSequence('whistle');
+        showAlert('✓ 30-Minute Lightning Delay Completed — Field Safe to Resume!');
+      }
+      renderLightningBanner();
+    }, 1000);
+  }
+}
+
+function clearWebLightningDelay() {
+  lightningExpiresAtMs = 0;
+  try {
+    localStorage.removeItem('sideline_lightning_expires_ms');
+  } catch {
+    // Ignored
+  }
+  renderLightningBanner();
+  showAlert('Cleared Lightning Delay banner.');
+}
+
+async function fetchWebSidelineWeather(queryOrCoords = '') {
+  let url = '/api/sideline-weather';
+  if (typeof queryOrCoords === 'string' && queryOrCoords.trim()) {
+    url += `?q=${encodeURIComponent(queryOrCoords.trim())}`;
+  } else if (queryOrCoords && typeof queryOrCoords === 'object' && Number.isFinite(queryOrCoords.lat)) {
+    url += `?lat=${queryOrCoords.lat.toFixed(4)}&lon=${queryOrCoords.lon.toFixed(4)}`;
+  }
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const wx = await resp.json();
+  activeSidelineWeather = wx;
+  try {
+    localStorage.setItem('sideline_last_weather_q', typeof queryOrCoords === 'string' ? queryOrCoords : '');
+  } catch {
+    // Ignored
+  }
+  const wxBtn = $('btn-open-weather-lightning');
+  if (wxBtn && Number.isFinite(Number(wx.tempF))) {
+    wxBtn.textContent = `⚡ ${wx.tempF}°F • 💨${wx.windMph}mph ${wx.windCardinal}`;
+  }
+  renderGridironSvg();
+  return wx;
+}
+
+function openWeatherAndLightningModal() {
+  const body = openOverachieverModal(
+    '⚡ Sideline Weather, Turf Wind & 30m Lightning Delay',
+    'Live Open-Meteo stadium weather, rotated SVG wind compass on the turf field, PIAA heat-index tiers & mandatory 30-minute lightning timer'
+  );
+  if (!body) return;
+
+  const savedCity =
+    (typeof localStorage !== 'undefined' && localStorage.getItem('sideline_last_weather_q')) ||
+    'Reading, PA';
+  const remSec = Math.max(0, Math.ceil((lightningExpiresAtMs - Date.now()) / 1000));
+
+  const lightCard = document.createElement('div');
+  lightCard.className = 'saved-item-card';
+  lightCard.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div>
+        <strong>⚡ Mandatory 30-Minute PIAA / NFHS Lightning Delay</strong>
+        <p class="panel-caption">Auto-pauses Game &amp; Play Clocks immediately and resets to 30:00 on every new flash or thunderclap.</p>
+      </div>
+      <span class="sync-chip ${remSec > 0 ? 'unsaved' : 'synced'}">${remSec > 0 ? `ACTIVE • ${formatClock(remSec)}` : 'CLEAR'}</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+      <button type="button" id="btn-modal-start-lightning" class="primary-btn">
+        ${remSec > 0 ? '⚡ New Thunder / Flash (Reset 30:00)' : '⚡ Start 30:00 Lightning Delay'}
+      </button>
+      ${remSec > 0 ? `<button type="button" id="btn-modal-clear-lightning" class="secondary-btn">✓ All Clear</button>` : ''}
+    </div>
+  `;
+  lightCard.querySelector('#btn-modal-start-lightning').addEventListener('click', () => {
+    startOrResetWebLightningDelay(true);
+    openWeatherAndLightningModal();
+  });
+  lightCard.querySelector('#btn-modal-clear-lightning')?.addEventListener('click', () => {
+    clearWebLightningDelay();
+    openWeatherAndLightningModal();
+  });
+  body.appendChild(lightCard);
+
+  const wxCard = document.createElement('div');
+  wxCard.className = 'saved-item-card';
+  const wx = activeSidelineWeather;
+  wxCard.innerHTML = `
+    <strong>💨 Live Stadium Weather &amp; Turf Wind Vector</strong>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+      <input id="inp-wx-city" type="text" value="${escapeXml(wx?.locationLabel || savedCity)}" placeholder="City or Stadium (e.g. Reading, PA or Exeter, PA)" style="flex:1;min-width:200px;padding:8px 12px;border-radius:12px;" />
+      <button type="button" id="btn-wx-fetch" class="primary-btn">Load Weather &amp; Wind</button>
+      <button type="button" id="btn-wx-gps" class="secondary-btn">📍 Use Field GPS</button>
+    </div>
+    <div id="wx-modal-readout" style="margin-top:10px;">
+      ${
+        wx
+          ? `
+        <div style="padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.05);display:flex;flex-direction:column;gap:4px;">
+          <div><strong>${escapeXml(wx.locationLabel)}</strong> • ${escapeXml(wx.weatherText || '')}</div>
+          <div style="font-size:1.15rem;font-weight:800;">${wx.tempF}°F <span style="font-size:0.88rem;font-weight:600;opacity:0.82;">(Feels like ${wx.feelsLikeF}°F • Humidity ${wx.humidity}%)</span></div>
+          <div>💨 Wind: <strong>${wx.windMph} mph ${escapeXml(wx.windCardinal)}</strong> (Gusts ${wx.windGustMph ?? wx.windMph} mph • ${wx.windDeg}°) — <em>Rendered live on turf field!</em></div>
+          <div style="margin-top:4px;font-weight:700;color:${wx.heatTier === 'normal' ? '#4ADE80' : '#F5B324'};">${escapeXml(wx.heatBadge || '')}</div>
+        </div>`
+          : `<p class="panel-caption">Tap <strong>Load Weather &amp; Wind</strong> to plot live wind speed &amp; direction directly on the football field.</p>`
+      }
+    </div>
+  `;
+  wxCard.querySelector('#btn-wx-fetch').addEventListener('click', async () => {
+    const q = wxCard.querySelector('#inp-wx-city').value.trim() || 'Reading, PA';
+    wxCard.querySelector('#wx-modal-readout').innerHTML = `<p class="panel-caption">Fetching live stadium weather for ${escapeXml(q)}...</p>`;
+    try {
+      await fetchWebSidelineWeather(q);
+      openWeatherAndLightningModal();
+    } catch (err) {
+      wxCard.querySelector('#wx-modal-readout').innerHTML = `<p class="panel-caption">Weather lookup unavailable: ${escapeXml(err.message || err)}</p>`;
+    }
+  });
+  wxCard.querySelector('#btn-wx-gps').addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      showAlert('Browser GPS unavailable — enter your town or stadium name instead.');
+      return;
+    }
+    wxCard.querySelector('#wx-modal-readout').innerHTML = `<p class="panel-caption">Reading stadium GPS coordinates...</p>`;
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          await fetchWebSidelineWeather({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+          openWeatherAndLightningModal();
+        } catch {
+          wxCard.querySelector('#wx-modal-readout').innerHTML = `<p class="panel-caption">Could not fetch GPS weather.</p>`;
+        }
+      },
+      () => {
+        wxCard.querySelector('#wx-modal-readout').innerHTML = `<p class="panel-caption">Location permission denied — type any city or town above.</p>`;
+      },
+      { timeout: 6000 }
+    );
+  });
+  body.appendChild(wxCard);
+}
+
+// --- Pillar 2: Youth & BAYFL 6-Play Minimum-Play (MPR) & Tweener (>50% Varsity) Tracker ---
+function getTrackedMprAthletes() {
+  const names = new Set();
+  for (const p of familyRoster) {
+    const label = p.jersey ? `${p.name} #${p.jersey}` : p.name;
+    if (label) names.add(label);
+  }
+  for (const k of Object.keys(game.playerSnaps || {})) {
+    if (k) names.add(k);
+  }
+  for (const k of Object.keys(game.playerVarsitySnaps || {})) {
+    if (k) names.add(k);
+  }
+  return [...names];
+}
+
+function checkFourthQuarterMprAlert() {
+  const athletes = getTrackedMprAthletes();
+  if (athletes.length === 0) return;
+  const underSix = athletes.filter((a) => (Number(game.playerSnaps?.[a]) || 0) < 6);
+  if (underSix.length > 0) {
+    showAlert(
+      `⚠ 4th Quarter Minimum-Play Alert: ${underSix.length} tracked ${underSix.length === 1 ? 'athlete is' : 'athletes are'} still under 6 plays (${underSix.slice(0, 3).join(', ')})! Tap ✓ 6-Play MPR.`
+    );
+  }
+}
+
+function openMinimumPlayModal() {
+  const body = openOverachieverModal(
+    '✓ 6-Play Minimum-Play (BAYFL MPR) & Tweener Tracker',
+    'Track mandatory 6-play youth participation, BAYFL Flag 2-TD/half caps, and BAYFL Tweener (>50% Varsity snaps = JV ineligible)'
+  );
+  if (!body) return;
+
+  if (!game.playerSnaps || typeof game.playerSnaps !== 'object') game.playerSnaps = {};
+  if (!game.playerVarsitySnaps || typeof game.playerVarsitySnaps !== 'object') {
+    game.playerVarsitySnaps = {};
+  }
+
+  const totalScrimmagePlays = Math.max(
+    1,
+    game.plays.filter((p) => p && !String(p.label || '').startsWith('⏱')).length
+  );
+  const athletes = getTrackedMprAthletes();
+  const metCount = athletes.filter((a) => (Number(game.playerSnaps[a]) || 0) >= 6).length;
+
+  const summaryCard = document.createElement('div');
+  summaryCard.className = 'saved-item-card';
+  summaryCard.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <strong>Compliance Progress: ${metCount} / ${athletes.length} Athletes at 6+ Plays</strong>
+      <button type="button" id="btn-mpr-all-plus1" class="secondary-btn">+1 Snap to All Listed</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+      <input id="inp-mpr-add-athlete" type="text" maxlength="44" placeholder="Quick-add player (e.g. Mason #24)..." style="flex:1;min-width:190px;padding:7px 11px;border-radius:10px;" />
+      <button type="button" id="btn-mpr-add-athlete" class="primary-btn">+ Track Player</button>
+    </div>
+  `;
+  summaryCard.querySelector('#btn-mpr-all-plus1').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    athletes.forEach((a) => {
+      game.playerSnaps[a] = (Number(game.playerSnaps[a]) || 0) + 1;
+    });
+    renderQuickPlayerChips();
+    openMinimumPlayModal();
+  });
+  summaryCard.querySelector('#btn-mpr-add-athlete').addEventListener('click', () => {
+    if (isSpectatorReadOnly) return;
+    const val = summaryCard.querySelector('#inp-mpr-add-athlete').value.trim();
+    if (!val) return;
+    if (game.playerSnaps[val] == null) game.playerSnaps[val] = 1;
+    renderQuickPlayerChips();
+    openMinimumPlayModal();
+  });
+  body.appendChild(summaryCard);
+
+  if (athletes.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent =
+      'Add players above (or in the Players tab) to track their 6-play minimum participation and BAYFL Tweener varsity snap percentage.';
+    body.appendChild(empty);
+    return;
+  }
+
+  athletes.forEach((tag) => {
+    const snaps = Number(game.playerSnaps[tag]) || 0;
+    const vSnaps = Number(game.playerVarsitySnaps[tag]) || 0;
+    const vPct = Math.min(100, Math.round((vSnaps / Math.max(1, totalScrimmagePlays, vSnaps)) * 100));
+    const overTweener = vSnaps > 0 && vSnaps * 2 > Math.max(totalScrimmagePlays, vSnaps);
+    const halfTds = game.levelId === 'bayfl_flag' ? getWebPlayerHalfTdCount(game, tag) : 0;
+
+    const row = document.createElement('div');
+    row.className = 'saved-item-card';
+    row.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <strong>${escapeXml(tag)}</strong>
+          ${
+            game.levelId === 'bayfl_flag'
+              ? `<span class="pixel-badge" style="margin-left:6px;">${halfTds >= 2 ? '🔒 2/2 Half TD Cap' : `${halfTds}/2 Half TDs`}</span>`
+              : ''
+          }
+        </div>
+        <span class="sync-chip ${snaps >= 6 ? 'synced' : 'unsaved'}">
+          ${snaps >= 6 ? `✓ ${snaps}/6 PLAYS MET` : `⚠ ${snaps}/6 (Needs ${6 - snaps})`}
+        </span>
+      </div>
+      ${
+        vSnaps > 0
+          ? `<div class="panel-caption" style="color:${overTweener ? '#ff5c6c' : '#F5B324'};font-weight:700;">
+              BAYFL Tweener Varsity Snaps: ${vSnaps} (~${vPct}% of ${Math.max(totalScrimmagePlays, vSnaps)} plays) ${overTweener ? '• 🚨 >50% VARSITY — INELIGIBLE FOR JV GAME' : '• ✓ Eligible for JV (≤50%)'}
+            </div>`
+          : ''
+      }
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+        <button type="button" class="primary-btn btn-snap-plus">+1 Snap</button>
+        <button type="button" class="secondary-btn btn-snap-minus">−1</button>
+        <button type="button" class="secondary-btn btn-vsnap-plus">+1 Tweener Varsity Snap</button>
+      </div>
+    `;
+    row.querySelector('.btn-snap-plus').addEventListener('click', () => {
+      if (isSpectatorReadOnly) return;
+      game.playerSnaps[tag] = snaps + 1;
+      renderQuickPlayerChips();
+      openMinimumPlayModal();
+    });
+    row.querySelector('.btn-snap-minus').addEventListener('click', () => {
+      if (isSpectatorReadOnly) return;
+      game.playerSnaps[tag] = Math.max(0, snaps - 1);
+      renderQuickPlayerChips();
+      openMinimumPlayModal();
+    });
+    row.querySelector('.btn-vsnap-plus').addEventListener('click', () => {
+      if (isSpectatorReadOnly) return;
+      game.playerSnaps[tag] = Math.max(snaps + 1, vSnaps + 1);
+      game.playerVarsitySnaps[tag] = vSnaps + 1;
+      renderQuickPlayerChips();
+      openMinimumPlayModal();
+    });
+    body.appendChild(row);
+  });
+}
+
+// --- Pillar 3: Guided Pregame Coin Toss & Automatic 2nd-Half Defer Memory ---
+function openCoinTossModal() {
+  if (isSpectatorReadOnly) return;
+  const body = openOverachieverModal(
+    '🪙 Official Pregame Coin Toss & 2nd-Half Auto-Defer',
+    'Flip a virtual coin, record Receive vs Defer, and let Sideline Autopilot automatically spot the 2nd-half kickoff receiver at Halftime'
+  );
+  if (!body) return;
+
+  let winnerSide = game.coinTossWinner === 'home' ? 'home' : 'away';
+  let deferred = game.coinTossWinner ? Boolean(game.coinTossDeferred) : true;
+  let lastFlipText = 'Tap Flip Coin below for a random Heads / Tails call!';
+
+  const renderTossUi = () => {
+    const winnerName = winnerSide === 'away' ? game.awayName : game.homeName;
+    const otherSide = winnerSide === 'away' ? 'home' : 'away';
+    const h1Side = deferred ? otherSide : winnerSide;
+    const h2Side = h1Side === 'away' ? 'home' : 'away';
+    const h1Name = h1Side === 'away' ? game.awayName : game.homeName;
+    const h2Name = h2Side === 'away' ? game.awayName : game.homeName;
+
+    body.innerHTML = `
+      <div class="saved-item-card" style="text-align:center;">
+        <div id="coin-flip-display" style="font-size:1.35rem;font-weight:900;color:#F5B324;margin-bottom:8px;">${escapeXml(lastFlipText)}</div>
+        <div>
+          <button type="button" id="btn-flip-coin-now" class="primary-btn">🪙 Flip Official Coin</button>
+        </div>
+      </div>
+
+      <div class="saved-item-card">
+        <strong>1. Coin Toss Winner</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <button type="button" id="btn-toss-win-away" class="${winnerSide === 'away' ? 'primary-btn' : 'secondary-btn'}">${escapeXml(game.awayName)} (Away)</button>
+          <button type="button" id="btn-toss-win-home" class="${winnerSide === 'home' ? 'primary-btn' : 'secondary-btn'}">${escapeXml(game.homeName)} (Home)</button>
+        </div>
+
+        <strong style="margin-top:10px;display:block;">2. ${escapeXml(winnerName)}'s Election</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <button type="button" id="btn-toss-defer" class="${deferred ? 'primary-btn' : 'secondary-btn'}">Defer Choice to 2nd Half</button>
+          <button type="button" id="btn-toss-receive" class="${!deferred ? 'primary-btn' : 'secondary-btn'}">Receive Opening Kickoff</button>
+        </div>
+
+        <div class="panel-caption" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.05);">
+          • <strong>1st Half Offense:</strong> ${escapeXml(h1Name)}<br/>
+          • <strong>2nd Half Offense (Auto-Spotted at Halftime):</strong> ${escapeXml(h2Name)}
+        </div>
+
+        <div style="margin-top:10px;">
+          <button type="button" id="btn-apply-coin-toss" class="primary-btn">✓ Apply Coin Toss &amp; Spot 1st-Half Ball</button>
+        </div>
+      </div>
+    `;
+
+    body.querySelector('#btn-flip-coin-now').addEventListener('click', () => {
+      playToneSequence('whistle');
+      const isHeads = Math.random() < 0.5;
+      lastFlipText = isHeads ? '🪙 HEADS!' : '🪙 TAILS!';
+      renderTossUi();
+    });
+    body.querySelector('#btn-toss-win-away').addEventListener('click', () => {
+      winnerSide = 'away';
+      renderTossUi();
+    });
+    body.querySelector('#btn-toss-win-home').addEventListener('click', () => {
+      winnerSide = 'home';
+      renderTossUi();
+    });
+    body.querySelector('#btn-toss-defer').addEventListener('click', () => {
+      deferred = true;
+      renderTossUi();
+    });
+    body.querySelector('#btn-toss-receive').addEventListener('click', () => {
+      deferred = false;
+      renderTossUi();
+    });
+    body.querySelector('#btn-apply-coin-toss').addEventListener('click', () => {
+      pushUndoSnapshot();
+      const lvl = getLevelById(game.levelId);
+      game.coinTossWinner = winnerSide;
+      game.coinTossDeferred = deferred;
+      game.openingReceiver = h1Side;
+      spotNewDrive(h1Side, lvl);
+      appendSystemWebPlay(
+        `🪙 Coin Toss: ${winnerName} won & ${deferred ? 'DEFERRED' : 'chose to RECEIVE'} (${h1Name} 1H • ${h2Name} 2H)`
+      );
+      closeOverachieverModal();
+      renderAll();
+      scheduleCloudAutoSync();
+      showAlert(`Coin Toss saved! ${h1Name} spotted for 1st Half; ${h2Name} will auto-receive 2nd Half.`);
+    });
+  };
+
+  renderTossUi();
+}
+
+// --- Pillar 5: Live Family Bleacher QR Cast (Broadcaster + ?cast=XXXXXX Spectator) ---
+function ensureWebCastCredentials() {
+  if (webCastRoom && webCastToken) return;
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const randStr = (len) =>
+    Array.from({ length: len }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('');
+  try {
+    webCastRoom = localStorage.getItem('sideline_web_cast_room') || '';
+    webCastToken = localStorage.getItem('sideline_web_cast_token') || '';
+    if (webCastRoom.length < 4 || webCastToken.length < 8) {
+      webCastRoom = randStr(6);
+      webCastToken = randStr(16);
+      localStorage.setItem('sideline_web_cast_room', webCastRoom);
+      localStorage.setItem('sideline_web_cast_token', webCastToken);
+    }
+  } catch {
+    webCastRoom = webCastRoom || randStr(6);
+    webCastToken = webCastToken || randStr(16);
+  }
+}
+
+async function pushWebBleacherCastNow() {
+  if (!webCastEnabled || isSpectatorReadOnly) return;
+  ensureWebCastCredentials();
+  try {
+    const resp = await fetch('/api/bleacher-cast', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        roomCode: webCastRoom,
+        writeToken: webCastToken,
+        gameState: game,
+      }),
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data.reactions) {
+        webCastReactions = data.reactions;
+      }
+      const castBtn = $('btn-open-bleacher-cast');
+      if (castBtn) {
+        const cheers = webCastReactions.total ? ` • 🎉${webCastReactions.total}` : '';
+        castBtn.textContent = `📺 Casting: ${webCastRoom}${cheers}`;
+      }
+    }
+  } catch {
+    // Offline tolerant — next play will push latest snapshot
+  }
+}
+
+function scheduleWebBleacherCastSync() {
+  if (!webCastEnabled || isSpectatorReadOnly) return;
+  if (webCastDebounceTimer) clearTimeout(webCastDebounceTimer);
+  webCastDebounceTimer = setTimeout(() => {
+    pushWebBleacherCastNow();
+  }, 350);
+}
+
+function openBleacherCastModal() {
+  ensureWebCastCredentials();
+  const body = openOverachieverModal(
+    '📺 Live Family Bleacher QR Cast',
+    'Parents & grandparents scan this QR code for a zero-login live scoreboard and can tap 👏 🔥 🏈 📣 cheers!'
+  );
+  if (!body) return;
+
+  const shareUrl = `${window.location.origin}/?cast=${encodeURIComponent(webCastRoom)}`;
+  const qrSvg = renderQrSvgMarkup(shareUrl, 196);
+  const recentCheers = (webCastReactions.recent || [])
+    .slice(0, 5)
+    .map((r) => `${r.emoji} ${escapeXml(r.sender || 'Fan')}`)
+    .join('  •  ');
+
+  const card = document.createElement('div');
+  card.className = 'saved-item-card';
+  card.innerHTML = `
+    <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;">
+      <div style="flex:0 0 auto;">${qrSvg}</div>
+      <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px;">
+        <div>
+          <span class="pixel-badge">${webCastEnabled ? `🔴 LIVE ROOM: ${escapeXml(webCastRoom)}` : `ROOM READY: ${escapeXml(webCastRoom)}`}</span>
+        </div>
+        <div style="font-size:0.9rem;">Scan with any iPhone or Android camera — <strong>no login or app install needed</strong> in the bleachers!</div>
+        <input type="text" readonly value="${escapeXml(shareUrl)}" style="width:100%;padding:8px 10px;border-radius:10px;font-size:0.84rem;" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="btn-toggle-web-cast" class="${webCastEnabled ? 'secondary-btn' : 'primary-btn'}">
+            ${webCastEnabled ? '⏹ Stop Broadcasting' : '📡 Start Live Bleacher Cast'}
+          </button>
+          <button type="button" id="btn-copy-web-cast" class="secondary-btn">Copy Link</button>
+          <button type="button" id="btn-new-web-cast-code" class="ghost-dark-btn">New Room Code</button>
+        </div>
+        <div class="panel-caption">
+          Bleacher Cheers: 👏 ${webCastReactions.clap || 0} • 🔥 ${webCastReactions.fire || 0} • 🏈 ${webCastReactions.football || 0} • 📣 ${webCastReactions.cheer || 0}
+          ${recentCheers ? `<br/>Latest: ${recentCheers}` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+  card.querySelector('#btn-toggle-web-cast').addEventListener('click', async () => {
+    webCastEnabled = !webCastEnabled;
+    const castBtn = $('btn-open-bleacher-cast');
+    if (webCastEnabled) {
+      await pushWebBleacherCastNow();
+      showAlert(`Live Bleacher Cast ON (Room ${webCastRoom})! Have family scan the QR code.`);
+    } else if (castBtn) {
+      castBtn.textContent = '📺 Bleacher QR Cast';
+    }
+    openBleacherCastModal();
+  });
+  card.querySelector('#btn-copy-web-cast').addEventListener('click', async () => {
+    if (!webCastEnabled) {
+      webCastEnabled = true;
+      await pushWebBleacherCastNow();
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showAlert('Copied Live Bleacher Cast URL to clipboard!');
+    } catch {
+      // Input remains selectable
+    }
+    openBleacherCastModal();
+  });
+  card.querySelector('#btn-new-web-cast-code').addEventListener('click', async () => {
+    try {
+      localStorage.removeItem('sideline_web_cast_room');
+      localStorage.removeItem('sideline_web_cast_token');
+    } catch {
+      // Ignored
+    }
+    webCastRoom = '';
+    webCastToken = '';
+    webCastReactions = { clap: 0, fire: 0, football: 0, cheer: 0, total: 0, recent: [] };
+    ensureWebCastCredentials();
+    if (webCastEnabled) await pushWebBleacherCastNow();
+    openBleacherCastModal();
+  });
+  body.appendChild(card);
+}
+
+async function pollBleacherSpectatorOnce() {
+  if (!bleacherSpectatorRoom) return;
+  try {
+    const resp = await fetch(`/api/bleacher-cast?room=${encodeURIComponent(bleacherSpectatorRoom)}`);
+    if (!resp.ok) {
+      if (resp.status === 404 && $('bleacher-spectator-sub')) {
+        $('bleacher-spectator-sub').textContent = `Waiting for Room ${bleacherSpectatorRoom} broadcast from sideline...`;
+      }
+      return;
+    }
+    const data = await resp.json();
+    if (data && data.gameState) {
+      hydrateGameFromDoc(null, data.gameState, true);
+      if ($('bleacher-spectator-title')) {
+        $('bleacher-spectator-title').textContent = `📺 Live Bleacher Cast (${bleacherSpectatorRoom}):`;
+      }
+      if ($('bleacher-spectator-sub')) {
+        const tot = data.reactions?.total || 0;
+        $('bleacher-spectator-sub').textContent = `Live from sideline${tot ? ` • ${tot} cheers sent` : ''} — Tap to cheer:`;
+      }
+    }
+  } catch {
+    // Keep retrying quietly every 3s
+  }
+}
+
+function startBleacherSpectatorMode(roomCode) {
+  bleacherSpectatorRoom = String(roomCode || '')
+    .trim()
+    .toUpperCase();
+  if (!bleacherSpectatorRoom) return;
+  isSpectatorReadOnly = true;
+  $('bleacher-spectator-banner')?.classList.remove('hidden');
+  pollBleacherSpectatorOnce();
+  if (bleacherSpectatorPollTimer) clearInterval(bleacherSpectatorPollTimer);
+  bleacherSpectatorPollTimer = setInterval(pollBleacherSpectatorOnce, 3000);
+}
+
+function stopBleacherSpectatorMode() {
+  bleacherSpectatorRoom = '';
+  if (bleacherSpectatorPollTimer) {
+    clearInterval(bleacherSpectatorPollTimer);
+    bleacherSpectatorPollTimer = null;
+  }
+  isSpectatorReadOnly = false;
+  $('bleacher-spectator-banner')?.classList.add('hidden');
+  try {
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete('cast');
+    window.history.replaceState({}, '', cleanUrl.toString());
+  } catch {
+    // Ignored
+  }
+  renderAll();
+}
+
+async function sendBleacherSpectatorReaction(kind) {
+  const targetRoom = bleacherSpectatorRoom || (webCastEnabled ? webCastRoom : '');
+  if (!targetRoom) return;
+  triggerPixelHaptics('whistle');
+  try {
+    const sender = currentUser?.displayName?.split(' ')[0] || 'Bleachers';
+    const resp = await fetch('/api/bleacher-cast/react', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roomCode: targetRoom, kind, sender }),
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      if ($('bleacher-spectator-sub') && data.reactions) {
+        $('bleacher-spectator-sub').textContent = `Cheer sent to sideline! (${data.reactions.total} total cheers)`;
+      }
+    }
+  } catch {
+    // Ignored
+  }
+}
+
+// --- Pillar 6: Color-Coded 6-Play QB Wristband Play Designer ---
+function openWristbandDesignerModal() {
+  const body = openOverachieverModal(
+    '📋 6-Play Color-Coded QB Wristband Designer',
+    'Draw color-coded routes on the half-field turf and export a printable 1400×980 6-panel QB Wristband Card PNG'
+  );
+  if (!body) return;
+
+  const renderDesigner = () => {
+    const activePlay = wristbandPlays[wristbandActiveIndex] || wristbandPlays[0];
+    while (activePlay.routes.length < 5) activePlay.routes.push([]);
+
+    body.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${wristbandPlays
+          .map(
+            (p, idx) => `
+          <button type="button" class="${idx === wristbandActiveIndex ? 'primary-btn' : 'secondary-btn'} btn-wb-slot" data-wb-slot="${idx}">
+            ${escapeXml(p.name || `Play ${idx + 1}`)}
+          </button>`
+          )
+          .join('')}
+      </div>
+
+      <div class="saved-item-card">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="inp-wb-name" type="text" maxlength="24" value="${escapeXml(activePlay.name)}" placeholder="Play Name" style="flex:1;min-width:160px;padding:7px 10px;border-radius:10px;" />
+          <select id="sel-wb-formation" style="padding:7px 10px;border-radius:10px;">
+            ${['8v8 BAYFL Flag', '5v5 Flag', '7v7 Passing', '11v11 Tackle']
+              .map(
+                (f) =>
+                  `<option value="${escapeXml(f)}" ${activePlay.formation === f ? 'selected' : ''}>${escapeXml(f)}</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center;">
+          <span class="panel-caption">Route Pen:</span>
+          ${WRISTBAND_ROUTE_LABELS.map(
+            (lbl, idx) => `
+            <button type="button" class="${idx === wristbandRouteIndex ? 'primary-btn' : 'secondary-btn'} btn-wb-pen" data-wb-pen="${idx}" style="border-left:5px solid ${WRISTBAND_ROUTE_COLORS[idx]};">
+              ${escapeXml(lbl)}
+            </button>`
+          ).join('')}
+          <button type="button" id="btn-wb-clear-route" class="ghost-dark-btn">Clear Pen</button>
+          <button type="button" id="btn-wb-clear-all" class="danger-text-btn">Clear Play</button>
+        </div>
+
+        <div style="margin-top:8px;">
+          <canvas id="wb-designer-canvas" width="560" height="320" style="width:100%;max-width:560px;height:auto;border-radius:16px;touch-action:none;cursor:crosshair;display:block;margin:0 auto;"></canvas>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <span class="panel-caption">Auto-saved locally across all 6 wristband slots.</span>
+          <button type="button" id="btn-wb-export-png" class="primary-btn">🖼 Export 6-Play Wristband PNG</button>
+        </div>
+      </div>
+    `;
+
+    const canvas = body.querySelector('#wb-designer-canvas');
+    const ctx = canvas.getContext('2d');
+    const redraw = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawWristbandPanelToCtx(ctx, activePlay, 0, 0, canvas.width, canvas.height, true);
+    };
+    redraw();
+
+    let drawing = false;
+    const toNorm = (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const nx = Math.min(0.96, Math.max(0.04, (ev.clientX - rect.left) / rect.width));
+      const ny = Math.min(0.95, Math.max(0.05, (ev.clientY - rect.top) / rect.height));
+      return [Number(nx.toFixed(3)), Number(ny.toFixed(3))];
+    };
+
+    canvas.addEventListener('pointerdown', (ev) => {
+      drawing = true;
+      canvas.setPointerCapture?.(ev.pointerId);
+      activePlay.routes[wristbandRouteIndex] = [toNorm(ev)];
+      redraw();
+    });
+    canvas.addEventListener('pointermove', (ev) => {
+      if (!drawing) return;
+      const pts = activePlay.routes[wristbandRouteIndex];
+      const next = toNorm(ev);
+      const last = pts[pts.length - 1];
+      if (!last || Math.hypot(next[0] - last[0], next[1] - last[1]) >= 0.035) {
+        pts.push(next);
+        redraw();
+      }
+    });
+    const finishStroke = () => {
+      if (!drawing) return;
+      drawing = false;
+      saveWebWristbandPlaybook(wristbandPlays);
+    };
+    canvas.addEventListener('pointerup', finishStroke);
+    canvas.addEventListener('pointercancel', finishStroke);
+
+    body.querySelectorAll('[data-wb-slot]').forEach((b) => {
+      b.addEventListener('click', () => {
+        wristbandActiveIndex = Number(b.getAttribute('data-wb-slot')) || 0;
+        renderDesigner();
+      });
+    });
+    body.querySelectorAll('[data-wb-pen]').forEach((b) => {
+      b.addEventListener('click', () => {
+        wristbandRouteIndex = Number(b.getAttribute('data-wb-pen')) || 0;
+        renderDesigner();
+      });
+    });
+    body.querySelector('#inp-wb-name').addEventListener('input', (ev) => {
+      activePlay.name = ev.target.value;
+      saveWebWristbandPlaybook(wristbandPlays);
+    });
+    body.querySelector('#sel-wb-formation').addEventListener('change', (ev) => {
+      activePlay.formation = ev.target.value;
+      saveWebWristbandPlaybook(wristbandPlays);
+    });
+    body.querySelector('#btn-wb-clear-route').addEventListener('click', () => {
+      activePlay.routes[wristbandRouteIndex] = [];
+      saveWebWristbandPlaybook(wristbandPlays);
+      redraw();
+    });
+    body.querySelector('#btn-wb-clear-all').addEventListener('click', () => {
+      activePlay.routes = [[], [], [], [], []];
+      saveWebWristbandPlaybook(wristbandPlays);
+      redraw();
+    });
+    body.querySelector('#btn-wb-export-png').addEventListener('click', () => {
+      const teamLabel = scoringTargetSide === 'away' ? game.awayName : game.homeName;
+      exportWebWristbandSheetPng(wristbandPlays, teamLabel);
+    });
+  };
+
+  renderDesigner();
+}
+
+function initOverachieverSuite() {
+  $('btn-close-overachiever')?.addEventListener('click', closeOverachieverModal);
+  $('modal-overachiever')?.addEventListener('click', (ev) => {
+    if (ev.target === $('modal-overachiever')) closeOverachieverModal();
+  });
+
+  $('btn-open-cointoss')?.addEventListener('click', openCoinTossModal);
+  $('btn-open-bleacher-cast')?.addEventListener('click', openBleacherCastModal);
+  $('btn-open-weather-lightning')?.addEventListener('click', openWeatherAndLightningModal);
+  $('btn-open-mpr')?.addEventListener('click', openMinimumPlayModal);
+  $('btn-share-png-card')?.addEventListener('click', () => {
+    exportWebBroadcastScoreCardPng(game, getLevelById(game.levelId));
+  });
+  $('btn-open-wristband')?.addEventListener('click', openWristbandDesignerModal);
+
+  $('btn-lightning-new-strike')?.addEventListener('click', () => startOrResetWebLightningDelay(true));
+  $('btn-lightning-clear')?.addEventListener('click', clearWebLightningDelay);
+
+  $('btn-exit-bleacher-cast')?.addEventListener('click', stopBleacherSpectatorMode);
+  document.querySelectorAll('[data-bleacher-react]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sendBleacherSpectatorReaction(btn.getAttribute('data-bleacher-react') || 'football');
+    });
+  });
+
+  // Restore active 30-Minute PIAA Lightning Delay across page refreshes
+  try {
+    const savedExp = Number(localStorage.getItem('sideline_lightning_expires_ms') || 0);
+    if (savedExp > Date.now()) {
+      lightningExpiresAtMs = savedExp;
+      renderLightningBanner();
+      lightningTickTimer = setInterval(renderLightningBanner, 1000);
+    }
+  } catch {
+    // Ignored
+  }
+
+  // Quietly load default Sideline Weather & Turf Wind Vector on startup
+  const defaultCity =
+    (typeof localStorage !== 'undefined' && localStorage.getItem('sideline_last_weather_q')) || '';
+  fetchWebSidelineWeather(defaultCity).catch(() => {});
+
+  // Keep Web Bleacher Cast room refreshed every 5s when live clock is running or cheers arrive
+  setInterval(() => {
+    if (webCastEnabled && !isSpectatorReadOnly) {
+      pushWebBleacherCastNow();
+    }
+  }, 5000);
+
+  // Auto-join ?cast=XXXXXX Bleacher Spectator mode when scanned from Native Pixel or Web QR code!
+  if (requestedCastRoomCode) {
+    startBleacherSpectatorMode(requestedCastRoomCode);
+  }
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
+initOverachieverSuite();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();
