@@ -439,6 +439,126 @@ function safeResolve(baseDir, relPath) {
   return resolved;
 }
 
+function resolveBallOn100FromPossText(possText, awayAbbr, homeAbbr, fallbackYard, possSide) {
+  const clean = String(possText || '').trim();
+  if (clean === '50') return 50;
+  if (clean) {
+    const parts = clean.split(/\s+/);
+    if (parts.length === 2) {
+      const yd = parseInt(parts[1], 10) || 0;
+      if (yd >= 1 && yd <= 50) {
+        if (parts[0].toUpperCase() === String(awayAbbr || '').toUpperCase()) return yd;
+        if (parts[0].toUpperCase() === String(homeAbbr || '').toUpperCase()) return 100 - yd;
+      }
+    }
+  }
+  if (fallbackYard >= 1 && fallbackYard <= 99) return fallbackYard;
+  return possSide === 'away' ? 25 : 75;
+}
+
+function parseClockToSeconds(disp) {
+  const clean = String(disp || '').trim();
+  if (!clean) return 0;
+  const parts = clean.split(':');
+  if (parts.length === 2) {
+    const m = parseInt(parts[0], 10) || 0;
+    const s = parseInt(parts[1], 10) || 0;
+    return Math.max(0, m * 60 + s);
+  }
+  return Math.max(0, parseInt(clean, 10) || 0);
+}
+
+function parseEspnScoreboardEvents(root, league, ruleLevelId) {
+  const events = Array.isArray(root?.events) ? root.events : [];
+  const out = [];
+  for (const ev of events) {
+    const comp = ev?.competitions?.[0];
+    const competitors = Array.isArray(comp?.competitors) ? comp.competitors : [];
+    if (!ev?.id || competitors.length < 2) continue;
+    const awayObj = competitors.find((c) => c.homeAway === 'away') || competitors[0];
+    const homeObj = competitors.find((c) => c.homeAway === 'home') || competitors[1];
+    const awayTeam = awayObj?.team || {};
+    const homeTeam = homeObj?.team || {};
+
+    const awayId = String(awayTeam.id || '');
+    const homeId = String(homeTeam.id || '');
+    const awayAbbr = awayTeam.abbreviation || 'AWY';
+    const homeAbbr = homeTeam.abbreviation || 'HOM';
+    const status = ev.status || comp.status || {};
+    const stType = status.type || {};
+    const state = stType.state || 'pre';
+    const statusDetail = stType.shortDetail || stType.detail || '';
+    const isHalftime =
+      String(stType.name || '').toUpperCase().includes('HALFTIME') ||
+      statusDetail.toLowerCase().includes('halftime');
+
+    const sit = comp.situation || null;
+    let possessionSide = 'away';
+    let down = 1;
+    let yardsToGo = 10;
+    let ballOn100 = 25;
+    let awayTimeouts = 3;
+    let homeTimeouts = 3;
+    let lastPlayId = '';
+    let lastPlayText = '';
+
+    if (sit) {
+      if (String(sit.possession || '') === homeId) possessionSide = 'home';
+      else if (String(sit.possession || '') === awayId) possessionSide = 'away';
+      down = sit.down >= 1 && sit.down <= 4 ? sit.down : 1;
+      yardsToGo = sit.distance >= 1 && sit.distance <= 99 ? sit.distance : 10;
+      awayTimeouts = Math.max(0, Math.min(3, Number(sit.awayTimeouts ?? 3)));
+      homeTimeouts = Math.max(0, Math.min(3, Number(sit.homeTimeouts ?? 3)));
+      ballOn100 = resolveBallOn100FromPossText(
+        sit.possessionText,
+        awayAbbr,
+        homeAbbr,
+        Number(sit.yardLine || 25),
+        possessionSide
+      );
+      lastPlayId = String(sit.lastPlay?.id || '');
+      lastPlayText = String(sit.lastPlay?.text || '').trim();
+    }
+
+    out.push({
+      eventId: String(ev.id),
+      league,
+      ruleLevelId,
+      shortTitle: ev.shortName || `${awayAbbr} @ ${homeAbbr}`,
+      state,
+      statusDetail,
+      isHalftime,
+      awayTeamId: awayId,
+      awayName: awayTeam.shortDisplayName || awayTeam.name || awayTeam.displayName || 'Away',
+      awayAbbrev: awayAbbr,
+      awayColorHex: normalizeHex(awayTeam.color, '#C44D21'),
+      awayScore: parseInt(awayObj.score || '0', 10) || 0,
+      awayLinescores: Array.isArray(awayObj.linescores)
+        ? awayObj.linescores.map((ls) => Math.round(Number(ls?.value || 0)))
+        : [],
+      homeTeamId: homeId,
+      homeName: homeTeam.shortDisplayName || homeTeam.name || homeTeam.displayName || 'Home',
+      homeAbbrev: homeAbbr,
+      homeColorHex: normalizeHex(homeTeam.color, '#1B5E3A'),
+      homeScore: parseInt(homeObj.score || '0', 10) || 0,
+      homeLinescores: Array.isArray(homeObj.linescores)
+        ? homeObj.linescores.map((ls) => Math.round(Number(ls?.value || 0)))
+        : [],
+      period: Math.max(1, Number(status.period || 1)),
+      clockSeconds: parseClockToSeconds(status.displayClock || '15:00'),
+      possessionSide,
+      down,
+      yardsToGo,
+      ballOn100,
+      awayTimeouts,
+      homeTimeouts,
+      lastPlayId,
+      lastPlayText,
+    });
+  }
+  return out;
+}
+
 const server = http.createServer(async (req, res) => {
   const method = req.method || 'GET';
   if (method !== 'GET' && method !== 'HEAD') {
@@ -451,6 +571,49 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/api/health') {
     sendJson(res, 200, { status: 'ok', timestamp: new Date().toISOString() });
+    return;
+  }
+
+  // Live ESPN NFL & NCAA Scoreboard Auto-Sync feed
+  if (pathname === '/api/live-scoreboard') {
+    try {
+      const leagueFilter = (parsedUrl.searchParams.get('league') || 'all').trim();
+      const tasks = [];
+      if (leagueFilter !== 'college-football') {
+        tasks.push(
+          fetchJsonWithTimeout(
+            'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=50'
+          )
+            .then((j) => parseEspnScoreboardEvents(j, 'nfl', 'pro_nfl'))
+            .catch(() => [])
+        );
+      }
+      if (leagueFilter !== 'nfl') {
+        tasks.push(
+          fetchJsonWithTimeout(
+            'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=120'
+          )
+            .then((j) => parseEspnScoreboardEvents(j, 'college-football', 'college'))
+            .catch(() => [])
+        );
+      }
+      const nested = await Promise.all(tasks);
+      const games = nested.flat().sort((a, b) => {
+        const rank = (s) => (s === 'in' ? 0 : s === 'pre' ? 1 : 2);
+        return rank(a.state) - rank(b.state);
+      });
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(JSON.stringify({ count: games.length, games }));
+    } catch (err) {
+      sendJson(res, 502, {
+        error: 'Live ESPN scoreboard unavailable',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
     return;
   }
 

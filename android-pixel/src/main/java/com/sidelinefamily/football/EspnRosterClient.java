@@ -200,14 +200,23 @@ public final class EspnRosterClient {
     }
 
     public void fetchTeamRoster(final DirectoryTeam team, final String targetSide, final RosterCallback cb) {
+        fetchTeamRosterById(team.league, team.id, targetSide, team.ruleLevelId, cb);
+    }
+
+    public void fetchTeamRosterById(
+            final String league,
+            final String teamId,
+            final String targetSide,
+            final String ruleLevelId,
+            final RosterCallback cb) {
         networkPool.execute(new Runnable() {
             @Override
             public void run() {
                 try {
                     String url = "https://site.api.espn.com/apis/site/v2/sports/football/"
-                            + team.league + "/teams/" + team.id + "/roster";
+                            + league + "/teams/" + teamId + "/roster";
                     JSONObject json = getJson(url);
-                    final List<GameState.RosterPlayer> players = parseEspnRoster(json, targetSide, team.ruleLevelId);
+                    final List<GameState.RosterPlayer> players = parseEspnRoster(json, targetSide, ruleLevelId);
                     mainHandler.post(new Runnable() {
                         @Override
                         public void run() {
@@ -224,6 +233,15 @@ public final class EspnRosterClient {
                 }
             }
         });
+    }
+
+    private static String normalizeColorHex(String raw, String fallback) {
+        if (raw == null) return fallback;
+        String clean = raw.replace("#", "").trim();
+        if (clean.matches("^[0-9a-fA-F]{6}$")) {
+            return "#" + clean.toUpperCase(Locale.US);
+        }
+        return fallback;
     }
 
     public static List<GameState.RosterPlayer> parsePastedRoster(
@@ -406,6 +424,338 @@ public final class EspnRosterClient {
         return out;
     }
 
+    public static final class LiveScoreboardGame {
+        public final String eventId;
+        public final String league; // "nfl" | "college-football"
+        public final String ruleLevelId; // "pro_nfl" | "college"
+        public final String shortTitle;
+        public final String state; // "pre" | "in" | "post"
+        public final String statusDetail;
+        public final boolean isHalftime;
+
+        public final String awayTeamId;
+        public final String awayName;
+        public final String awayAbbrev;
+        public final String awayColorHex;
+        public final int awayScore;
+        public final List<Integer> awayLinescores;
+
+        public final String homeTeamId;
+        public final String homeName;
+        public final String homeAbbrev;
+        public final String homeColorHex;
+        public final int homeScore;
+        public final List<Integer> homeLinescores;
+
+        public final int period;
+        public final int clockSeconds;
+        public final String possessionSide; // "away" | "home"
+        public final int down;
+        public final int yardsToGo;
+        public final int ballOn100; // 1..99 on 100-yd field (Away 0 -> Home 100)
+        public final int awayTimeouts;
+        public final int homeTimeouts;
+        public final String lastPlayId;
+        public final String lastPlayText;
+
+        public LiveScoreboardGame(
+                String eventId,
+                String league,
+                String ruleLevelId,
+                String shortTitle,
+                String state,
+                String statusDetail,
+                boolean isHalftime,
+                String awayTeamId,
+                String awayName,
+                String awayAbbrev,
+                String awayColorHex,
+                int awayScore,
+                List<Integer> awayLinescores,
+                String homeTeamId,
+                String homeName,
+                String homeAbbrev,
+                String homeColorHex,
+                int homeScore,
+                List<Integer> homeLinescores,
+                int period,
+                int clockSeconds,
+                String possessionSide,
+                int down,
+                int yardsToGo,
+                int ballOn100,
+                int awayTimeouts,
+                int homeTimeouts,
+                String lastPlayId,
+                String lastPlayText) {
+            this.eventId = eventId;
+            this.league = league;
+            this.ruleLevelId = ruleLevelId;
+            this.shortTitle = shortTitle;
+            this.state = state;
+            this.statusDetail = statusDetail;
+            this.isHalftime = isHalftime;
+            this.awayTeamId = awayTeamId;
+            this.awayName = awayName;
+            this.awayAbbrev = awayAbbrev;
+            this.awayColorHex = awayColorHex;
+            this.awayScore = awayScore;
+            this.awayLinescores = awayLinescores;
+            this.homeTeamId = homeTeamId;
+            this.homeName = homeName;
+            this.homeAbbrev = homeAbbrev;
+            this.homeColorHex = homeColorHex;
+            this.homeScore = homeScore;
+            this.homeLinescores = homeLinescores;
+            this.period = period;
+            this.clockSeconds = clockSeconds;
+            this.possessionSide = possessionSide;
+            this.down = down;
+            this.yardsToGo = yardsToGo;
+            this.ballOn100 = ballOn100;
+            this.awayTimeouts = awayTimeouts;
+            this.homeTimeouts = homeTimeouts;
+            this.lastPlayId = lastPlayId;
+            this.lastPlayText = lastPlayText;
+        }
+    }
+
+    public interface LiveScoreboardCallback {
+        void onSuccess(List<LiveScoreboardGame> games);
+        void onError(String message);
+    }
+
+    /**
+     * Fetches live, upcoming, and final NFL & NCAA college football games from ESPN's live
+     * scoreboard feed so the user can attach a matchup and auto-sync score, clock, quarter,
+     * timeouts, ball spot, down & distance, and play-by-play every 20 seconds.
+     */
+    public void fetchLiveScoreboard(final String leagueFilter, final LiveScoreboardCallback cb) {
+        networkPool.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final List<LiveScoreboardGame> all = new ArrayList<>();
+                    if (!"college-football".equals(leagueFilter)) {
+                        try {
+                            JSONObject nfl = getJson(
+                                    "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=50");
+                            all.addAll(parseScoreboardEvents(nfl, "nfl", "pro_nfl"));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    if (!"nfl".equals(leagueFilter)) {
+                        try {
+                            JSONObject cfb = getJson(
+                                    "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=120");
+                            all.addAll(parseScoreboardEvents(cfb, "college-football", "college"));
+                        } catch (Exception ignored) {
+                        }
+                    }
+
+                    // Sort live ("in") games first, then upcoming ("pre"), then final ("post")
+                    Collections.sort(all, new Comparator<LiveScoreboardGame>() {
+                        @Override
+                        public int compare(LiveScoreboardGame a, LiveScoreboardGame b) {
+                            return stateRank(a.state) - stateRank(b.state);
+                        }
+
+                        private int stateRank(String st) {
+                            if ("in".equals(st)) return 0;
+                            if ("pre".equals(st)) return 1;
+                            return 2;
+                        }
+                    });
+
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            cb.onSuccess(all);
+                        }
+                    });
+                } catch (final Exception e) {
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            cb.onError("Unable to reach ESPN live scoreboard: " + e.getMessage());
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    private static List<LiveScoreboardGame> parseScoreboardEvents(
+            JSONObject root, String league, String ruleLevelId) {
+        List<LiveScoreboardGame> list = new ArrayList<>();
+        if (root == null) return list;
+        JSONArray events = root.optJSONArray("events");
+        if (events == null) return list;
+
+        for (int i = 0; i < events.length(); i++) {
+            JSONObject ev = events.optJSONObject(i);
+            if (ev == null) continue;
+            String eventId = ev.optString("id", "");
+            if (eventId.isEmpty()) continue;
+
+            JSONArray comps = ev.optJSONArray("competitions");
+            if (comps == null || comps.length() == 0) continue;
+            JSONObject comp = comps.optJSONObject(0);
+            if (comp == null) continue;
+
+            JSONArray competitors = comp.optJSONArray("competitors");
+            if (competitors == null || competitors.length() < 2) continue;
+
+            JSONObject awayObj = null;
+            JSONObject homeObj = null;
+            for (int c = 0; c < competitors.length(); c++) {
+                JSONObject item = competitors.optJSONObject(c);
+                if (item == null) continue;
+                if ("away".equalsIgnoreCase(item.optString("homeAway", ""))) {
+                    awayObj = item;
+                } else if ("home".equalsIgnoreCase(item.optString("homeAway", ""))) {
+                    homeObj = item;
+                }
+            }
+            if (awayObj == null) awayObj = competitors.optJSONObject(0);
+            if (homeObj == null) homeObj = competitors.optJSONObject(1);
+            if (awayObj == null || homeObj == null) continue;
+
+            JSONObject awayTeam = awayObj.optJSONObject("team");
+            JSONObject homeTeam = homeObj.optJSONObject("team");
+            if (awayTeam == null || homeTeam == null) continue;
+
+            String awayId = awayTeam.optString("id", "");
+            String homeId = homeTeam.optString("id", "");
+            String awayName = awayTeam.optString("shortDisplayName",
+                    awayTeam.optString("name", awayTeam.optString("displayName", "Away")));
+            String homeName = homeTeam.optString("shortDisplayName",
+                    homeTeam.optString("name", homeTeam.optString("displayName", "Home")));
+            String awayAbbr = awayTeam.optString("abbreviation", "AWY");
+            String homeAbbr = homeTeam.optString("abbreviation", "HOM");
+            String awayColor = normalizeColorHex(awayTeam.optString("color", ""), "#C44D21");
+            String homeColor = normalizeColorHex(homeTeam.optString("color", ""), "#1B5E3A");
+
+            int awayScore = parseIntOrZero(awayObj.optString("score", "0"));
+            int homeScore = parseIntOrZero(homeObj.optString("score", "0"));
+            List<Integer> awayLines = parseLinescores(awayObj.optJSONArray("linescores"));
+            List<Integer> homeLines = parseLinescores(homeObj.optJSONArray("linescores"));
+
+            JSONObject status = ev.optJSONObject("status");
+            if (status == null) status = comp.optJSONObject("status");
+            int period = (status != null) ? Math.max(1, status.optInt("period", 1)) : 1;
+            String dispClock = (status != null) ? status.optString("displayClock", "15:00") : "15:00";
+            int clockSecs = parseDisplayClockSeconds(dispClock);
+
+            JSONObject stType = (status != null) ? status.optJSONObject("type") : null;
+            String state = (stType != null) ? stType.optString("state", "pre") : "pre";
+            String detail = (stType != null)
+                    ? stType.optString("shortDetail", stType.optString("detail", ""))
+                    : "";
+            String stName = (stType != null) ? stType.optString("name", "") : "";
+            boolean isHalftime = stName.toUpperCase(Locale.US).contains("HALFTIME")
+                    || detail.toLowerCase(Locale.US).contains("halftime");
+
+            JSONObject sit = comp.optJSONObject("situation");
+            String possSide = "away";
+            int down = 1;
+            int distance = 10;
+            int ballOn100 = 25;
+            int awayTO = 3;
+            int homeTO = 3;
+            String lastPlayId = "";
+            String lastPlayText = "";
+
+            if (sit != null) {
+                String possTeamId = sit.optString("possession", "");
+                if (!possTeamId.isEmpty() && possTeamId.equals(homeId)) {
+                    possSide = "home";
+                } else if (!possTeamId.isEmpty() && possTeamId.equals(awayId)) {
+                    possSide = "away";
+                }
+                int d = sit.optInt("down", 1);
+                down = (d >= 1 && d <= 4) ? d : 1;
+                int ytg = sit.optInt("distance", 10);
+                distance = (ytg >= 1 && ytg <= 99) ? ytg : 10;
+                awayTO = Math.max(0, Math.min(3, sit.optInt("awayTimeouts", 3)));
+                homeTO = Math.max(0, Math.min(3, sit.optInt("homeTimeouts", 3)));
+
+                String possText = sit.optString("possessionText", "").trim();
+                int rawYardLine = sit.optInt("yardLine", 25);
+                ballOn100 = resolveFieldBallOn100(possText, awayAbbr, homeAbbr, rawYardLine, possSide);
+
+                JSONObject lp = sit.optJSONObject("lastPlay");
+                if (lp != null) {
+                    lastPlayId = lp.optString("id", "");
+                    lastPlayText = lp.optString("text", "").trim();
+                }
+            }
+
+            String shortTitle = ev.optString("shortName", awayAbbr + " @ " + homeAbbr);
+            list.add(new LiveScoreboardGame(
+                    eventId, league, ruleLevelId, shortTitle, state, detail, isHalftime,
+                    awayId, awayName, awayAbbr, awayColor, awayScore, awayLines,
+                    homeId, homeName, homeAbbr, homeColor, homeScore, homeLines,
+                    period, clockSecs, possSide, down, distance, ballOn100,
+                    awayTO, homeTO, lastPlayId, lastPlayText));
+        }
+        return list;
+    }
+
+    private static int resolveFieldBallOn100(
+            String possText, String awayAbbr, String homeAbbr, int fallbackYard, String possSide) {
+        if ("50".equals(possText)) return 50;
+        if (!possText.isEmpty()) {
+            String[] parts = possText.split("\\s+");
+            if (parts.length == 2) {
+                int yd = parseIntOrZero(parts[1]);
+                if (yd >= 1 && yd <= 50) {
+                    if (parts[0].equalsIgnoreCase(awayAbbr)) {
+                        return yd;
+                    }
+                    if (parts[0].equalsIgnoreCase(homeAbbr)) {
+                        return 100 - yd;
+                    }
+                }
+            }
+        }
+        if (fallbackYard >= 1 && fallbackYard <= 99) {
+            return fallbackYard;
+        }
+        return "away".equals(possSide) ? 25 : 75;
+    }
+
+    private static List<Integer> parseLinescores(JSONArray arr) {
+        List<Integer> out = new ArrayList<>();
+        if (arr == null) return out;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject item = arr.optJSONObject(i);
+            if (item == null) continue;
+            out.add(Integer.valueOf((int) Math.round(item.optDouble("value", 0.0))));
+        }
+        return out;
+    }
+
+    private static int parseDisplayClockSeconds(String disp) {
+        if (disp == null || disp.trim().isEmpty()) return 0;
+        String clean = disp.trim();
+        String[] parts = clean.split(":");
+        if (parts.length == 2) {
+            int mins = parseIntOrZero(parts[0]);
+            int secs = parseIntOrZero(parts[1].split("\\.")[0]);
+            return Math.max(0, mins * 60 + secs);
+        }
+        return Math.max(0, parseIntOrZero(clean.split("\\.")[0]));
+    }
+
+    private static int parseIntOrZero(String s) {
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     private static JSONObject getJson(String urlString) throws Exception {
         HttpURLConnection conn = null;
         try {
@@ -415,7 +765,7 @@ public final class EspnRosterClient {
             conn.setConnectTimeout(9000);
             conn.setReadTimeout(9000);
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "SidelineFamilyPixel/3.0");
+            conn.setRequestProperty("User-Agent", "SidelineFamilyPixel/3.2");
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
                 throw new Exception("HTTP " + code);

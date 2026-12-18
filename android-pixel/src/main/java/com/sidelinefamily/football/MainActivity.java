@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.RecognizerIntent;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -44,13 +45,16 @@ import java.util.Map;
  * 100% Standalone Native Android 18 Pixel Scorekeeper Activity.
  * Zero WebView, zero Chrome dependency, offline-first SQLite storage, custom Canvas Gridiron field,
  * dynamic team-reactive multi-stop mesh shaders, PCM referee whistle + Pixel haptics,
- * live HTTPS NFL & NCAA (D1-D3) roster importer, and GitHub Releases OTA Auto-Updater.
+ * live HTTPS NFL & NCAA (D1-D3) roster importer, Smart Sideline Autopilot, Voice Play Caller,
+ * Live ESPN Scoreboard Auto-Sync, and GitHub Releases OTA Auto-Updater.
  */
 public class MainActivity extends Activity {
 
     private static final String PREFS_NAME = "sideline_native_prefs";
     private static final String KEY_THEME_MODE = "theme_mode"; // "auto" | "day" | "night"
     private static final String KEY_UPDATE_REPO = "updateRepoSlug";
+    private static final String KEY_AUTOPILOT = "sideline_autopilot_on";
+    private static final int REQ_VOICE_PLAY = 418;
 
     private static final int GOLD_BANNER_BG = 0xFFF5B324;
     private static final int GOLD_BANNER_FG = 0xFF14221B;
@@ -74,6 +78,15 @@ public class MainActivity extends Activity {
     private AppUpdater.ReleaseUpdateInfo latestUpdateInfo = null;
     private File pendingInstallApkFile = null;
     private Runnable activeOtaSheetRefresher = null;
+
+    // Smart Sideline Autopilot & Live ESPN Game Auto-Sync state
+    private boolean sidelineAutopilotEnabled = true;
+    private String twoMinWarningFiredKey = "";
+    private String liveEspnEventId = "";
+    private String liveEspnLeague = "";
+    private String liveEspnMatchLabel = "";
+    private String lastSyncedEspnPlayId = "";
+    private boolean liveEspnSyncActive = false;
 
     private UiTheme theme;
     private GameState game;
@@ -117,18 +130,44 @@ public class MainActivity extends Activity {
     private TextView btnPlayClockToggle;
     private GridironFieldView gridironFieldView;
 
+    private final Runnable liveEspnPollTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!liveEspnSyncActive || liveEspnEventId.isEmpty()) return;
+            syncAttachedLiveEspnGameOnce(true);
+            clockHandler.postDelayed(this, 20000L);
+        }
+    };
+
     private final Runnable gameClockTick = new Runnable() {
         @Override
         public void run() {
             if (!gameClockRunning) return;
             if (game.clockSeconds > 0) {
                 game.clockSeconds--;
+
+                // Autopilot Official Two-Minute Warning (NFL & NCAA end of half)
+                if (sidelineAutopilotEnabled && shouldTriggerTwoMinuteWarning()) {
+                    twoMinWarningFiredKey = game.period + ":" + game.title;
+                    stopClocks();
+                    soundEngine.playEvent("whistle");
+                    appendSystemLogEntry("⏱ Official Two-Minute Warning");
+                    dbHelper.saveActiveDraft(game);
+                    toast("⏱ Official Two-Minute Warning!");
+                    renderAllChromeAndContent();
+                    return;
+                }
+
                 updateLiveClockViewsOnly();
                 if (game.clockSeconds == 0) {
-                    gameClockRunning = false;
+                    stopClocks();
                     soundEngine.playEvent("horn");
-                    dbHelper.saveActiveDraft(game);
-                    renderCurrentTab();
+                    if (sidelineAutopilotEnabled) {
+                        handleAutopilotPeriodExpired();
+                    } else {
+                        dbHelper.saveActiveDraft(game);
+                        renderCurrentTab();
+                    }
                     return;
                 }
                 clockHandler.postDelayed(this, 1000L);
@@ -167,6 +206,7 @@ public class MainActivity extends Activity {
         configureEdgeToEdgeWindow();
 
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        sidelineAutopilotEnabled = prefs.getBoolean(KEY_AUTOPILOT, true);
         dbHelper = new SidelineDatabaseHelper(this);
         soundEngine = new SoundHapticsEngine(this);
         rosterClient = new EspnRosterClient();
@@ -189,6 +229,17 @@ public class MainActivity extends Activity {
         String savedRepo = getSavedUpdateRepoSlug();
         if (savedRepo.contains("/")) {
             checkForAppUpdate(savedRepo, true);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_VOICE_PLAY && resultCode == RESULT_OK && data != null) {
+            ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (results != null && !results.isEmpty()) {
+                executeVoiceTranscript(results.get(0));
+            }
         }
     }
 
@@ -702,12 +753,54 @@ public class MainActivity extends Activity {
         contentColumn.addView(levelScroll);
         contentColumn.addView(spaceV(10));
 
-        // 2. Quick Action Strip (NFL/College Rosters, Teams & Clock, Save Game, New Game)
+        // 2. Quick Action Strip (Voice Play, Autopilot, Live ESPN Sync, Rosters, Setup, Save, New)
         HorizontalScrollView metaScroll = new HorizontalScrollView(this);
         metaScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout metaRow = new LinearLayout(this);
         metaRow.setOrientation(LinearLayout.HORIZONTAL);
         metaRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        metaRow.addView(makePillButton(
+                "🎙 Voice Play",
+                GOLD_BANNER_BG,
+                GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        launchVoicePlayCaller();
+                    }
+                }));
+        metaRow.addView(spaceH(7));
+
+        metaRow.addView(makePillButton(
+                sidelineAutopilotEnabled ? "⚡ Autopilot: ON" : "⚡ Autopilot: OFF",
+                sidelineAutopilotEnabled ? theme.secondary : theme.glassCardBg,
+                sidelineAutopilotEnabled ? theme.onSecondary : theme.textSecondary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        sidelineAutopilotEnabled = !sidelineAutopilotEnabled;
+                        prefs.edit().putBoolean(KEY_AUTOPILOT, sidelineAutopilotEnabled).apply();
+                        soundEngine.triggerTick();
+                        toast(sidelineAutopilotEnabled
+                                ? "⚡ Sideline Autopilot ON (clocks, quarters, turnovers & TDs automated)"
+                                : "Sideline Autopilot OFF (manual control)");
+                        renderCurrentTab();
+                    }
+                }));
+        metaRow.addView(spaceH(7));
+
+        metaRow.addView(makePillButton(
+                liveEspnSyncActive ? "📡 Live ESPN: ON" : "📡 Live ESPN Sync",
+                liveEspnSyncActive ? theme.secondary : theme.tertiaryContainer,
+                liveEspnSyncActive ? theme.onSecondary : theme.onTertiaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showLiveEspnSyncSheet();
+                    }
+                }));
+        metaRow.addView(spaceH(7));
 
         metaRow.addView(makePillButton(
                 "🏈 NFL & College Rosters",
@@ -738,7 +831,7 @@ public class MainActivity extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        dbHelper.upsertSavedGame(game);
+                        game.sqliteId = dbHelper.upsertSavedGame(game);
                         soundEngine.triggerTick();
                         toast("Saved '" + game.title + "' to your Pixel!");
                         renderFloatingBottomDock();
@@ -753,12 +846,45 @@ public class MainActivity extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        stopLiveEspnAutoSync(false);
                         startFreshGame();
                     }
                 }));
         metaScroll.addView(metaRow);
         contentColumn.addView(metaScroll);
         contentColumn.addView(spaceV(10));
+
+        if (liveEspnSyncActive && !liveEspnEventId.isEmpty()) {
+            LinearLayout syncBar = new LinearLayout(this);
+            syncBar.setOrientation(LinearLayout.HORIZONTAL);
+            syncBar.setGravity(Gravity.CENTER_VERTICAL);
+            syncBar.setPadding(dp(12), dp(8), dp(12), dp(8));
+            syncBar.setBackground(UiTheme.roundedShape(
+                    this, theme.secondaryContainer, 18f, theme.glassRimStroke, 1f));
+
+            TextView syncTxt = makeText(
+                    "📡 Live ESPN Auto-Sync (20s) • " + liveEspnMatchLabel,
+                    12f, theme.onSecondaryContainer, true);
+            syncBar.addView(syncTxt, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            syncBar.addView(makeTopChip("Sync Now", theme.primary, theme.onPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    syncAttachedLiveEspnGameOnce(false);
+                }
+            }));
+            syncBar.addView(spaceH(6));
+            syncBar.addView(makeTopChip("Stop", theme.errorContainer, theme.onErrorContainer, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    stopLiveEspnAutoSync(true);
+                }
+            }));
+
+            contentColumn.addView(syncBar);
+            contentColumn.addView(spaceV(10));
+        }
 
         // 3. Android 18 Spatial Team-Mesh Live Activity Scorebug
         contentColumn.addView(buildScorebugCard(lvl));
@@ -1207,16 +1333,27 @@ public class MainActivity extends Activity {
     private View buildScoringPadCard(final FootballRulesEngine.LevelSpec lvl) {
         LinearLayout card = makeGlassCard(theme.glassCardBg);
 
-        // Header + Penalty Flag + Undo
+        // Header + Voice + Penalty Flag + Undo
         LinearLayout hdr = new LinearLayout(this);
         hdr.setOrientation(LinearLayout.HORIZONTAL);
         hdr.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout hdrLeft = new LinearLayout(this);
         hdrLeft.setOrientation(LinearLayout.VERTICAL);
         hdrLeft.addView(makeText("Score & Family Highlights", 16f, theme.textPrimary, true));
-        hdrLeft.addView(makeText("Pick team & optional athlete, then tap play", 11.5f, theme.textSecondary, false));
+        hdrLeft.addView(makeText("Tap play or tap 🎙 to call by voice", 11.5f, theme.textSecondary, false));
         hdr.addView(hdrLeft, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        hdr.addView(makePillButton(
+                "🎙",
+                GOLD_BANNER_BG,
+                GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        launchVoicePlayCaller();
+                    }
+                }));
+        hdr.addView(spaceH(5));
         hdr.addView(makePillButton(
                 "🚩 Flag",
                 theme.tertiaryContainer,
@@ -1508,7 +1645,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         card.addView(spaceV(10));
 
-        // Yardage Delta Chips
+        // Yardage Delta Chips (auto-advances downs, chains, play clock & endzone Touchdowns!)
         HorizontalScrollView ydScroll = new HorizontalScrollView(this);
         ydScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout ydRow = new LinearLayout(this);
@@ -1520,7 +1657,7 @@ public class MainActivity extends Activity {
                 showPenaltyEnforcerSheet();
             }
         }));
-        int[] deltas = {-5, -1, 3, 5, 10, 15};
+        int[] deltas = {-5, -1, 3, 5, 10, 15, 25};
         for (final int d : deltas) {
             ydRow.addView(spaceH(5));
             String txt = (d > 0 ? ("+" + d) : String.valueOf(d)) + " yd";
@@ -1529,12 +1666,56 @@ public class MainActivity extends Activity {
             ydRow.addView(makeTopChip(txt, chipBg, chipFg, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    adjustBallYards(d);
+                    adjustBallYards(d, false, "");
                 }
             }));
         }
         ydScroll.addView(ydRow);
         card.addView(ydScroll);
+        card.addView(spaceV(8));
+
+        // 1-Tap Auto-Chained Quick Plays (handles clock, down, yardage, turnover & log at once)
+        HorizontalScrollView qpScroll = new HorizontalScrollView(this);
+        qpScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout qpRow = new LinearLayout(this);
+        qpRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        qpRow.addView(makeTopChip("Incomplete", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                executeIncompletePassPlay();
+            }
+        }));
+        qpRow.addView(spaceH(5));
+        qpRow.addView(makeTopChip("Out of Bounds (+4)", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                adjustBallYards(4, true, "Out of Bounds (+4 yds)");
+            }
+        }));
+        qpRow.addView(spaceH(5));
+        qpRow.addView(makeTopChip("Sack (−5)", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                adjustBallYards(-5, false, "Sack (-5 yds)");
+            }
+        }));
+        qpRow.addView(spaceH(5));
+        qpRow.addView(makeTopChip("Punt 🏈", theme.secondaryContainer, theme.onSecondaryContainer, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                executePuntTurnoverPlay(35);
+            }
+        }));
+        qpRow.addView(spaceH(5));
+        qpRow.addView(makeTopChip("INT / Fumble ⇄", theme.tertiaryContainer, theme.onTertiaryContainer, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                executeInstantTurnoverPlay("Turnover (INT / Fumble)");
+            }
+        }));
+        qpScroll.addView(qpRow);
+        card.addView(qpScroll);
         card.addView(spaceV(8));
 
         // Down & Turnover Controls
@@ -2686,9 +2867,14 @@ public class MainActivity extends Activity {
 
     private void toggleMainClock() {
         if ("final".equals(game.status)) return;
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
         if (gameClockRunning) {
             gameClockRunning = false;
             clockHandler.removeCallbacks(gameClockTick);
+            if (sidelineAutopilotEnabled && playClockRunning) {
+                playClockRunning = false;
+                clockHandler.removeCallbacks(playClockTick);
+            }
             dbHelper.saveActiveDraft(game);
         } else {
             if (game.clockSeconds <= 0) {
@@ -2697,7 +2883,18 @@ public class MainActivity extends Activity {
             game.status = "live";
             gameClockRunning = true;
             soundEngine.playEvent("whistle");
+            clockHandler.removeCallbacks(gameClockTick);
             clockHandler.postDelayed(gameClockTick, 1000L);
+
+            // Autopilot: auto-link secondary Play / Pass / 5-Mississippi timer
+            if (sidelineAutopilotEnabled && game.pendingPatSide == null && !playClockRunning) {
+                if (playClockTenths <= 0) {
+                    resetPlayClockToLevelDefault(lvl);
+                }
+                playClockRunning = true;
+                clockHandler.removeCallbacks(playClockTick);
+                clockHandler.postDelayed(playClockTick, 100L);
+            }
         }
         updateLiveClockViewsOnly();
     }
@@ -2712,6 +2909,7 @@ public class MainActivity extends Activity {
             }
             playClockRunning = true;
             soundEngine.triggerTick();
+            clockHandler.removeCallbacks(playClockTick);
             clockHandler.postDelayed(playClockTick, 100L);
         }
         updateLiveClockViewsOnly();
@@ -2740,7 +2938,153 @@ public class MainActivity extends Activity {
         refreshLiveUpdatesPill();
     }
 
+    private boolean isMercyRunningClockActive(FootballRulesEngine.LevelSpec lvl) {
+        return lvl.mercyDiff > 0 && Math.abs(game.awayScore - game.homeScore) >= lvl.mercyDiff;
+    }
+
+    private void pauseClockOnDeadBall(FootballRulesEngine.LevelSpec lvl) {
+        playClockRunning = false;
+        clockHandler.removeCallbacks(playClockTick);
+        if (sidelineAutopilotEnabled && !isMercyRunningClockActive(lvl)) {
+            gameClockRunning = false;
+            clockHandler.removeCallbacks(gameClockTick);
+        }
+    }
+
+    private void resetAndAutoRestartPlayClock(FootballRulesEngine.LevelSpec lvl) {
+        resetPlayClockToLevelDefault(lvl);
+        if (sidelineAutopilotEnabled && gameClockRunning && game.pendingPatSide == null) {
+            playClockRunning = true;
+            clockHandler.removeCallbacks(playClockTick);
+            clockHandler.postDelayed(playClockTick, 100L);
+        }
+    }
+
+    private boolean shouldTriggerTwoMinuteWarning() {
+        if (!("pro_nfl".equals(game.levelId) || "college".equals(game.levelId))) return false;
+        if (game.clockSeconds != 120) return false;
+        boolean isHalfEndPeriod = (game.totalPeriods == 4 && (game.period == 2 || game.period == 4))
+                || (game.totalPeriods == 2 && (game.period == 1 || game.period == 2));
+        if (!isHalfEndPeriod) return false;
+        String key = game.period + ":" + game.title;
+        return !key.equals(twoMinWarningFiredKey);
+    }
+
+    private void appendSystemLogEntry(String note) {
+        String side = game.possession;
+        String teamName = "away".equals(side) ? game.awayName : game.homeName;
+        game.plays.add(0, new GameState.PlayEntry(
+                game.getPeriodShortLabel(game.period),
+                GameState.formatClock(game.clockSeconds),
+                side,
+                teamName,
+                0,
+                note,
+                "",
+                game.awayScore,
+                game.homeScore));
+    }
+
+    private void handleAutopilotPeriodExpired() {
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        boolean isHalftimeBoundary = (game.totalPeriods == 4 && game.period == 2)
+                || (game.totalPeriods == 2 && game.period == 1);
+
+        if (isHalftimeBoundary) {
+            game.period++;
+            game.ensurePeriodIndex(game.period - 1);
+            game.status = "halftime";
+            game.clockSeconds = game.periodMinutes * 60;
+            game.awayTimeouts = lvl.timeoutsPerHalf;
+            game.homeTimeouts = lvl.timeoutsPerHalf;
+            game.spotNewDrive("home");
+            scoringTargetSide = "home";
+            resetPlayClockToLevelDefault(lvl);
+            appendSystemLogEntry("⏱ Halftime — Timeouts Reset & 2nd Half Spotted");
+            dbHelper.saveActiveDraft(game);
+            toast("⏱ Halftime! Timeouts reset & 2nd Half ready.");
+            renderAllChromeAndContent();
+            return;
+        }
+
+        if (game.period < game.totalPeriods) {
+            String prevLabel = game.getPeriodShortLabel(game.period);
+            game.period++;
+            game.ensurePeriodIndex(game.period - 1);
+            game.status = "live";
+            game.clockSeconds = game.periodMinutes * 60;
+            resetPlayClockToLevelDefault(lvl);
+            String nextLabel = game.getPeriodShortLabel(game.period);
+            appendSystemLogEntry("⏱ End of " + prevLabel + " → Auto-advanced to " + nextLabel);
+            dbHelper.saveActiveDraft(game);
+            toast("End of " + prevLabel + " — " + nextLabel + " ready!");
+            renderAllChromeAndContent();
+            return;
+        }
+
+        // End of regulation (or timed NFL OT period)
+        if (game.awayScore == game.homeScore && game.period < 8) {
+            startOrAdvanceOvertime();
+            appendSystemLogEntry("⏱ Tied at 0:00 — Auto-Started Overtime!");
+            dbHelper.saveActiveDraft(game);
+            toast("Tied at 0:00 — Overtime automatically spotted!");
+            renderAllChromeAndContent();
+        } else {
+            finalizeAndAutoArchiveGame("🏆 FINAL — Game Auto-Saved to Pixel");
+        }
+    }
+
+    private void finalizeAndAutoArchiveGame(String logMessage) {
+        stopClocks();
+        game.status = "final";
+        game.pendingPatSide = null;
+        soundEngine.playEvent("horn");
+        appendSystemLogEntry(logMessage);
+        game.sqliteId = dbHelper.upsertSavedGame(game);
+        dbHelper.saveActiveDraft(game);
+        toast("🏆 Final! Game automatically archived to Saved Games.");
+        renderAllChromeAndContent();
+    }
+
+    private void checkAutopilotOvertimeAfterDriveEnd(FootballRulesEngine.LevelSpec lvl) {
+        if (!sidelineAutopilotEnabled || game.getOtNumber() <= 0 || "final".equals(game.status)) {
+            return;
+        }
+        // Sudden-death Backyard OT or NFL sudden-death after both possessed
+        if ("backyard".equals(lvl.id) && game.awayScore != game.homeScore) {
+            finalizeAndAutoArchiveGame("🏆 Sudden-Death OT Winner — Auto-Saved");
+            return;
+        }
+        if (!game.otAwayPossessed || !game.otHomePossessed) {
+            String nextSide = !game.otAwayPossessed ? "away" : "home";
+            spotOvertimeDrive(nextSide);
+            toast("OT: Auto-spotted " + ("away".equals(nextSide) ? game.awayName : game.homeName) + " possession");
+            return;
+        }
+        // Both teams have possessed in this OT round!
+        if (game.awayScore != game.homeScore) {
+            finalizeAndAutoArchiveGame("🏆 OVERTIME FINAL — Auto-Saved to Pixel");
+        } else if (game.period < 8) {
+            startOrAdvanceOvertime();
+            toast("Still tied — Auto-advancing to " + game.getOtNumber() + "OT!");
+        }
+    }
+
     private void recordScoringOrHighlightPlay(String side, int points, String label, boolean isTD) {
+        String lowerLbl = label != null ? label.toLowerCase(Locale.US) : "";
+        // Smart Autopilot 0-pt highlight chaining (Sack, 1st Down, Interception, Fumble)
+        if (points == 0 && sidelineAutopilotEnabled) {
+            if (lowerLbl.contains("sack")) {
+                adjustBallYards(-5, false, label);
+                return;
+            }
+            if (lowerLbl.contains("interception") || lowerLbl.contains("fumble")
+                    || lowerLbl.contains("4th down stop") || lowerLbl.contains("turnover")) {
+                executeInstantTurnoverPlay(label);
+                return;
+            }
+        }
+
         pushUndo();
         FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
         int pIdx = Math.max(0, game.period - 1);
@@ -2771,19 +3115,41 @@ public class MainActivity extends Activity {
                 game.awayScore,
                 game.homeScore));
 
+        if (points == 0 && sidelineAutopilotEnabled && lowerLbl.contains("1st down")) {
+            game.down = 1;
+            game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+        }
+
         if (isTD) {
             stopClocks();
+            boolean otWalkOffNoPatNeeded = sidelineAutopilotEnabled
+                    && game.getOtNumber() > 0
+                    && (("backyard".equals(lvl.id))
+                            || (game.otAwayPossessed && game.otHomePossessed
+                                    && (("away".equals(side) && game.awayScore > game.homeScore)
+                                            || ("home".equals(side) && game.homeScore > game.awayScore))));
+            if (otWalkOffNoPatNeeded) {
+                game.pendingPatSide = null;
+                finalizeAndAutoArchiveGame("🏆 Walk-Off Overtime Touchdown — Auto-Saved!");
+                return;
+            }
             if ("ncaa".equals(lvl.otMode) && game.getOtNumber() >= 3) {
                 game.pendingPatSide = null;
+                checkAutopilotOvertimeAfterDriveEnd(lvl);
             } else {
                 game.pendingPatSide = side;
             }
         } else if (points > 0) {
+            pauseClockOnDeadBall(lvl);
             game.pendingPatSide = null;
             if (game.getOtNumber() == 0) {
-                String other = "away".equals(side) ? "home" : "away";
-                game.spotNewDrive(other);
-                scoringTargetSide = other;
+                // After a Safety, the team credited with the +2 Safety receives the free kick!
+                boolean isSafety = lowerLbl.contains("safety");
+                String nextOffense = isSafety ? side : ("away".equals(side) ? "home" : "away");
+                game.spotNewDrive(nextOffense);
+                scoringTargetSide = nextOffense;
+            } else {
+                checkAutopilotOvertimeAfterDriveEnd(lvl);
             }
         }
 
@@ -2794,6 +3160,7 @@ public class MainActivity extends Activity {
 
     private void applyPatChoice(String tdSide, FootballRulesEngine.PatChoice choice) {
         pushUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
         int pIdx = Math.max(0, game.period - 1);
         game.ensurePeriodIndex(pIdx);
 
@@ -2833,29 +3200,698 @@ public class MainActivity extends Activity {
             String nextReceiver = "away".equals(tdSide) ? "home" : "away";
             game.spotNewDrive(nextReceiver);
             scoringTargetSide = nextReceiver;
+        } else {
+            checkAutopilotOvertimeAfterDriveEnd(lvl);
         }
         dbHelper.saveActiveDraft(game);
         renderAllChromeAndContent();
     }
 
-    private void adjustBallYards(int delta) {
-        pushUndo();
+    private int resolveDivisionTouchdownPoints(FootballRulesEngine.LevelSpec lvl) {
+        for (FootballRulesEngine.ScorePlay sp : lvl.scoringPlays) {
+            if (sp.isTD) return sp.points;
+        }
+        return 6;
+    }
+
+    private int resolveDivisionFieldGoalPoints(FootballRulesEngine.LevelSpec lvl) {
+        for (FootballRulesEngine.ScorePlay sp : lvl.scoringPlays) {
+            if (!sp.isTD && sp.label.toLowerCase(Locale.US).contains("field goal")) {
+                return sp.points;
+            }
+        }
+        return 3;
+    }
+
+    private void adjustBallYards(int delta, boolean outOfBounds, String customLabel) {
         FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
         int signed = "away".equals(game.possession) ? delta : -delta;
-        game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, game.ballOn + signed));
+        int rawSpot = game.ballOn + signed;
+
+        // Autopilot: reaching or crossing opponent's goal line automatically scores a Touchdown!
+        if (sidelineAutopilotEnabled) {
+            boolean crossedOpponentGoal = ("away".equals(game.possession) && rawSpot >= game.fieldLength)
+                    || ("home".equals(game.possession) && rawSpot <= 0);
+            if (crossedOpponentGoal && delta > 0) {
+                int tdPts = resolveDivisionTouchdownPoints(lvl);
+                String lbl = (customLabel != null && !customLabel.isEmpty())
+                        ? ("Touchdown • " + customLabel)
+                        : ("Touchdown (+" + delta + " yd play)");
+                scoringTargetSide = game.possession;
+                recordScoringOrHighlightPlay(game.possession, tdPts, lbl, true);
+                toast("🏈 Endzone reached — Touchdown automatically awarded!");
+                return;
+            }
+
+            boolean backedIntoOwnEndzone = ("away".equals(game.possession) && rawSpot <= 0)
+                    || ("home".equals(game.possession) && rawSpot >= game.fieldLength);
+            if (backedIntoOwnEndzone && delta < 0 && game.getOtNumber() == 0) {
+                String defSide = "away".equals(game.possession) ? "home" : "away";
+                recordScoringOrHighlightPlay(defSide, 2, "Safety (+2 • Tackled in Endzone)", false);
+                toast("Safety (+2) automatically awarded & free kick spotted!");
+                return;
+            }
+        }
+
+        pushUndo();
+        game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, rawSpot));
+
+        String offTeam = "away".equals(game.possession) ? game.awayName : game.homeName;
+        if (customLabel != null && !customLabel.isEmpty()) {
+            game.plays.add(0, new GameState.PlayEntry(
+                    game.getPeriodShortLabel(game.period),
+                    GameState.formatClock(game.clockSeconds),
+                    game.possession,
+                    offTeam,
+                    0,
+                    customLabel,
+                    selectedPlayerTag,
+                    game.awayScore,
+                    game.homeScore));
+        }
 
         if (delta >= game.yardsToGo) {
             game.down = 1;
             game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+            boolean chainClockPause = outOfBounds
+                    || ("college".equals(lvl.id) && game.clockSeconds <= 120)
+                    || "high_school".equals(lvl.id)
+                    || "middle_school".equals(lvl.id)
+                    || "six_man".equals(lvl.id)
+                    || "eight_man".equals(lvl.id);
+            if (chainClockPause) {
+                pauseClockOnDeadBall(lvl);
+                resetPlayClockToLevelDefault(lvl);
+            } else {
+                resetAndAutoRestartPlayClock(lvl);
+            }
+            soundEngine.triggerTick();
+        } else if (game.down >= 4 && sidelineAutopilotEnabled) {
+            // 4th down play short of line to gain -> Auto-Turnover on Downs!
+            stopClocks();
+            soundEngine.playEvent("whistle");
+            String nextSide = "away".equals(game.possession) ? "home" : "away";
+            game.plays.add(0, new GameState.PlayEntry(
+                    game.getPeriodShortLabel(game.period),
+                    GameState.formatClock(game.clockSeconds),
+                    game.possession,
+                    offTeam,
+                    0,
+                    "Turnover on Downs (4th Down Stop)",
+                    selectedPlayerTag,
+                    game.awayScore,
+                    game.homeScore));
+            game.possession = nextSide;
+            scoringTargetSide = nextSide;
+            game.down = 1;
+            game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, nextSide);
+            resetPlayClockToLevelDefault(lvl);
+            toast("Turnover on Downs → " + ("away".equals(nextSide) ? game.awayName : game.homeName) + " Ball!");
+            checkAutopilotOvertimeAfterDriveEnd(lvl);
         } else {
             int distToGoal = "away".equals(game.possession) ? (game.fieldLength - game.ballOn) : game.ballOn;
             game.yardsToGo = Math.min(distToGoal, Math.max(1, game.yardsToGo - delta));
             if (game.down < 4) game.down++;
+            if (outOfBounds) {
+                pauseClockOnDeadBall(lvl);
+                resetPlayClockToLevelDefault(lvl);
+            } else {
+                resetAndAutoRestartPlayClock(lvl);
+            }
+            soundEngine.triggerTick();
         }
-        resetPlayClockToLevelDefault(lvl);
-        soundEngine.triggerTick();
+
         dbHelper.saveActiveDraft(game);
         renderCurrentTab();
+    }
+
+    private void executeIncompletePassPlay() {
+        pushUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        pauseClockOnDeadBall(lvl);
+        String offSide = game.possession;
+        String offTeam = "away".equals(offSide) ? game.awayName : game.homeName;
+
+        if (game.down >= 4 && sidelineAutopilotEnabled) {
+            soundEngine.playEvent("whistle");
+            game.plays.add(0, new GameState.PlayEntry(
+                    game.getPeriodShortLabel(game.period),
+                    GameState.formatClock(game.clockSeconds),
+                    offSide, offTeam, 0,
+                    "Incomplete Pass on 4th Down → Turnover on Downs",
+                    selectedPlayerTag, game.awayScore, game.homeScore));
+            String nextSide = "away".equals(offSide) ? "home" : "away";
+            game.possession = nextSide;
+            scoringTargetSide = nextSide;
+            game.down = 1;
+            game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, nextSide);
+            resetPlayClockToLevelDefault(lvl);
+            toast("4th Down Incomplete → " + ("away".equals(nextSide) ? game.awayName : game.homeName) + " Ball!");
+            checkAutopilotOvertimeAfterDriveEnd(lvl);
+        } else {
+            if (game.down < 4) game.down++;
+            soundEngine.triggerTick();
+            game.plays.add(0, new GameState.PlayEntry(
+                    game.getPeriodShortLabel(game.period),
+                    GameState.formatClock(game.clockSeconds),
+                    offSide, offTeam, 0,
+                    "Incomplete Pass (Clock Stopped)",
+                    selectedPlayerTag, game.awayScore, game.homeScore));
+            resetPlayClockToLevelDefault(lvl);
+        }
+        dbHelper.saveActiveDraft(game);
+        renderCurrentTab();
+    }
+
+    private void executePuntTurnoverPlay(int puntYards) {
+        pushUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        pauseClockOnDeadBall(lvl);
+        soundEngine.playEvent("whistle");
+
+        String kickSide = game.possession;
+        String kickTeam = "away".equals(kickSide) ? game.awayName : game.homeName;
+        String recSide = "away".equals(kickSide) ? "home" : "away";
+
+        int signed = "away".equals(kickSide) ? puntYards : -puntYards;
+        int rawLand = game.ballOn + signed;
+        int touchbackSpot = Math.max(5, Math.min(20, game.fieldLength / 5));
+        boolean isTouchback = ("away".equals(kickSide) && rawLand >= game.fieldLength)
+                || ("home".equals(kickSide) && rawLand <= 0);
+        if (isTouchback) {
+            game.ballOn = "away".equals(recSide) ? touchbackSpot : (game.fieldLength - touchbackSpot);
+        } else {
+            game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, rawLand));
+        }
+
+        game.possession = recSide;
+        scoringTargetSide = recSide;
+        game.down = 1;
+        game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, recSide);
+        resetPlayClockToLevelDefault(lvl);
+
+        game.plays.add(0, new GameState.PlayEntry(
+                game.getPeriodShortLabel(game.period),
+                GameState.formatClock(game.clockSeconds),
+                kickSide, kickTeam, 0,
+                isTouchback ? ("Punt (" + puntYards + " yds • Touchback)") : ("Punt (" + puntYards + " yds)"),
+                selectedPlayerTag, game.awayScore, game.homeScore));
+
+        dbHelper.saveActiveDraft(game);
+        renderAllChromeAndContent();
+    }
+
+    private void executeInstantTurnoverPlay(String label) {
+        pushUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        stopClocks();
+        soundEngine.playEvent("whistle");
+
+        String prevSide = game.possession;
+        String newSide = "away".equals(prevSide) ? "home" : "away";
+        String newTeam = "away".equals(newSide) ? game.awayName : game.homeName;
+
+        game.possession = newSide;
+        scoringTargetSide = newSide;
+        game.down = 1;
+        game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, newSide);
+        resetPlayClockToLevelDefault(lvl);
+
+        game.plays.add(0, new GameState.PlayEntry(
+                game.getPeriodShortLabel(game.period),
+                GameState.formatClock(game.clockSeconds),
+                newSide, newTeam, 0,
+                label,
+                selectedPlayerTag, game.awayScore, game.homeScore));
+
+        if (game.getOtNumber() > 0) {
+            checkAutopilotOvertimeAfterDriveEnd(lvl);
+        }
+        dbHelper.saveActiveDraft(game);
+        toast("⇄ " + newTeam + " Ball!");
+        renderAllChromeAndContent();
+    }
+
+    // =========================================================================
+    // HANDS-FREE VOICE PLAY CALLER (PIXEL ON-DEVICE SPEECH + TEXT FALLBACK)
+    // =========================================================================
+    private void launchVoicePlayCaller() {
+        try {
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
+            intent.putExtra(
+                    RecognizerIntent.EXTRA_PROMPT,
+                    "Say a play: \"Gain of 8\", \"Incomplete pass\", \"Touchdown #12\", \"Holding on defense\", \"Punt\"");
+            startActivityForResult(intent, REQ_VOICE_PLAY);
+        } catch (Throwable ignored) {
+            showQuickCommandInputSheet();
+        }
+    }
+
+    private void showQuickCommandInputSheet() {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        body.addView(makeText("🎙 Quick Natural-Language Play Caller", 17.5f, theme.textPrimary, true));
+        body.addView(spaceV(4));
+        body.addView(makeText(
+                "Type or dictate with Gboard mic: e.g. \"Gain of 8\", \"Touchdown Leo\", \"Incomplete pass\", \"Pick six\", \"Holding on defense\"",
+                12f, theme.textSecondary, false));
+        body.addView(spaceV(10));
+
+        final EditText input = makeInput("e.g. Gain of 12 out of bounds");
+        body.addView(input);
+        body.addView(spaceV(10));
+
+        body.addView(makePillButton("Run Play Command", GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String txt = input.getText().toString().trim();
+                dlg.dismiss();
+                if (!txt.isEmpty()) {
+                    executeVoiceTranscript(txt);
+                }
+            }
+        }));
+        dlg.show();
+    }
+
+    private void executeVoiceTranscript(String transcript) {
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        List<GameState.RosterPlayer> familyPlayers = dbHelper.listFamilyPlayers();
+        VoicePlayParser.ParsedCommand cmd = VoicePlayParser.parse(
+                transcript, game, lvl, familyPlayers, loadedMatchupRosters);
+
+        if (!cmd.playerTag.isEmpty()) {
+            selectedPlayerTag = cmd.playerTag;
+        }
+
+        switch (cmd.type) {
+            case UNDO:
+                undoLastPlay();
+                toast("🎙 Voice: Undid last play");
+                return;
+            case CLOCK_CONTROL:
+                if (cmd.clockStart && !gameClockRunning) toggleMainClock();
+                else if (!cmd.clockStart && gameClockRunning) toggleMainClock();
+                toast("🎙 Voice: " + (cmd.clockStart ? "Clock started" : "Clock paused"));
+                return;
+            case NEXT_PERIOD:
+                advancePeriodOrOvertime();
+                toast("🎙 Voice: Advanced period");
+                return;
+            case TIMEOUT: {
+                pushUndo();
+                stopClocks();
+                String side = cmd.targetSide.isEmpty() ? game.possession : cmd.targetSide;
+                if ("away".equals(side) && game.awayTimeouts > 0) game.awayTimeouts--;
+                else if ("home".equals(side) && game.homeTimeouts > 0) game.homeTimeouts--;
+                soundEngine.playEvent("whistle");
+                String tm = "away".equals(side) ? game.awayName : game.homeName;
+                appendSystemLogEntry("Timeout " + tm);
+                dbHelper.saveActiveDraft(game);
+                renderAllChromeAndContent();
+                toast("🎙 Voice: Timeout " + tm);
+                return;
+            }
+            case TOUCHDOWN: {
+                String side = cmd.targetSide.isEmpty() ? game.possession : cmd.targetSide;
+                scoringTargetSide = side;
+                int pts = resolveDivisionTouchdownPoints(lvl);
+                recordScoringOrHighlightPlay(side, pts, "Touchdown", true);
+                toast("🎙 Voice: Touchdown " + ("away".equals(side) ? game.awayName : game.homeName) + "!");
+                return;
+            }
+            case FIELD_GOAL: {
+                String side = cmd.targetSide.isEmpty() ? game.possession : cmd.targetSide;
+                scoringTargetSide = side;
+                int pts = resolveDivisionFieldGoalPoints(lvl);
+                recordScoringOrHighlightPlay(side, pts, "Field Goal", false);
+                toast("🎙 Voice: Field Goal (+" + pts + ")!");
+                return;
+            }
+            case SAFETY: {
+                String side = cmd.targetSide.isEmpty()
+                        ? ("away".equals(game.possession) ? "home" : "away")
+                        : cmd.targetSide;
+                recordScoringOrHighlightPlay(side, 2, "Safety (+2)", false);
+                toast("🎙 Voice: Safety (+2)!");
+                return;
+            }
+            case PAT_CHOICE: {
+                String patSide = game.pendingPatSide != null
+                        ? game.pendingPatSide
+                        : (cmd.targetSide.isEmpty() ? scoringTargetSide : cmd.targetSide);
+                FootballRulesEngine.PatChoice best = null;
+                for (FootballRulesEngine.PatChoice ch : lvl.patChoices) {
+                    if (cmd.patDefReturn && ch.points < 0) {
+                        best = ch;
+                        break;
+                    }
+                    if (!cmd.patGood && ch.points == 0) {
+                        best = ch;
+                        break;
+                    }
+                    if (cmd.patGood && cmd.patTwoPoint && ch.points >= 2) {
+                        best = ch;
+                        break;
+                    }
+                    if (cmd.patGood && !cmd.patTwoPoint && ch.points == 1) {
+                        best = ch;
+                        break;
+                    }
+                }
+                if (best == null && !lvl.patChoices.isEmpty()) {
+                    best = lvl.patChoices.get(0);
+                }
+                if (best != null) {
+                    applyPatChoice(patSide, best);
+                    toast("🎙 Voice: " + best.label);
+                }
+                return;
+            }
+            case TURNOVER: {
+                if (cmd.turnoverPickSix) {
+                    String side = cmd.targetSide.isEmpty()
+                            ? ("away".equals(game.possession) ? "home" : "away")
+                            : cmd.targetSide;
+                    scoringTargetSide = side;
+                    int pts = resolveDivisionTouchdownPoints(lvl);
+                    recordScoringOrHighlightPlay(side, pts, "Pick-Six Interception TD!", true);
+                    toast("🎙 Voice: Pick-Six Touchdown!");
+                } else if (cmd.turnoverPunt) {
+                    executePuntTurnoverPlay(cmd.yardsDelta);
+                    toast("🎙 Voice: Punt (" + cmd.yardsDelta + " yds)");
+                } else {
+                    executeInstantTurnoverPlay(
+                            cmd.turnoverInterception ? "Interception ⇄" : "Fumble Recovery ⇄");
+                }
+                return;
+            }
+            case PENALTY:
+                if (cmd.penaltyRule != null) {
+                    enforceOfficialPenalty(cmd.penaltyRule, false, false, 15);
+                    toast("🎙 Voice Flag: " + cmd.penaltyRule.name);
+                }
+                return;
+            case INCOMPLETE_PASS:
+                executeIncompletePassPlay();
+                toast("🎙 Voice: Incomplete Pass (Clock Stopped)");
+                return;
+            case FIRST_DOWN: {
+                pushUndo();
+                game.down = 1;
+                game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+                if (cmd.outOfBounds) pauseClockOnDeadBall(lvl);
+                else resetAndAutoRestartPlayClock(lvl);
+                soundEngine.triggerTick();
+                dbHelper.saveActiveDraft(game);
+                renderCurrentTab();
+                toast("🎙 Voice: First Down!");
+                return;
+            }
+            case YARDAGE_PLAY: {
+                String lbl = (cmd.yardsDelta >= 0 ? ("+" + cmd.yardsDelta) : String.valueOf(cmd.yardsDelta))
+                        + " yd play" + (cmd.outOfBounds ? " (Out of Bounds)" : "");
+                adjustBallYards(cmd.yardsDelta, cmd.outOfBounds, lbl);
+                toast("🎙 Voice: " + lbl);
+                return;
+            }
+            default:
+                toast("🎙 Heard \"" + transcript + "\" — try \"Gain of 8\", \"Touchdown\", or \"Incomplete\"");
+        }
+    }
+
+    // =========================================================================
+    // LIVE ESPN NFL & NCAA SCOREBOARD AUTO-SYNC (POLLS EVERY 20 SECONDS)
+    // =========================================================================
+    private void showLiveEspnSyncSheet() {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        body.addView(makeText("📡 Live ESPN Game Auto-Sync", 18.5f, theme.textPrimary, true));
+        body.addView(spaceV(4));
+        body.addView(makeText(
+                "Pick any NFL or NCAA College matchup to automatically pull real-time score, quarter, clock, possession, ball spot, down & distance, timeouts, and rosters every 20 seconds.",
+                12f, theme.textSecondary, false));
+        body.addView(spaceV(10));
+
+        if (liveEspnSyncActive) {
+            body.addView(makePillButton(
+                    "✕ Stop Active Auto-Sync (" + liveEspnMatchLabel + ")",
+                    theme.errorContainer,
+                    theme.onErrorContainer,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            stopLiveEspnAutoSync(true);
+                            dlg.dismiss();
+                        }
+                    }));
+            body.addView(spaceV(10));
+        }
+
+        final String[] filterLeague = {"all"};
+        final LinearLayout listContainer = new LinearLayout(this);
+        listContainer.setOrientation(LinearLayout.VERTICAL);
+
+        final TextView statusTv = makeText("Fetching live ESPN NFL & NCAA scoreboards...", 12.5f, theme.textSecondary, true);
+        body.addView(statusTv);
+        body.addView(spaceV(8));
+
+        LinearLayout filterRow = new LinearLayout(this);
+        filterRow.setOrientation(LinearLayout.HORIZONTAL);
+        final String[][] tabs = {{"all", "All Games"}, {"nfl", "Pro (NFL)"}, {"college-football", "College (NCAA)"}};
+        final Runnable[] loadGamesRef = new Runnable[1];
+
+        for (final String[] tab : tabs) {
+            filterRow.addView(makeTopChip(tab[1], theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    filterLeague[0] = tab[0];
+                    if (loadGamesRef[0] != null) loadGamesRef[0].run();
+                }
+            }));
+            filterRow.addView(spaceH(6));
+        }
+        body.addView(filterRow);
+        body.addView(spaceV(10));
+        body.addView(listContainer);
+
+        loadGamesRef[0] = new Runnable() {
+            @Override
+            public void run() {
+                listContainer.removeAllViews();
+                statusTv.setText("Loading live ESPN scoreboard...");
+                rosterClient.fetchLiveScoreboard(filterLeague[0], new EspnRosterClient.LiveScoreboardCallback() {
+                    @Override
+                    public void onSuccess(List<EspnRosterClient.LiveScoreboardGame> games) {
+                        listContainer.removeAllViews();
+                        if (games.isEmpty()) {
+                            statusTv.setText("No active scoreboard games listed right now on ESPN.");
+                            return;
+                        }
+                        statusTv.setText("Tap any game to attach 20-second Live Auto-Sync (" + games.size() + " matchups):");
+                        int max = Math.min(games.size(), 45);
+                        for (int i = 0; i < max; i++) {
+                            final EspnRosterClient.LiveScoreboardGame eg = games.get(i);
+                            LinearLayout item = new LinearLayout(MainActivity.this);
+                            item.setOrientation(LinearLayout.VERTICAL);
+                            item.setPadding(dp(13), dp(11), dp(13), dp(11));
+                            int cardBg = "in".equals(eg.state) ? theme.secondaryContainer : theme.glassTileBg;
+                            item.setBackground(UiTheme.roundedShape(
+                                    MainActivity.this, cardBg, 18f, theme.glassRimStroke, 1f));
+
+                            String badge = "in".equals(eg.state)
+                                    ? ("🔴 LIVE • " + eg.statusDetail)
+                                    : ("post".equals(eg.state) ? ("FINAL • " + eg.statusDetail) : eg.statusDetail);
+                            String lgTag = "nfl".equals(eg.league) ? "NFL" : "NCAA";
+                            item.addView(makeText(lgTag + " • " + badge, 11f, theme.textSecondary, true));
+                            item.addView(spaceV(3));
+                            item.addView(makeText(
+                                    eg.awayName + " " + eg.awayScore + "  @  " + eg.homeName + " " + eg.homeScore,
+                                    14.5f, theme.textPrimary, true));
+                            if (!eg.lastPlayText.isEmpty()) {
+                                item.addView(spaceV(2));
+                                item.addView(makeText(eg.lastPlayText, 11f, theme.textSecondary, false));
+                            }
+
+                            item.setOnClickListener(new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    dlg.dismiss();
+                                    attachLiveEspnGame(eg);
+                                }
+                            });
+                            UiTheme.attachSpringPress(item);
+                            listContainer.addView(item);
+                            listContainer.addView(spaceV(7));
+                        }
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        statusTv.setText(message);
+                    }
+                });
+            }
+        };
+
+        loadGamesRef[0].run();
+        dlg.show();
+    }
+
+    private void attachLiveEspnGame(final EspnRosterClient.LiveScoreboardGame eg) {
+        pushUndo();
+        stopClocks();
+        liveEspnEventId = eg.eventId;
+        liveEspnLeague = eg.league;
+        liveEspnMatchLabel = eg.awayAbbrev + " @ " + eg.homeAbbrev;
+        lastSyncedEspnPlayId = "";
+        liveEspnSyncActive = true;
+
+        if (!game.levelId.equals(eg.ruleLevelId)) {
+            switchFootballLevel(eg.ruleLevelId);
+        }
+        applyLiveEspnSnapshot(eg);
+
+        // Also auto-fetch both teams' live rosters in the background!
+        if (!eg.awayTeamId.isEmpty()) {
+            rosterClient.fetchTeamRosterById(
+                    eg.league, eg.awayTeamId, "away", eg.ruleLevelId,
+                    new EspnRosterClient.RosterCallback() {
+                        @Override
+                        public void onSuccess(List<GameState.RosterPlayer> players, String sourceNote) {
+                            if (!players.isEmpty()) {
+                                loadedMatchupRosters.put("away", players);
+                                loadedMatchupLabels.put("away", eg.awayName + " (" + players.size() + ")");
+                                renderCurrentTab();
+                            }
+                        }
+
+                        @Override
+                        public void onError(String message) {}
+                    });
+        }
+        if (!eg.homeTeamId.isEmpty()) {
+            rosterClient.fetchTeamRosterById(
+                    eg.league, eg.homeTeamId, "home", eg.ruleLevelId,
+                    new EspnRosterClient.RosterCallback() {
+                        @Override
+                        public void onSuccess(List<GameState.RosterPlayer> players, String sourceNote) {
+                            if (!players.isEmpty()) {
+                                loadedMatchupRosters.put("home", players);
+                                loadedMatchupLabels.put("home", eg.homeName + " (" + players.size() + ")");
+                                renderCurrentTab();
+                            }
+                        }
+
+                        @Override
+                        public void onError(String message) {}
+                    });
+        }
+
+        clockHandler.removeCallbacks(liveEspnPollTick);
+        clockHandler.postDelayed(liveEspnPollTick, 20000L);
+        toast("📡 Live ESPN Auto-Sync ON for " + liveEspnMatchLabel + " (updates every 20s)!");
+    }
+
+    private void syncAttachedLiveEspnGameOnce(final boolean silent) {
+        if (liveEspnEventId.isEmpty()) return;
+        rosterClient.fetchLiveScoreboard(liveEspnLeague, new EspnRosterClient.LiveScoreboardCallback() {
+            @Override
+            public void onSuccess(List<EspnRosterClient.LiveScoreboardGame> games) {
+                for (EspnRosterClient.LiveScoreboardGame eg : games) {
+                    if (liveEspnEventId.equals(eg.eventId)) {
+                        applyLiveEspnSnapshot(eg);
+                        if (!silent) {
+                            toast("📡 Synced live ESPN state for " + liveEspnMatchLabel);
+                        }
+                        if ("post".equals(eg.state)) {
+                            game.sqliteId = dbHelper.upsertSavedGame(game);
+                            stopLiveEspnAutoSync(false);
+                        }
+                        return;
+                    }
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!silent) toast(message);
+            }
+        });
+    }
+
+    private void applyLiveEspnSnapshot(EspnRosterClient.LiveScoreboardGame eg) {
+        game.awayName = eg.awayName;
+        game.homeName = eg.homeName;
+        game.awayColorHex = eg.awayColorHex;
+        game.homeColorHex = eg.homeColorHex;
+        game.title = eg.awayName + " vs " + eg.homeName;
+
+        game.awayScore = eg.awayScore;
+        game.homeScore = eg.homeScore;
+        game.period = Math.max(1, eg.period);
+        game.clockSeconds = eg.clockSeconds;
+        game.awayTimeouts = eg.awayTimeouts;
+        game.homeTimeouts = eg.homeTimeouts;
+        game.possession = eg.possessionSide;
+        scoringTargetSide = eg.possessionSide;
+        game.down = eg.down;
+        game.yardsToGo = eg.yardsToGo;
+        game.ballOn = Math.max(1, Math.min(game.fieldLength - 1, eg.ballOn100));
+
+        if (eg.isHalftime) {
+            game.status = "halftime";
+        } else if ("post".equals(eg.state)) {
+            game.status = "final";
+        } else {
+            game.status = "live";
+        }
+
+        int maxPeriods = Math.max(game.totalPeriods,
+                Math.max(eg.period, Math.max(eg.awayLinescores.size(), eg.homeLinescores.size())));
+        game.ensurePeriodIndex(maxPeriods - 1);
+        for (int i = 0; i < eg.awayLinescores.size(); i++) {
+            game.awayPeriodScores.set(i, eg.awayLinescores.get(i));
+        }
+        for (int i = 0; i < eg.homeLinescores.size(); i++) {
+            game.homePeriodScores.set(i, eg.homeLinescores.get(i));
+        }
+
+        if (!eg.lastPlayText.isEmpty() && !eg.lastPlayId.equals(lastSyncedEspnPlayId)) {
+            lastSyncedEspnPlayId = eg.lastPlayId;
+            String pTeam = "away".equals(eg.possessionSide) ? eg.awayName : eg.homeName;
+            game.plays.add(0, new GameState.PlayEntry(
+                    game.getPeriodShortLabel(game.period),
+                    GameState.formatClock(game.clockSeconds),
+                    eg.possessionSide,
+                    pTeam,
+                    0,
+                    "📡 " + eg.lastPlayText,
+                    "",
+                    game.awayScore,
+                    game.homeScore));
+        }
+
+        dbHelper.saveActiveDraft(game);
+        renderAllChromeAndContent();
+    }
+
+    private void stopLiveEspnAutoSync(boolean showToast) {
+        liveEspnSyncActive = false;
+        liveEspnEventId = "";
+        clockHandler.removeCallbacks(liveEspnPollTick);
+        if (showToast) {
+            toast("Stopped Live ESPN Auto-Sync");
+            renderCurrentTab();
+        }
     }
 
     private void advancePeriodOrOvertime() {

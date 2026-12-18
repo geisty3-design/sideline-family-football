@@ -363,7 +363,105 @@ function undoLastAction() {
   scheduleCloudAutoSync();
 }
 
-// --- Clock Engine ---
+// --- Clock Engine & Smart Sideline Autopilot ---
+let sidelineAutopilotEnabled =
+  typeof localStorage !== 'undefined'
+    ? localStorage.getItem('sideline_autopilot_on') !== 'false'
+    : true;
+let twoMinWarningFiredKey = '';
+let liveEspnEventId = '';
+let liveEspnLeague = 'all';
+let liveEspnMatchLabel = '';
+let lastSyncedEspnPlayId = '';
+let liveEspnTimer = null;
+
+function isMercyClockActive(lvl) {
+  return lvl.mercyRuleDiff > 0 && Math.abs(game.awayScore - game.homeScore) >= lvl.mercyRuleDiff;
+}
+
+function pauseDeadBallClocks(lvl) {
+  stopPlayClock();
+  if (sidelineAutopilotEnabled && !isMercyClockActive(lvl)) {
+    stopClock();
+  }
+}
+
+function resetAndAutoRestartWebPlayClock(lvl) {
+  const mainWasRunning = Boolean(clockInterval);
+  resetPlayClockToDefault(lvl);
+  if (sidelineAutopilotEnabled && mainWasRunning && !pendingPatSide) {
+    togglePlayClock();
+  }
+}
+
+function appendSystemWebPlay(note) {
+  const side = game.possession;
+  const teamName = side === 'away' ? game.awayName : game.homeName;
+  game.plays.unshift({
+    id: `${Date.now()}_sys`,
+    periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+    time: formatClock(game.clockSeconds),
+    side,
+    teamName,
+    points: 0,
+    label: note,
+    player: '',
+    awayScore: game.awayScore,
+    homeScore: game.homeScore,
+  });
+}
+
+function handleAutopilotClockZero() {
+  const lvl = getLevelById(game.levelId);
+  const isHalfEnd =
+    (game.totalPeriods === 4 && game.period === 2) ||
+    (game.totalPeriods === 2 && game.period === 1);
+
+  if (isHalfEnd) {
+    game.period += 1;
+    ensurePeriodIndexExists(game.period - 1);
+    game.status = 'halftime';
+    game.clockSeconds = game.periodMinutes * 60;
+    game.awayTimeouts = lvl.timeoutsPerHalf;
+    game.homeTimeouts = lvl.timeoutsPerHalf;
+    spotNewDrive('home', lvl);
+    resetPlayClockToDefault(lvl);
+    appendSystemWebPlay('⏱ Halftime — Timeouts Reset & 2nd Half Spotted');
+    renderAll();
+    scheduleCloudAutoSync();
+    return;
+  }
+
+  if (game.period < game.totalPeriods) {
+    const prevLbl = getPeriodShortLabel(game.period, game.totalPeriods);
+    game.period += 1;
+    ensurePeriodIndexExists(game.period - 1);
+    game.status = 'live';
+    game.clockSeconds = game.periodMinutes * 60;
+    resetPlayClockToDefault(lvl);
+    const nextLbl = getPeriodShortLabel(game.period, game.totalPeriods);
+    appendSystemWebPlay(`⏱ End of ${prevLbl} → Auto-advanced to ${nextLbl}`);
+    renderAll();
+    scheduleCloudAutoSync();
+    return;
+  }
+
+  if (game.awayScore === game.homeScore && game.period < 8) {
+    startOrAdvanceOvertime();
+    appendSystemWebPlay('⏱ Tied at 0:00 — Auto-Started Overtime!');
+    renderAll();
+    scheduleCloudAutoSync();
+  } else {
+    stopClock();
+    stopPlayClock();
+    game.status = 'final';
+    pendingPatSide = null;
+    appendSystemWebPlay('🏆 FINAL — Game Completed');
+    renderAll();
+    saveGameToCloud(false);
+  }
+}
+
 function stopClock() {
   if (clockInterval) {
     clearInterval(clockInterval);
@@ -376,6 +474,10 @@ function toggleClock() {
   if (isSpectatorReadOnly) return;
   if (clockInterval) {
     stopClock();
+    if (sidelineAutopilotEnabled && playClockInterval) {
+      stopPlayClock();
+      renderPlayClock();
+    }
     playToneSequence('whistle');
     scheduleCloudAutoSync();
     return;
@@ -390,15 +492,40 @@ function toggleClock() {
         : game.periodMinutes * 60;
   }
   playToneSequence('whistle');
+  if (sidelineAutopilotEnabled && !pendingPatSide && !playClockInterval) {
+    togglePlayClock();
+  }
   clockInterval = setInterval(() => {
     if (game.clockSeconds > 0) {
       game.clockSeconds -= 1;
-      if (game.clockSeconds === 120) {
+      const isTwoMinPeriod =
+        (game.levelId === 'pro_nfl' || game.levelId === 'college') &&
+        ((game.totalPeriods === 4 && (game.period === 2 || game.period === 4)) ||
+          (game.totalPeriods === 2 && (game.period === 1 || game.period === 2)));
+      const tmKey = `${game.period}:${game.title}`;
+      if (
+        sidelineAutopilotEnabled &&
+        isTwoMinPeriod &&
+        game.clockSeconds === 120 &&
+        twoMinWarningFiredKey !== tmKey
+      ) {
+        twoMinWarningFiredKey = tmKey;
+        stopClock();
+        stopPlayClock();
         playToneSequence('whistle');
+        appendSystemWebPlay('⏱ Official Two-Minute Warning');
+        renderAll();
+        scheduleCloudAutoSync();
+        return;
       }
       if (game.clockSeconds === 0) {
         playToneSequence('horn');
         stopClock();
+        stopPlayClock();
+        if (sidelineAutopilotEnabled) {
+          handleAutopilotClockZero();
+          return;
+        }
         scheduleCloudAutoSync();
       }
       renderClockState();
@@ -858,8 +985,30 @@ function clearPlayerSelection() {
 
 function recordPlay({ side, points, label, isTD = false }) {
   if (isSpectatorReadOnly) return;
+  const lowerLbl = String(label || '').toLowerCase();
+  if (points === 0 && sidelineAutopilotEnabled) {
+    if (lowerLbl.includes('sack')) {
+      adjustBallYards(-5, false, label);
+      return;
+    }
+    if (
+      lowerLbl.includes('interception') ||
+      lowerLbl.includes('fumble') ||
+      lowerLbl.includes('4th down stop') ||
+      lowerLbl.includes('turnover')
+    ) {
+      executeInstantTurnoverWebPlay(label);
+      return;
+    }
+  }
+
   pushUndoSnapshot();
-  stopPlayClock();
+  const lvl = getLevelById(game.levelId);
+  if (points > 0 || isTD) {
+    pauseDeadBallClocks(lvl);
+  } else {
+    stopPlayClock();
+  }
 
   const pIdx = Math.max(0, game.period - 1);
   ensurePeriodIndexExists(pIdx);
@@ -890,18 +1039,23 @@ function recordPlay({ side, points, label, isTD = false }) {
     homeScore: game.homeScore,
   });
 
-  const lvl = getLevelById(game.levelId);
+  if (points === 0 && sidelineAutopilotEnabled && lowerLbl.includes('1st down')) {
+    game.down = 1;
+    game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+  }
+
   const otNum = getOtNumber();
   resetPlayClockToDefault(lvl);
 
   if (isTD) {
+    stopClock();
     playToneSequence('td');
-    // In NCAA 3OT+, touchdowns aren't scored (only 2-pt conversion shootouts), otherwise show PAT prompt
     pendingPatSide = side;
   } else if (points > 0) {
     playToneSequence('whistle');
     pendingPatSide = null;
-    const nextOffense = side === 'away' ? 'home' : 'away';
+    const isSafety = lowerLbl.includes('safety');
+    const nextOffense = isSafety ? side : side === 'away' ? 'home' : 'away';
     if (otNum > 0) {
       spotOvertimeNextAfterScore(nextOffense, lvl);
     } else {
@@ -992,33 +1146,218 @@ function handlePatSelection(choice) {
   }
 }
 
-function adjustBallYards(deltaYards) {
+function adjustBallYards(deltaYards, outOfBounds = false, customLabel = '') {
   if (isSpectatorReadOnly) return;
-  pushUndoSnapshot();
   const lvl = getLevelById(game.levelId);
   const signedDelta = game.possession === 'away' ? deltaYards : -deltaYards;
-  const nextBall = Math.min(game.fieldLength - 1, Math.max(1, game.ballOn + signedDelta));
-  game.ballOn = nextBall;
+  const rawSpot = game.ballOn + signedDelta;
+
+  if (sidelineAutopilotEnabled) {
+    const crossedGoal =
+      (game.possession === 'away' && rawSpot >= game.fieldLength) ||
+      (game.possession === 'home' && rawSpot <= 0);
+    if (crossedGoal && deltaYards > 0) {
+      const tdPlay = lvl.scoringPlays.find((p) => p.isTD) || { points: 6 };
+      scoringTargetSide = game.possession;
+      recordPlay({
+        side: game.possession,
+        points: tdPlay.points,
+        label: customLabel ? `Touchdown • ${customLabel}` : `Touchdown (+${deltaYards} yd play)`,
+        isTD: true,
+      });
+      return;
+    }
+
+    const ownEndzone =
+      (game.possession === 'away' && rawSpot <= 0) ||
+      (game.possession === 'home' && rawSpot >= game.fieldLength);
+    if (ownEndzone && deltaYards < 0 && getOtNumber() === 0) {
+      const defSide = game.possession === 'away' ? 'home' : 'away';
+      recordPlay({
+        side: defSide,
+        points: 2,
+        label: 'Safety (+2 • Tackled in Endzone)',
+        isTD: false,
+      });
+      return;
+    }
+  }
+
+  pushUndoSnapshot();
+  game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, rawSpot));
+
+  if (customLabel) {
+    const offTeam = game.possession === 'away' ? game.awayName : game.homeName;
+    game.plays.unshift({
+      id: `${Date.now()}_yd`,
+      periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+      time: formatClock(game.clockSeconds),
+      side: game.possession,
+      teamName: offTeam,
+      points: 0,
+      label: customLabel,
+      player: getActivePlayerLabel(),
+      awayScore: game.awayScore,
+      homeScore: game.homeScore,
+    });
+  }
 
   if (deltaYards >= game.yardsToGo) {
     game.down = 1;
     game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
-  } else if (deltaYards < 0) {
+    if (outOfBounds || (lvl.id === 'college' && game.clockSeconds <= 120)) {
+      pauseDeadBallClocks(lvl);
+    } else {
+      resetAndAutoRestartWebPlayClock(lvl);
+    }
+  } else if (game.down >= 4 && sidelineAutopilotEnabled) {
+    pauseDeadBallClocks(lvl);
+    playToneSequence('whistle');
+    const offTeam = game.possession === 'away' ? game.awayName : game.homeName;
+    game.plays.unshift({
+      id: `${Date.now()}_tod`,
+      periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+      time: formatClock(game.clockSeconds),
+      side: game.possession,
+      teamName: offTeam,
+      points: 0,
+      label: 'Turnover on Downs (4th Down Stop)',
+      player: getActivePlayerLabel(),
+      awayScore: game.awayScore,
+      homeScore: game.homeScore,
+    });
+    game.possession = game.possession === 'away' ? 'home' : 'away';
+    scoringTargetSide = game.possession;
+    game.down = 1;
+    game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+    resetPlayClockToDefault(lvl);
+  } else {
     const distToGoal =
       game.possession === 'away' ? game.fieldLength - game.ballOn : game.ballOn;
     game.yardsToGo = Math.min(distToGoal, Math.max(1, game.yardsToGo - deltaYards));
-  } else {
-    game.yardsToGo = Math.max(1, game.yardsToGo - deltaYards);
-    if (game.down < 4) {
-      game.down += 1;
+    if (game.down < 4) game.down += 1;
+    if (outOfBounds) {
+      pauseDeadBallClocks(lvl);
     } else {
-      game.possession = game.possession === 'away' ? 'home' : 'away';
-      scoringTargetSide = game.possession;
-      game.down = 1;
-      game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+      resetAndAutoRestartWebPlayClock(lvl);
     }
   }
+
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+function executeIncompleteWebPlay() {
+  if (isSpectatorReadOnly) return;
+  pushUndoSnapshot();
+  const lvl = getLevelById(game.levelId);
+  pauseDeadBallClocks(lvl);
+  const offSide = game.possession;
+  const offTeam = offSide === 'away' ? game.awayName : game.homeName;
+  if (game.down >= 4 && sidelineAutopilotEnabled) {
+    playToneSequence('whistle');
+    game.plays.unshift({
+      id: `${Date.now()}_inc4`,
+      periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+      time: formatClock(game.clockSeconds),
+      side: offSide,
+      teamName: offTeam,
+      points: 0,
+      label: 'Incomplete Pass on 4th Down → Turnover on Downs',
+      player: getActivePlayerLabel(),
+      awayScore: game.awayScore,
+      homeScore: game.homeScore,
+    });
+    game.possession = offSide === 'away' ? 'home' : 'away';
+    scoringTargetSide = game.possession;
+    game.down = 1;
+    game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+  } else {
+    if (game.down < 4) game.down += 1;
+    game.plays.unshift({
+      id: `${Date.now()}_inc`,
+      periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+      time: formatClock(game.clockSeconds),
+      side: offSide,
+      teamName: offTeam,
+      points: 0,
+      label: 'Incomplete Pass (Clock Stopped)',
+      player: getActivePlayerLabel(),
+      awayScore: game.awayScore,
+      homeScore: game.homeScore,
+    });
+  }
   resetPlayClockToDefault(lvl);
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+function executePuntWebPlay(puntYards = 35) {
+  if (isSpectatorReadOnly) return;
+  pushUndoSnapshot();
+  const lvl = getLevelById(game.levelId);
+  pauseDeadBallClocks(lvl);
+  playToneSequence('whistle');
+  const kickSide = game.possession;
+  const kickTeam = kickSide === 'away' ? game.awayName : game.homeName;
+  const recSide = kickSide === 'away' ? 'home' : 'away';
+  const signed = kickSide === 'away' ? puntYards : -puntYards;
+  const rawLand = game.ballOn + signed;
+  const tb = Math.max(5, Math.min(20, Math.floor(game.fieldLength / 5)));
+  const isTb =
+    (kickSide === 'away' && rawLand >= game.fieldLength) ||
+    (kickSide === 'home' && rawLand <= 0);
+  game.ballOn = isTb
+    ? recSide === 'away'
+      ? tb
+      : game.fieldLength - tb
+    : Math.min(game.fieldLength - 1, Math.max(1, rawLand));
+  game.possession = recSide;
+  scoringTargetSide = recSide;
+  game.down = 1;
+  game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, recSide);
+  resetPlayClockToDefault(lvl);
+  game.plays.unshift({
+    id: `${Date.now()}_punt`,
+    periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+    time: formatClock(game.clockSeconds),
+    side: kickSide,
+    teamName: kickTeam,
+    points: 0,
+    label: isTb ? `Punt (${puntYards} yds • Touchback)` : `Punt (${puntYards} yds)`,
+    player: getActivePlayerLabel(),
+    awayScore: game.awayScore,
+    homeScore: game.homeScore,
+  });
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+function executeInstantTurnoverWebPlay(label = 'Turnover (INT / Fumble)') {
+  if (isSpectatorReadOnly) return;
+  pushUndoSnapshot();
+  const lvl = getLevelById(game.levelId);
+  pauseDeadBallClocks(lvl);
+  playToneSequence('whistle');
+  const newSide = game.possession === 'away' ? 'home' : 'away';
+  const newTeam = newSide === 'away' ? game.awayName : game.homeName;
+  game.possession = newSide;
+  scoringTargetSide = newSide;
+  game.down = 1;
+  game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, newSide);
+  resetPlayClockToDefault(lvl);
+  game.plays.unshift({
+    id: `${Date.now()}_to`,
+    periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+    time: formatClock(game.clockSeconds),
+    side: newSide,
+    teamName: newTeam,
+    points: 0,
+    label,
+    player: getActivePlayerLabel(),
+    awayScore: game.awayScore,
+    homeScore: game.homeScore,
+  });
   renderAll();
   scheduleCloudAutoSync();
 }
@@ -3019,7 +3358,357 @@ function initPixelFeaturesAndShortcuts() {
   }
 }
 
+function updateAutopilotBtnUi() {
+  const btn = $('btn-autopilot-toggle');
+  if (!btn) return;
+  btn.textContent = sidelineAutopilotEnabled ? '⚡ Autopilot: ON' : '⚡ Autopilot: OFF';
+  btn.setAttribute('aria-pressed', String(sidelineAutopilotEnabled));
+}
+
+function executeWebVoiceTranscript(raw) {
+  if (!raw || !raw.trim() || isSpectatorReadOnly) return;
+  const wordMap = {
+    one: '1', two: '2', three: '3', four: '4', five: '5', six: '6',
+    seven: '7', eight: '8', nine: '9', ten: '10', twelve: '12', fifteen: '15',
+    twenty: '20', thirty: '30', forty: '40', fifty: '50',
+  };
+  let norm = raw.toLowerCase().trim();
+  for (const [w, d] of Object.entries(wordMap)) {
+    norm = norm.replace(new RegExp(`\\b${w}\\b`, 'g'), d);
+  }
+
+  const lvl = getLevelById(game.levelId);
+  const jerseyMatch = norm.match(/(?:number|#|jersey)\s*(\d{1,2})\b/);
+  if (jerseyMatch) {
+    $('input-quick-player').value = `#${jerseyMatch[1]}`;
+  }
+
+  if (norm === 'undo' || norm.includes('undo last')) {
+    undoLastAction();
+    return;
+  }
+  if (norm.includes('start clock') || norm.includes('resume clock')) {
+    if (!clockInterval) toggleClock();
+    return;
+  }
+  if (norm.includes('stop clock') || norm.includes('pause clock')) {
+    if (clockInterval) toggleClock();
+    return;
+  }
+  if (norm.includes('pick 6') || (norm.includes('interception') && norm.includes('touchdown'))) {
+    const defSide = game.possession === 'away' ? 'home' : 'away';
+    const td = lvl.scoringPlays.find((p) => p.isTD) || { points: 6 };
+    recordPlay({ side: defSide, points: td.points, label: 'Pick-Six Interception TD!', isTD: true });
+    return;
+  }
+  if (norm.includes('interception') || norm.includes('fumble')) {
+    executeInstantTurnoverWebPlay(norm.includes('interception') ? 'Interception ⇄' : 'Fumble Recovery ⇄');
+    return;
+  }
+  if (norm.includes('punt')) {
+    const m = norm.replace(/(?:number|#)\s*\d+/g, '').match(/(\d{1,2})/);
+    executePuntWebPlay(m ? Math.max(10, Number(m[1])) : 35);
+    return;
+  }
+  if (norm.includes('touchdown') || norm === 'td') {
+    const side = norm.includes(game.homeName.toLowerCase())
+      ? 'home'
+      : norm.includes(game.awayName.toLowerCase())
+        ? 'away'
+        : game.possession;
+    const td = lvl.scoringPlays.find((p) => p.isTD) || { points: 6 };
+    recordPlay({ side, points: td.points, label: 'Touchdown', isTD: true });
+    return;
+  }
+  if (norm.includes('field goal')) {
+    const fg = lvl.scoringPlays.find((p) => !p.isTD && p.label.toLowerCase().includes('field goal')) || { points: 3 };
+    recordPlay({ side: game.possession, points: fg.points, label: 'Field Goal', isTD: false });
+    return;
+  }
+  if (norm.includes('safety')) {
+    const defSide = game.possession === 'away' ? 'home' : 'away';
+    recordPlay({ side: defSide, points: 2, label: 'Safety (+2)', isTD: false });
+    return;
+  }
+  if (norm.includes('incomplete') || norm.includes('spike')) {
+    executeIncompleteWebPlay();
+    return;
+  }
+  const oob = norm.includes('out of bounds') || norm.includes('sideline');
+  const neg = norm.includes('loss') || norm.includes('sack') || norm.includes('minus');
+  const numMatch = norm.replace(/(?:number|#)\s*\d+/g, '').match(/(-?\d{1,2})/);
+  if (numMatch || neg || oob) {
+    const yds = numMatch ? Math.abs(Number(numMatch[1])) : neg ? 5 : 4;
+    const signed = neg ? -yds : yds;
+    adjustBallYards(signed, oob, `${signed >= 0 ? '+' : ''}${signed} yd play${oob ? ' (OOB)' : ''}`);
+  }
+}
+
+function launchWebVoicePlayCaller() {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    const typed = window.prompt(
+      '🎙 Call a play (e.g. "Gain of 8", "Incomplete pass", "Touchdown #12", "Punt"):'
+    );
+    if (typed) executeWebVoiceTranscript(typed);
+    return;
+  }
+  try {
+    const rec = new SpeechRec();
+    rec.lang = 'en-US';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    const btn = $('btn-voice-play');
+    if (btn) btn.textContent = '🎙 Listening...';
+    rec.onresult = (ev) => {
+      const spoken = ev.results?.[0]?.[0]?.transcript || '';
+      if (btn) btn.textContent = '🎙 Voice Play';
+      executeWebVoiceTranscript(spoken);
+    };
+    rec.onerror = () => {
+      if (btn) btn.textContent = '🎙 Voice Play';
+    };
+    rec.onend = () => {
+      if (btn) btn.textContent = '🎙 Voice Play';
+    };
+    rec.start();
+  } catch {
+    const typed = window.prompt('🎙 Call a play (e.g. "Gain of 8", "Touchdown #12"):');
+    if (typed) executeWebVoiceTranscript(typed);
+  }
+}
+
+function applyLiveEspnWebSnapshot(eg) {
+  game.awayName = eg.awayName;
+  game.homeName = eg.homeName;
+  game.awayColor = eg.awayColorHex;
+  game.homeColor = eg.homeColorHex;
+  game.title = `${eg.awayName} vs ${eg.homeName}`;
+  game.awayScore = eg.awayScore;
+  game.homeScore = eg.homeScore;
+  game.period = Math.max(1, eg.period);
+  game.clockSeconds = eg.clockSeconds;
+  game.awayTimeouts = eg.awayTimeouts;
+  game.homeTimeouts = eg.homeTimeouts;
+  game.possession = eg.possessionSide;
+  scoringTargetSide = eg.possessionSide;
+  game.down = eg.down;
+  game.yardsToGo = eg.yardsToGo;
+  game.ballOn = Math.max(1, Math.min(game.fieldLength - 1, eg.ballOn100));
+  game.status = eg.isHalftime ? 'halftime' : eg.state === 'post' ? 'final' : 'live';
+
+  const cols = Math.max(
+    game.totalPeriods,
+    eg.period,
+    eg.awayLinescores.length,
+    eg.homeLinescores.length
+  );
+  ensurePeriodIndexExists(cols - 1);
+  eg.awayLinescores.forEach((v, idx) => {
+    game.awayPeriodScores[idx] = v;
+  });
+  eg.homeLinescores.forEach((v, idx) => {
+    game.homePeriodScores[idx] = v;
+  });
+
+  if (eg.lastPlayText && eg.lastPlayId !== lastSyncedEspnPlayId) {
+    lastSyncedEspnPlayId = eg.lastPlayId;
+    game.plays.unshift({
+      id: `espn_${eg.lastPlayId || Date.now()}`,
+      periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+      time: formatClock(game.clockSeconds),
+      side: eg.possessionSide,
+      teamName: eg.possessionSide === 'away' ? eg.awayName : eg.homeName,
+      points: 0,
+      label: `📡 ${eg.lastPlayText}`,
+      player: '',
+      awayScore: game.awayScore,
+      homeScore: game.homeScore,
+    });
+  }
+
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+async function syncLiveEspnWebOnce() {
+  if (!liveEspnEventId) return;
+  try {
+    const resp = await fetch(`/api/live-scoreboard?league=${encodeURIComponent(liveEspnLeague)}`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const match = (data.games || []).find((g) => g.eventId === liveEspnEventId);
+    if (match) {
+      applyLiveEspnWebSnapshot(match);
+      if (match.state === 'post') {
+        stopLiveEspnWebSync();
+      }
+    }
+  } catch {
+    // Ignore transient network drops
+  }
+}
+
+function stopLiveEspnWebSync() {
+  liveEspnEventId = '';
+  if (liveEspnTimer) {
+    clearInterval(liveEspnTimer);
+    liveEspnTimer = null;
+  }
+  $('live-espn-banner')?.classList.add('hidden');
+  const openBtn = $('btn-open-live-espn');
+  if (openBtn) openBtn.textContent = '📡 Live ESPN Sync';
+}
+
+function attachLiveEspnWebGame(eg) {
+  stopClock();
+  stopPlayClock();
+  if (game.levelId !== eg.ruleLevelId) {
+    switchFootballLevel(eg.ruleLevelId);
+  }
+  liveEspnEventId = eg.eventId;
+  liveEspnLeague = eg.league;
+  liveEspnMatchLabel = `${eg.awayAbbrev} @ ${eg.homeAbbrev}`;
+  lastSyncedEspnPlayId = '';
+  applyLiveEspnWebSnapshot(eg);
+
+  if (eg.awayTeamId) {
+    fetchTeamRoster(eg.league, eg.awayTeamId)
+      .then((res) => {
+        if (res?.players?.length) {
+          loadedGameRosters.away = {
+            teamName: eg.awayName,
+            divisionLabel: eg.league === 'nfl' ? 'Pro (NFL)' : 'College (NCAA)',
+            players: res.players,
+          };
+          renderAll();
+        }
+      })
+      .catch(() => {});
+  }
+  if (eg.homeTeamId) {
+    fetchTeamRoster(eg.league, eg.homeTeamId)
+      .then((res) => {
+        if (res?.players?.length) {
+          loadedGameRosters.home = {
+            teamName: eg.homeName,
+            divisionLabel: eg.league === 'nfl' ? 'Pro (NFL)' : 'College (NCAA)',
+            players: res.players,
+          };
+          renderAll();
+        }
+      })
+      .catch(() => {});
+  }
+
+  $('live-espn-banner-label').textContent = `${liveEspnMatchLabel} • ${eg.statusDetail || 'Live'}`;
+  $('live-espn-banner')?.classList.remove('hidden');
+  const openBtn = $('btn-open-live-espn');
+  if (openBtn) openBtn.textContent = '📡 Live ESPN: ON';
+
+  if (liveEspnTimer) clearInterval(liveEspnTimer);
+  liveEspnTimer = setInterval(syncLiveEspnWebOnce, 20000);
+  $('modal-live-espn')?.classList.add('hidden');
+}
+
+async function loadLiveEspnGamesList(league = 'all') {
+  const statusEl = $('live-espn-modal-status');
+  const listEl = $('live-espn-games-list');
+  if (!statusEl || !listEl) return;
+  statusEl.textContent = 'Loading live ESPN NFL & NCAA scoreboards...';
+  listEl.innerHTML = '';
+  try {
+    const resp = await fetch(`/api/live-scoreboard?league=${encodeURIComponent(league)}`);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    const games = data.games || [];
+    if (games.length === 0) {
+      statusEl.textContent = 'No active scoreboard games listed right now on ESPN.';
+      return;
+    }
+    statusEl.textContent = `Tap any matchup to attach 20-second Live Auto-Sync (${games.length} games):`;
+    games.slice(0, 45).forEach((eg) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'secondary-btn';
+      btn.style.textAlign = 'left';
+      btn.style.padding = '12px 14px';
+      btn.style.display = 'flex';
+      btn.style.flexDirection = 'column';
+      btn.style.gap = '4px';
+      const badge =
+        eg.state === 'in'
+          ? `🔴 LIVE • ${eg.statusDetail}`
+          : eg.state === 'post'
+            ? `FINAL • ${eg.statusDetail}`
+            : eg.statusDetail;
+      const top = document.createElement('span');
+      top.style.fontSize = '0.76rem';
+      top.style.opacity = '0.8';
+      top.textContent = `${eg.league === 'nfl' ? 'NFL' : 'NCAA'} • ${badge}`;
+      const mid = document.createElement('strong');
+      mid.style.fontSize = '0.96rem';
+      mid.textContent = `${eg.awayName} ${eg.awayScore}  @  ${eg.homeName} ${eg.homeScore}`;
+      btn.appendChild(top);
+      btn.appendChild(mid);
+      if (eg.lastPlayText) {
+        const sub = document.createElement('span');
+        sub.style.fontSize = '0.76rem';
+        sub.style.opacity = '0.78';
+        sub.textContent = eg.lastPlayText;
+        btn.appendChild(sub);
+      }
+      btn.addEventListener('click', () => attachLiveEspnWebGame(eg));
+      listEl.appendChild(btn);
+    });
+  } catch (err) {
+    statusEl.textContent = `Unable to fetch ESPN scoreboard: ${err.message || err}`;
+  }
+}
+
+function initAutomationAndLiveSync() {
+  updateAutopilotBtnUi();
+  $('btn-autopilot-toggle')?.addEventListener('click', () => {
+    sidelineAutopilotEnabled = !sidelineAutopilotEnabled;
+    try {
+      localStorage.setItem('sideline_autopilot_on', String(sidelineAutopilotEnabled));
+    } catch {
+      // Ignored
+    }
+    updateAutopilotBtnUi();
+  });
+
+  $('btn-voice-play')?.addEventListener('click', launchWebVoicePlayCaller);
+  $('btn-qp-incomplete')?.addEventListener('click', executeIncompleteWebPlay);
+  $('btn-qp-oob')?.addEventListener('click', () =>
+    adjustBallYards(4, true, 'Out of Bounds (+4 yds)')
+  );
+  $('btn-qp-sack')?.addEventListener('click', () => adjustBallYards(-5, false, 'Sack (-5 yds)'));
+  $('btn-qp-punt')?.addEventListener('click', () => executePuntWebPlay(35));
+  $('btn-qp-turnover')?.addEventListener('click', () =>
+    executeInstantTurnoverWebPlay('Turnover (INT / Fumble)')
+  );
+
+  $('btn-open-live-espn')?.addEventListener('click', () => {
+    $('modal-live-espn')?.classList.remove('hidden');
+    loadLiveEspnGamesList('all');
+  });
+  $('btn-close-live-espn')?.addEventListener('click', () => {
+    $('modal-live-espn')?.classList.add('hidden');
+  });
+  $('btn-live-espn-now')?.addEventListener('click', syncLiveEspnWebOnce);
+  $('btn-live-espn-stop')?.addEventListener('click', stopLiveEspnWebSync);
+
+  document.querySelectorAll('[data-espn-league]').forEach((el) => {
+    el.addEventListener('click', () => {
+      loadLiveEspnGamesList(el.getAttribute('data-espn-league') || 'all');
+    });
+  });
+}
+
 initEventListeners();
+initAutomationAndLiveSync();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();
+

@@ -150,6 +150,15 @@
         </div>
 
         <div class="game-meta-controls">
+          <button id="btn-voice-play" type="button" class="primary-btn" title="Call plays hands-free by voice">
+            🎙 Voice Play
+          </button>
+          <button id="btn-autopilot-toggle" type="button" class="secondary-btn" aria-pressed="true" title="Toggle Smart Sideline Autopilot">
+            ⚡ Autopilot: ON
+          </button>
+          <button id="btn-open-live-espn" type="button" class="secondary-btn" title="Auto-sync live ESPN NFL &amp; NCAA games every 20 seconds">
+            📡 Live ESPN Sync
+          </button>
           <button id="btn-open-directory" type="button" class="directory-cta-btn">
             <svg class="m3-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -173,6 +182,16 @@
           <button id="btn-new-game" type="button" class="ghost-dark-btn" title="Start a fresh game">
             Reset
           </button>
+        </div>
+      </div>
+
+      <div id="live-espn-banner" class="viewer-notice hidden">
+        <div>
+          <strong>📡 Live ESPN Auto-Sync (20s):</strong> <span id="live-espn-banner-label">Syncing live game...</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="btn-live-espn-now" type="button" class="inline-action-btn">Sync Now</button>
+          <button id="btn-live-espn-stop" type="button" class="inline-action-btn">Stop</button>
         </div>
       </div>
 
@@ -403,6 +422,14 @@
                 <button type="button" class="yard-btn" data-yard-delta="5">+5 yd</button>
                 <button type="button" class="yard-btn gain" data-yard-delta="10">+10 yd</button>
                 <button type="button" class="yard-btn gain" data-yard-delta="15">+15 yd</button>
+                <button type="button" class="yard-btn gain" data-yard-delta="25">+25 yd</button>
+              </div>
+              <div class="yard-btn-group" aria-label="1-Tap Auto-Chained Quick Plays">
+                <button id="btn-qp-incomplete" type="button" class="yard-btn">Incomplete</button>
+                <button id="btn-qp-oob" type="button" class="yard-btn">Out of Bounds (+4)</button>
+                <button id="btn-qp-sack" type="button" class="yard-btn">Sack (−5)</button>
+                <button id="btn-qp-punt" type="button" class="yard-btn gain">Punt 🏈</button>
+                <button id="btn-qp-turnover" type="button" class="yard-btn penalty">INT / Fumble ⇄</button>
               </div>
               <div class="situation-btn-group">
                 <button id="btn-advance-down" type="button" class="sit-btn">Next Down</button>
@@ -795,23 +822,23 @@
       <div class="pixel-install-grid">
         <div class="pixel-options-col">
           <div class="pixel-option-box">
-            <span class="pixel-badge">OPTION 1 • 100% NATIVE ANDROID 18 APK (v3.1 • OTA AUTO-UPDATE)</span>
+            <span class="pixel-badge">OPTION 1 • 100% NATIVE ANDROID 18 APK (v3.2 • AUTOPILOT + VOICE + OTA)</span>
             <h3 class="pixel-opt-heading">Standalone Native Pixel App (<code>SidelineFamily-Pixel.apk</code>)</h3>
             <p class="panel-caption">
-              100% native compiled Android 18 app — built-in GitHub Releases OTA Auto-Updater (just like Geist Command Center), custom Canvas turf field, offline SQLite database, PCM referee whistle + Pixel haptics &amp; live NFL/NCAA D1–D3 roster importer.
+              100% native compiled Android 18 app — Smart Sideline Autopilot, Hands-Free Voice Play Caller, Live ESPN 20s Auto-Sync, GitHub Releases OTA Auto-Updater, custom Canvas turf field, and offline SQLite database.
             </p>
             <a
               id="link-download-pixel-apk"
-              href="/downloads/SidelineFamily-Pixel.apk?v=3.1"
+              href="/downloads/SidelineFamily-Pixel.apk?v=3.2"
               download="SidelineFamily-Pixel.apk"
               class="primary-btn pixel-download-link"
             >
-              Download SidelineFamily-Pixel.apk (v3.1 Native + OTA)
+              Download SidelineFamily-Pixel.apk (v3.2 Native + Autopilot)
             </a>
             <ol class="pixel-steps-list">
-              <li>Tap <strong>Download</strong> above once on your Pixel and open the APK notification (upgrades in-place over v2.x/v3.0).</li>
-              <li>From now on, future updates appear automatically inside the app via the gold <strong>OTA Auto-Update</strong> banner — zero manual re-downloading needed.</li>
-              <li>Works 100% offline on the sideline with instant SQLite autosave &amp; long-press Pixel home-screen shortcuts.</li>
+              <li>If you already installed <strong>v3.1</strong>, just open the app on your Pixel and tap the gold <strong>Update v3.2.0 ready to install</strong> banner!</li>
+              <li>Or tap <strong>Download</strong> above once to install directly on your Pixel.</li>
+              <li>Works 100% offline on the sideline with instant SQLite autosave &amp; hands-free voice play calling.</li>
             </ol>
           </div>
 
@@ -844,6 +871,29 @@
           </p>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Android 18 Bottom Sheet: Live ESPN Game Auto-Sync -->
+  <div id="modal-live-espn" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-live-espn-title">
+    <div class="modal-card modal-wide">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-live-espn-title">📡 Live ESPN Game Auto-Sync</h2>
+          <p class="panel-caption">
+            Attach any NFL or NCAA College matchup to automatically pull live score, quarter, clock, possession, ball spot, down &amp; distance, and play-by-play every 20 seconds.
+          </p>
+        </div>
+        <button id="btn-close-live-espn" type="button" class="modal-close" aria-label="Close Live ESPN Auto-Sync dialog">✕</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <button type="button" class="secondary-btn" data-espn-league="all">All Games</button>
+        <button type="button" class="secondary-btn" data-espn-league="nfl">Pro (NFL)</button>
+        <button type="button" class="secondary-btn" data-espn-league="college-football">College (NCAA)</button>
+      </div>
+      <p id="live-espn-modal-status" class="panel-caption" style="margin-bottom:10px;">Fetching live ESPN scoreboard...</p>
+      <div id="live-espn-games-list" style="display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto;"></div>
     </div>
   </div>
 
