@@ -1,0 +1,1726 @@
+package com.sidelinefamily.football.watch;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.pm.PackageInfo;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.TextUtils;
+import android.util.DisplayMetrics;
+import android.util.TypedValue;
+import android.view.GestureDetector;
+import android.view.Gravity;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import com.sidelinefamily.football.BayflLeagueManager;
+import com.sidelinefamily.football.FootballRulesEngine;
+import com.sidelinefamily.football.GameState;
+import com.sidelinefamily.football.UiTheme;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Standalone Native Wear OS Activity for Google Pixel Watch 4 (41mm & 45mm Actua AMOLED).
+ *
+ * Features:
+ * - True-black #000000 OLED circular chronograph UI with 360-degree dual-clock arcs
+ * - Dynamic Highlighted-Team Coloring (tapping Away or Home re-colors ring, aura & tiles)
+ * - Pixel Watch 4 Rotating Crown support (cycles faces on Face 1, dials ±1 yd on Chains, or scrolls)
+ * - Eyes-free Referee Haptic Countdowns (10s, 5s..1s, 0s horn, 2:00 Warning, Touchdown chime)
+ * - Live Two-Way 6-Digit PIN Sync with Pixel Phone & Cloud Run + 100% Offline Watch Storage
+ * - All 19 Official Rulebooks (7 BAYFL Youth Divisions + 12 National Rulebooks) & 12 BAYFL Clubs
+ */
+public final class WatchMainActivity extends Activity {
+
+    private static final int PAGE_SCOREBUG = 0;
+    private static final int PAGE_SCORE = 1;
+    private static final int PAGE_CHAINS = 2;
+    private static final int PAGE_SYNC = 3;
+    private static final int TOTAL_PAGES = 4;
+
+    private static final int GOLD_BG = 0xFFF5B324;
+    private static final int GOLD_FG = 0xFF141E18;
+
+    private WatchSyncAndStorage store;
+    private WatchSoundAndHaptics haptics;
+    private GameState game;
+    private UiTheme theme;
+
+    private String highlightedSide = "away";
+    private int activePage = PAGE_SCOREBUG;
+
+    private boolean gameClockRunning = false;
+    private boolean playClockRunning = false;
+    private int playClockTenths = 70;
+    private int playClockMaxTenths = 70;
+    private boolean playClockShowTenths = true;
+    private String playClockLabel = "PASS";
+    private int lastPlayBuzzSecond = -1;
+    private boolean twoMinuteBuzzFiredThisHalf = false;
+    private boolean applyingRemoteSync = false;
+    private String syncStatusBadge = "";
+    private String latestReleaseNote = "";
+    private float crownAccumulator = 0f;
+
+    private final Deque<String> undoStack = new ArrayDeque<>();
+    private final Handler clockHandler = new Handler(Looper.getMainLooper());
+
+    private FrameLayout rootFrame;
+    private WatchRingOverlayView ringView;
+    private FrameLayout pageHost;
+    private ScrollView activeScrollView;
+    private TextView tvLiveGameClock;
+    private TextView tvLivePlayClock;
+    private GestureDetector swipeDetector;
+
+    private final Runnable gameClockTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!gameClockRunning) return;
+            if (game.clockSeconds > 0) {
+                game.clockSeconds--;
+
+                // 2-Minute Warning wrist buzz in Q2 / Q4 / H1 / H2
+                boolean endOfHalf = (game.totalPeriods == 4 && (game.period == 2 || game.period == 4))
+                        || (game.totalPeriods == 2 && (game.period == 1 || game.period == 2));
+                if (endOfHalf && game.clockSeconds == 120 && !twoMinuteBuzzFiredThisHalf) {
+                    twoMinuteBuzzFiredThisHalf = true;
+                    gameClockRunning = false;
+                    playClockRunning = false;
+                    haptics.twoMinuteWarningAlert();
+                    toast("⏱ 2:00 Warning!");
+                    persistAndSync();
+                    renderCurrentFace();
+                    return;
+                }
+
+                updateLiveClocksAndRingOnly();
+                if (game.clockSeconds == 0) {
+                    gameClockRunning = false;
+                    playClockRunning = false;
+                    haptics.expiredHorn();
+                    advanceQuarterOrHalfAutomatically();
+                    return;
+                }
+                clockHandler.postDelayed(this, 1000L);
+            } else {
+                gameClockRunning = false;
+                updateLiveClocksAndRingOnly();
+            }
+        }
+    };
+
+    private final Runnable playClockTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!playClockRunning) return;
+            if (playClockTenths > 0) {
+                playClockTenths--;
+
+                if (playClockTenths % 10 == 0) {
+                    int secLeft = playClockTenths / 10;
+                    if ((secLeft == 10 || (secLeft <= 5 && secLeft >= 1))
+                            && secLeft != lastPlayBuzzSecond) {
+                        lastPlayBuzzSecond = secLeft;
+                        haptics.countdownSecondPulse(secLeft);
+                    }
+                }
+
+                updateLiveClocksAndRingOnly();
+                if (playClockTenths == 0) {
+                    playClockRunning = false;
+                    haptics.expiredHorn();
+                    updateLiveClocksAndRingOnly();
+                    return;
+                }
+                clockHandler.postDelayed(this, 100L);
+            } else {
+                playClockRunning = false;
+                updateLiveClocksAndRingOnly();
+            }
+        }
+    };
+
+    private final Runnable remotePollTick = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing() || store == null || !store.isSyncEnabled()) return;
+            store.pollFromPhoneOrWebAsync();
+            clockHandler.postDelayed(this, 2200L);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        store = new WatchSyncAndStorage(this);
+        haptics = new WatchSoundAndHaptics(this);
+        game = store.loadSavedGameOrFresh();
+        highlightedSide = game.possession;
+        resetPlayClockForLevel(FootballRulesEngine.getLevelById(game.levelId));
+
+        applyKeepAwakeFlag();
+        refreshHighlightedTheme();
+
+        store.setRemoteSyncListener(new WatchSyncAndStorage.RemoteSyncListener() {
+            @Override
+            public void onRemoteGameArrived(
+                    GameState remoteGame, boolean remoteClockRunning, String source, int seq) {
+                if (remoteGame == null || isFinishing()) return;
+                int prevAway = game.awayScore;
+                int prevHome = game.homeScore;
+                applyingRemoteSync = true;
+                try {
+                    game = remoteGame;
+                    highlightedSide = game.possession;
+                    if (remoteClockRunning && !gameClockRunning && game.clockSeconds > 0
+                            && !"final".equals(game.status)) {
+                        gameClockRunning = true;
+                        clockHandler.removeCallbacks(gameClockTick);
+                        clockHandler.postDelayed(gameClockTick, 1000L);
+                    } else if (!remoteClockRunning && gameClockRunning) {
+                        gameClockRunning = false;
+                        clockHandler.removeCallbacks(gameClockTick);
+                    }
+                    store.saveGameLocally(game);
+                    if (game.awayScore > prevAway || game.homeScore > prevHome) {
+                        haptics.touchdownCelebration();
+                    }
+                    renderCurrentFace();
+                } finally {
+                    applyingRemoteSync = false;
+                }
+            }
+
+            @Override
+            public void onSyncStatusChanged(boolean online, String badgeText) {
+                syncStatusBadge = badgeText;
+                if (activePage == PAGE_SCOREBUG || activePage == PAGE_SYNC) {
+                    renderCurrentFace();
+                }
+            }
+        });
+
+        swipeDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
+                if (e1 == null || e2 == null) return false;
+                float dx = e2.getX() - e1.getX();
+                float dy = e2.getY() - e1.getY();
+                if (Math.abs(dx) > Math.abs(dy) * 1.35f && Math.abs(dx) > dp(42)
+                        && Math.abs(velocityX) > 220f) {
+                    if (dx < 0) {
+                        switchToPage((activePage + 1) % TOTAL_PAGES);
+                    } else {
+                        switchToPage((activePage + TOTAL_PAGES - 1) % TOTAL_PAGES);
+                    }
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        buildWatchScaffold();
+        renderCurrentFace();
+
+        if (store.isSyncEnabled()) {
+            syncStatusBadge = "● SYNC " + store.formatPin();
+            clockHandler.postDelayed(remotePollTick, 1200L);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (store != null && game != null) {
+            store.saveGameLocally(game);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        clockHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (swipeDetector != null && swipeDetector.onTouchEvent(ev)) {
+            return true;
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+    // Pixel Watch 4 Rotating Crown Handler
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent event) {
+        if (event.getAction() == MotionEvent.ACTION_SCROLL
+                && event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
+            float delta = -event.getAxisValue(MotionEvent.AXIS_SCROLL);
+            if (activePage == PAGE_SCOREBUG) {
+                crownAccumulator += delta;
+                if (Math.abs(crownAccumulator) >= 0.65f) {
+                    int step = crownAccumulator > 0 ? 1 : -1;
+                    crownAccumulator = 0f;
+                    switchToPage((activePage + step + TOTAL_PAGES) % TOTAL_PAGES);
+                }
+                return true;
+            } else if (activePage == PAGE_CHAINS && store.isCrownYardageMode()) {
+                crownAccumulator += delta;
+                if (Math.abs(crownAccumulator) >= 0.45f) {
+                    int ydStep = crownAccumulator > 0 ? 1 : -1;
+                    crownAccumulator = 0f;
+                    haptics.crownTick();
+                    applyYardageDelta(ydStep);
+                }
+                return true;
+            } else if (activeScrollView != null) {
+                int scrollPx = Math.round(delta * dp(38));
+                activeScrollView.smoothScrollBy(0, scrollPx);
+                haptics.crownTick();
+                return true;
+            }
+        }
+        return super.onGenericMotionEvent(event);
+    }
+
+    private void switchToPage(int next) {
+        if (next == activePage) return;
+        activePage = next;
+        haptics.crownTick();
+        renderCurrentFace();
+    }
+
+    private void applyKeepAwakeFlag() {
+        if (store.isKeepAwakeEnabled()) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    }
+
+    private int getHighlightedTeamColor() {
+        return "home".equals(highlightedSide) ? game.parseHomeColor() : game.parseAwayColor();
+    }
+
+    private void refreshHighlightedTheme() {
+        theme = new UiTheme(true, getHighlightedTeamColor());
+    }
+
+    private void buildWatchScaffold() {
+        rootFrame = new FrameLayout(this);
+        rootFrame.setBackgroundColor(Color.BLACK);
+        rootFrame.setFocusable(true);
+        rootFrame.setFocusableInTouchMode(true);
+
+        ringView = new WatchRingOverlayView(this);
+        rootFrame.addView(ringView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        pageHost = new FrameLayout(this);
+        rootFrame.addView(pageHost, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        setContentView(rootFrame);
+        rootFrame.requestFocus();
+    }
+
+    private int computeCircularSafePad() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int minPx = Math.min(dm.widthPixels, dm.heightPixels);
+        return Math.max(dp(17), Math.round(minPx * 0.12f));
+    }
+
+    private void renderCurrentFace() {
+        refreshHighlightedTheme();
+        tvLiveGameClock = null;
+        tvLivePlayClock = null;
+        activeScrollView = null;
+        pageHost.removeAllViews();
+
+        if (activePage == PAGE_SCORE) {
+            pageHost.addView(buildScoringFace());
+        } else if (activePage == PAGE_CHAINS) {
+            pageHost.addView(buildChainsAndCrownFace());
+        } else if (activePage == PAGE_SYNC) {
+            pageHost.addView(buildSyncAndRulesFace());
+        } else {
+            pageHost.addView(buildMainScorebugFace());
+        }
+
+        updateLiveClocksAndRingOnly();
+        rootFrame.requestFocus();
+    }
+
+    // =========================================================================
+    // FACE 1: CIRCULAR CHRONOGRAPH SCOREBUG & DUAL REF TIMERS
+    // =========================================================================
+    private View buildMainScorebugFace() {
+        int safePad = computeCircularSafePad();
+        LinearLayout face = new LinearLayout(this);
+        face.setOrientation(LinearLayout.VERTICAL);
+        face.setGravity(Gravity.CENTER);
+        face.setPadding(safePad, safePad + dp(3), safePad, safePad);
+
+        // Top situation & sync line
+        String topBadge = store.isSyncEnabled()
+                ? (syncStatusBadge.isEmpty() ? ("● SYNC " + store.formatPin()) : syncStatusBadge)
+                : (game.getPeriodShortLabel(game.period) + " • " + shortDownAndSpot());
+        TextView topPill = makeWatchText(topBadge, 10.5f,
+                store.isSyncEnabled() ? 0xFF5CE085 : 0xFFD6E0E8, true);
+        topPill.setSingleLine(true);
+        topPill.setEllipsize(TextUtils.TruncateAt.END);
+        topPill.setGravity(Gravity.CENTER);
+        topPill.setPadding(dp(8), dp(2), dp(8), dp(2));
+        topPill.setBackground(UiTheme.roundedShape(this, 0x33FFFFFF, 999f, 0, 0f));
+        topPill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                switchToPage(store.isSyncEnabled() ? PAGE_SYNC : PAGE_CHAINS);
+            }
+        });
+        face.addView(topPill);
+
+        if (store.isSyncEnabled()) {
+            TextView subSit = makeWatchText(
+                    game.getPeriodShortLabel(game.period) + " • " + shortDownAndSpot(),
+                    10f, 0xFFAAB6C2, true);
+            subSit.setGravity(Gravity.CENTER);
+            subSit.setSingleLine(true);
+            face.addView(subSit);
+        }
+
+        face.addView(spaceV(4));
+
+        // Center 3-column circular row: [Away] [Clocks] [Home]
+        LinearLayout midRow = new LinearLayout(this);
+        midRow.setOrientation(LinearLayout.HORIZONTAL);
+        midRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        midRow.addView(buildWatchTeamOrb("away", game.awayName, game.awayScore, game.parseAwayColor()),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.92f));
+        midRow.addView(spaceH(4));
+        midRow.addView(buildCenterDualClockColumn(),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.16f));
+        midRow.addView(spaceH(4));
+        midRow.addView(buildWatchTeamOrb("home", game.homeName, game.homeScore, game.parseHomeColor()),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.92f));
+
+        face.addView(midRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        face.addView(spaceV(4));
+
+        // Bottom Chin-Safe Action Dock (Instant PAT choices right after TD, else +Score & Next Down)
+        if (game.pendingPatSide != null) {
+            face.addView(buildInlinePatDock());
+        } else {
+            LinearLayout dock = new LinearLayout(this);
+            dock.setOrientation(LinearLayout.HORIZONTAL);
+            dock.setGravity(Gravity.CENTER);
+
+            TextView scoreBtn = makeWatchPill(
+                    "+ SCORE",
+                    theme.primary,
+                    theme.onPrimary,
+                    11.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            switchToPage(PAGE_SCORE);
+                        }
+                    });
+            dock.addView(scoreBtn, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            dock.addView(spaceH(5));
+
+            TextView downBtn = makeWatchPill(
+                    "⏭ " + ordinalDown(game.down),
+                    0xCC1E2832,
+                    0xFFF3F6F2,
+                    11.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            advanceNextDown();
+                        }
+                    });
+            downBtn.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    awardFirstDown();
+                    return true;
+                }
+            });
+            dock.addView(downBtn, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            face.addView(dock, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        return face;
+    }
+
+    private View buildWatchTeamOrb(
+            final String side, String rawName, int score, int rawColor) {
+        boolean isHighlighted = side.equals(highlightedSide);
+        boolean hasBall = side.equals(game.possession);
+        int lifted = WatchRingOverlayView.liftForOled(rawColor);
+
+        LinearLayout orb = new LinearLayout(this);
+        orb.setOrientation(LinearLayout.VERTICAL);
+        orb.setGravity(Gravity.CENTER);
+        orb.setPadding(dp(4), dp(6), dp(4), dp(6));
+        orb.setBackground(UiTheme.roundedShape(
+                this,
+                UiTheme.withAlpha(rawColor, isHighlighted ? 88 : 30),
+                18f,
+                isHighlighted ? lifted : UiTheme.withAlpha(lifted, 95),
+                isHighlighted ? 2.2f : 1f));
+
+        String shortCode = abbreviateTeam(rawName);
+        TextView lbl = makeWatchText(
+                hasBall ? ("🏈" + shortCode) : shortCode,
+                10f,
+                hasBall ? GOLD_BG : 0xFFE2E8EE,
+                true);
+        lbl.setSingleLine(true);
+        orb.addView(lbl);
+
+        TextView num = makeWatchText(String.valueOf(score), 26f, Color.WHITE, true);
+        orb.addView(num);
+
+        // Tap highlights team & re-colors entire Pixel Watch 4; Long-press scores instant +6 TD!
+        orb.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                highlightedSide = side;
+                haptics.buttonClick();
+                renderCurrentFace();
+            }
+        });
+        orb.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                highlightedSide = side;
+                recordWatchScore(side, 6, "Touchdown", true);
+                return true;
+            }
+        });
+        UiTheme.attachSpringPress(orb);
+        return orb;
+    }
+
+    private View buildCenterDualClockColumn() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
+
+        tvLiveGameClock = makeWatchText(
+                GameState.formatClock(game.clockSeconds),
+                22f,
+                gameClockRunning ? 0xFF5CE085 : GOLD_BG,
+                true);
+        tvLiveGameClock.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tvLiveGameClock.setGravity(Gravity.CENTER);
+        tvLiveGameClock.setPadding(dp(6), dp(5), dp(6), dp(5));
+        tvLiveGameClock.setBackground(UiTheme.roundedShape(
+                this,
+                0xCC121A22,
+                14f,
+                gameClockRunning ? 0x995CE085 : 0x44FFFFFF,
+                1.2f));
+        tvLiveGameClock.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleWatchGameClock();
+            }
+        });
+        UiTheme.attachSpringPress(tvLiveGameClock);
+        col.addView(tvLiveGameClock, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        col.addView(spaceV(4));
+
+        tvLivePlayClock = makeWatchText(
+                formatWatchPlayClockButton(),
+                11f,
+                playClockRunning ? 0xFF5CE085 : 0xFFFFB77C,
+                true);
+        tvLivePlayClock.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tvLivePlayClock.setGravity(Gravity.CENTER);
+        tvLivePlayClock.setPadding(dp(5), dp(4), dp(5), dp(4));
+        tvLivePlayClock.setBackground(UiTheme.roundedShape(
+                this, 0xCC182028, 999f, 0x36FCC934, 1f));
+        tvLivePlayClock.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleOrResetWatchPlayClock();
+            }
+        });
+        tvLivePlayClock.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                resetPlayClockForLevel(FootballRulesEngine.getLevelById(game.levelId));
+                haptics.crownTick();
+                updateLiveClocksAndRingOnly();
+                return true;
+            }
+        });
+        UiTheme.attachSpringPress(tvLivePlayClock);
+        col.addView(tvLivePlayClock, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        return col;
+    }
+
+    private View buildInlinePatDock() {
+        final String patSide = game.pendingPatSide;
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+
+        int shown = 0;
+        for (final FootballRulesEngine.PatChoice ch : lvl.patChoices) {
+            if (ch.disallowFrom2OT && game.getOtNumber() >= 2) continue;
+            if (ch.points == 0 && shown >= 2) continue;
+            String shortLbl = ch.points == 0 ? "✕ No" : ("+" + ch.points + " PAT");
+            TextView btn = makeWatchPill(
+                    shortLbl,
+                    ch.points > 0 ? GOLD_BG : 0xCC222C36,
+                    ch.points > 0 ? GOLD_FG : Color.WHITE,
+                    11f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            applyWatchPatChoice(patSide, ch);
+                        }
+                    });
+            if (shown > 0) row.addView(spaceH(4));
+            row.addView(btn, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            shown++;
+            if (shown >= 3) break;
+        }
+        return row;
+    }
+
+    // =========================================================================
+    // FACE 2: HIGHLIGHTED-TEAM WRIST SCORING, TIMEOUT & UNDO
+    // =========================================================================
+    private View buildScoringFace() {
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        LinearLayout col = makeCircularScrollColumn();
+
+        // Back to Scorebug + Segmented Away | Home Team Highlight Switch
+        col.addView(buildFaceNavHeader("🏈 Score • " + ("home".equals(highlightedSide) ? game.homeName : game.awayName)));
+        col.addView(spaceV(5));
+
+        LinearLayout seg = new LinearLayout(this);
+        seg.setOrientation(LinearLayout.HORIZONTAL);
+        seg.setPadding(dp(3), dp(3), dp(3), dp(3));
+        seg.setBackground(UiTheme.roundedShape(this, 0xCC161F28, 999f, theme.glassRimStroke, 1f));
+        seg.addView(makeTeamSegmentPill("away", abbreviateTeam(game.awayName) + " " + game.awayScore),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        seg.addView(spaceH(4));
+        seg.addView(makeTeamSegmentPill("home", abbreviateTeam(game.homeName) + " " + game.homeScore),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(seg);
+        col.addView(spaceV(6));
+
+        if (game.pendingPatSide != null) {
+            col.addView(buildInlinePatDock());
+            col.addView(spaceV(6));
+        }
+
+        // 2-column glove-friendly scoring grid
+        List<FootballRulesEngine.ScorePlay> plays = lvl.scoringPlays;
+        for (int i = 0; i < plays.size(); i += 2) {
+            LinearLayout r = new LinearLayout(this);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            r.addView(makeWatchScoreTile(plays.get(i)),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (i + 1 < plays.size()) {
+                r.addView(spaceH(5));
+                r.addView(makeWatchScoreTile(plays.get(i + 1)),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            }
+            col.addView(r);
+            col.addView(spaceV(5));
+        }
+
+        // Timeout & Undo Row
+        LinearLayout utilRow = new LinearLayout(this);
+        utilRow.setOrientation(LinearLayout.HORIZONTAL);
+        int curTo = "home".equals(highlightedSide) ? game.homeTimeouts : game.awayTimeouts;
+        final int maxTo = lvl.timeoutsPerHalf;
+        utilRow.addView(makeWatchPill(
+                "⏱ TO (" + curTo + ")",
+                0xCC1D2732,
+                GOLD_BG,
+                11f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        pushWatchUndo();
+                        gameClockRunning = false;
+                        playClockRunning = false;
+                        if ("home".equals(highlightedSide)) {
+                            game.homeTimeouts = game.homeTimeouts > 0 ? game.homeTimeouts - 1 : maxTo;
+                        } else {
+                            game.awayTimeouts = game.awayTimeouts > 0 ? game.awayTimeouts - 1 : maxTo;
+                        }
+                        haptics.refereeWhistle();
+                        persistAndSync();
+                        renderCurrentFace();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        utilRow.addView(spaceH(5));
+
+        TextView undoBtn = makeWatchPill(
+                "↩ Undo",
+                0xCC24181C,
+                0xFFFFD9DC,
+                11f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        undoWatchPlay();
+                    }
+                });
+        undoBtn.setEnabled(!undoStack.isEmpty());
+        undoBtn.setAlpha(undoStack.isEmpty() ? 0.4f : 1f);
+        utilRow.addView(undoBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(utilRow);
+
+        return wrapInCircularScroll(col);
+    }
+
+    private View makeTeamSegmentPill(final String side, String label) {
+        boolean active = side.equals(highlightedSide);
+        return makeWatchPill(
+                label,
+                active ? theme.primary : Color.TRANSPARENT,
+                active ? theme.onPrimary : 0xFFAAB6C2,
+                11f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        highlightedSide = side;
+                        haptics.buttonClick();
+                        renderCurrentFace();
+                    }
+                });
+    }
+
+    private View makeWatchScoreTile(final FootballRulesEngine.ScorePlay play) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(6), dp(8), dp(6), dp(8));
+        int bg = play.isTD ? theme.primary : theme.glassTileBg;
+        int fg = play.isTD ? theme.onPrimary : Color.WHITE;
+        tile.setBackground(UiTheme.roundedShape(this, bg, 16f, theme.glassRimStroke, 1f));
+        tile.addView(makeWatchText("+" + play.points, 17f, fg, true));
+        TextView nm = makeWatchText(play.label, 10.5f, fg, true);
+        nm.setSingleLine(true);
+        nm.setEllipsize(TextUtils.TruncateAt.END);
+        tile.addView(nm);
+        tile.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                recordWatchScore(highlightedSide, play.points, play.label, play.isTD);
+                activePage = PAGE_SCOREBUG;
+                renderCurrentFace();
+            }
+        });
+        UiTheme.attachSpringPress(tile);
+        return tile;
+    }
+
+    // =========================================================================
+    // FACE 3: CHAINS, ROTATING CROWN YARDAGE DIAL & QUARTERS
+    // =========================================================================
+    private View buildChainsAndCrownFace() {
+        LinearLayout col = makeCircularScrollColumn();
+        col.addView(buildFaceNavHeader("📏 Chains & Crown Dial"));
+        col.addView(spaceV(4));
+
+        TextView sit = makeWatchText(game.formatDownAndDistance(), 12.5f, GOLD_BG, true);
+        sit.setGravity(Gravity.CENTER);
+        col.addView(sit);
+
+        if (game.isInFlagNoRunZone()) {
+            TextView nrz = makeWatchText("⚠ FLAG NO-RUN ZONE", 10f, 0xFFFFE29A, true);
+            nrz.setGravity(Gravity.CENTER);
+            col.addView(nrz);
+        }
+
+        boolean crownYd = store.isCrownYardageMode();
+        col.addView(spaceV(4));
+        col.addView(makeWatchPill(
+                crownYd ? "👑 Crown: Dial ±1 Yd (ON)" : "👑 Crown: Scroll Page",
+                crownYd ? theme.primaryContainer : 0xCC1A222A,
+                crownYd ? theme.onPrimaryContainer : 0xFFAAB6C2,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        store.setCrownYardageMode(!store.isCrownYardageMode());
+                        haptics.crownTick();
+                        renderCurrentFace();
+                    }
+                }));
+        col.addView(spaceV(6));
+
+        // Quick Yardage Row: -5 | +5 | +10
+        LinearLayout ydRow = new LinearLayout(this);
+        ydRow.setOrientation(LinearLayout.HORIZONTAL);
+        int[] yds = {-5, 5, 10};
+        for (int i = 0; i < yds.length; i++) {
+            final int d = yds[i];
+            if (i > 0) ydRow.addView(spaceH(4));
+            ydRow.addView(makeWatchPill(
+                    (d > 0 ? "+" : "") + d + "y",
+                    d >= 10 ? theme.secondaryContainer : 0xCC1D2630,
+                    d >= 10 ? theme.onSecondaryContainer : Color.WHITE,
+                    11f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            applyYardageDelta(d);
+                        }
+                    }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        col.addView(ydRow);
+        col.addView(spaceV(5));
+
+        // 1st Down & Flip Ball
+        LinearLayout chainRow = new LinearLayout(this);
+        chainRow.setOrientation(LinearLayout.HORIZONTAL);
+        chainRow.addView(makeWatchPill("1st Down!", theme.primary, theme.onPrimary, 11f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        awardFirstDown();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        chainRow.addView(spaceH(5));
+        chainRow.addView(makeWatchPill("Flip Ball ⇄", 0xCC1D2630, Color.WHITE, 11f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        flipPossession();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(chainRow);
+        col.addView(spaceV(5));
+
+        // Next Quarter / Final Row
+        LinearLayout qtrRow = new LinearLayout(this);
+        qtrRow.setOrientation(LinearLayout.HORIZONTAL);
+        qtrRow.addView(makeWatchPill("Next " + game.getPeriodShortLabel(game.period + 1) + " ›",
+                0xCC1D2630, GOLD_BG, 11f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        advanceQuarterOrHalfAutomatically();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        qtrRow.addView(spaceH(5));
+        qtrRow.addView(makeWatchPill(
+                "final".equals(game.status) ? "Resume" : "Final",
+                "final".equals(game.status) ? theme.primary : 0xCC3B1820,
+                Color.WHITE,
+                11f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        pushWatchUndo();
+                        gameClockRunning = false;
+                        playClockRunning = false;
+                        game.status = "final".equals(game.status) ? "live" : "final";
+                        if ("final".equals(game.status)) haptics.expiredHorn();
+                        persistAndSync();
+                        renderCurrentFace();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(qtrRow);
+
+        return wrapInCircularScroll(col);
+    }
+
+    // =========================================================================
+    // FACE 4: TWO-WAY PIXEL PHONE SYNC (6-DIGIT PIN PAD), 19 RULEBOOKS & SETTINGS
+    // =========================================================================
+    private View buildSyncAndRulesFace() {
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        LinearLayout col = makeCircularScrollColumn();
+        col.addView(buildFaceNavHeader("⌚ Sync & Rulebook"));
+        col.addView(spaceV(5));
+
+        boolean syncOn = store.isSyncEnabled();
+        TextView pinTitle = makeWatchText("Phone Sync PIN: " + store.formatPin(), 12.5f, GOLD_BG, true);
+        pinTitle.setGravity(Gravity.CENTER);
+        col.addView(pinTitle);
+        col.addView(spaceV(4));
+
+        col.addView(makeWatchPill(
+                syncOn ? "✓ Two-Way Phone Sync: ON" : "Enable Two-Way Phone Sync",
+                syncOn ? 0xFF1F6E43 : theme.primary,
+                syncOn ? Color.WHITE : theme.onPrimary,
+                11f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        boolean next = !store.isSyncEnabled();
+                        store.setSyncEnabled(next);
+                        haptics.buttonClick();
+                        clockHandler.removeCallbacks(remotePollTick);
+                        if (next) {
+                            syncStatusBadge = "● SYNC " + store.formatPin();
+                            store.pushStateFromWatchAsync(game, gameClockRunning);
+                            clockHandler.postDelayed(remotePollTick, 1200L);
+                            toast("Sync ON! Match PIN " + store.formatPin() + " on Pixel phone.");
+                        } else {
+                            syncStatusBadge = "";
+                        }
+                        renderCurrentFace();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "🔢 Enter Phone 6-Digit PIN",
+                GOLD_BG,
+                GOLD_FG,
+                11f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showCircularPinPadDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        // 19 Rulebooks + 12 BAYFL Clubs Matchup Picker
+        col.addView(makeWatchPill(
+                "🏈 " + lvl.shortName + " ▾",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                11f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showWatchRulebookDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "🛡 Set BAYFL Club Teams",
+                0xCC1D2630,
+                Color.WHITE,
+                11f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showWatchBayflClubPickerDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        // Watch Hardware Toggles: Wake Lock, Speaker Whistle, Haptics
+        LinearLayout hwRow = new LinearLayout(this);
+        hwRow.setOrientation(LinearLayout.HORIZONTAL);
+        boolean awake = store.isKeepAwakeEnabled();
+        hwRow.addView(makeWatchPill(
+                awake ? "🔆 Awake" : "🔅 Auto",
+                awake ? theme.secondaryContainer : 0xCC1A222A,
+                awake ? theme.onSecondaryContainer : 0xFFAAB6C2,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        store.setKeepAwakeEnabled(!store.isKeepAwakeEnabled());
+                        applyKeepAwakeFlag();
+                        haptics.buttonClick();
+                        renderCurrentFace();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        hwRow.addView(spaceH(4));
+
+        boolean spk = haptics.isSpeakerEnabled();
+        hwRow.addView(makeWatchPill(
+                spk ? "🔊 Sound" : "🔇 Mute",
+                spk ? theme.secondaryContainer : 0xCC1A222A,
+                spk ? theme.onSecondaryContainer : 0xFFAAB6C2,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.setSpeakerEnabled(!haptics.isSpeakerEnabled());
+                        haptics.buttonClick();
+                        renderCurrentFace();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(hwRow);
+        col.addView(spaceV(5));
+
+        // New Game & Version Check
+        LinearLayout resetRow = new LinearLayout(this);
+        resetRow.setOrientation(LinearLayout.HORIZONTAL);
+        resetRow.addView(makeWatchPill("🔄 Reset", 0xCC3B1820, 0xFFFFD9DC, 10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        pushWatchUndo();
+                        gameClockRunning = false;
+                        playClockRunning = false;
+                        twoMinuteBuzzFiredThisHalf = false;
+                        game = GameState.createFresh(game.levelId);
+                        highlightedSide = game.possession;
+                        resetPlayClockForLevel(FootballRulesEngine.getLevelById(game.levelId));
+                        haptics.refereeWhistle();
+                        persistAndSync();
+                        activePage = PAGE_SCOREBUG;
+                        renderCurrentFace();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        resetRow.addView(spaceH(4));
+        resetRow.addView(makeWatchPill("✕ Exit", 0xCC1A222A, 0xFFAAB6C2, 10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        finish();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(resetRow);
+        col.addView(spaceV(5));
+
+        String verTxt = latestReleaseNote.isEmpty()
+                ? ("v" + getWatchVersionName() + " • Tap to check update")
+                : latestReleaseNote;
+        TextView verChip = makeWatchText(verTxt, 9.5f, 0xFFAAB6C2, false);
+        verChip.setGravity(Gravity.CENTER);
+        verChip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                latestReleaseNote = "Checking GitHub Releases...";
+                renderCurrentFace();
+                store.checkLatestWatchReleaseAsync(
+                        getWatchVersionName(),
+                        new WatchSyncAndStorage.ReleaseCheckListener() {
+                            @Override
+                            public void onReleaseResult(
+                                    String latestTag, boolean isNewer, String message) {
+                                latestReleaseNote = message;
+                                if (!isFinishing() && activePage == PAGE_SYNC) {
+                                    renderCurrentFace();
+                                }
+                            }
+                        });
+            }
+        });
+        col.addView(verChip);
+
+        return wrapInCircularScroll(col);
+    }
+
+    // =========================================================================
+    // CIRCULAR 6-DIGIT WRIST PIN PAD, 19-RULEBOOK PICKER & BAYFL CLUB LOADER
+    // =========================================================================
+    private void showCircularPinPadDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        int pad = computeCircularSafePad();
+
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(pad, pad, pad, pad);
+
+        final StringBuilder entered = new StringBuilder();
+        final TextView readout = makeWatchText("_ _ _ - _ _ _", 16f, GOLD_BG, true);
+        readout.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        readout.setGravity(Gravity.CENTER);
+        box.addView(readout);
+        box.addView(spaceV(5));
+
+        final Runnable updateReadout = new Runnable() {
+            @Override
+            public void run() {
+                StringBuilder disp = new StringBuilder();
+                for (int i = 0; i < 6; i++) {
+                    if (i == 3) disp.append("-");
+                    disp.append(i < entered.length() ? entered.charAt(i) : '_');
+                }
+                readout.setText(disp.toString());
+            }
+        };
+
+        String[][] rows = {
+            {"1", "2", "3"},
+            {"4", "5", "6"},
+            {"7", "8", "9"},
+            {"⌫", "0", "✓"}
+        };
+        for (int r = 0; r < rows.length; r++) {
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER);
+            for (int c = 0; c < 3; c++) {
+                final String key = rows[r][c];
+                if (c > 0) line.addView(spaceH(4));
+                int bg = "✓".equals(key) ? 0xFF1F6E43 : ("⌫".equals(key) ? 0xCC3B1820 : 0xCC1E2730);
+                TextView kBtn = makeWatchPill(key, bg, Color.WHITE, 13f, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        if ("⌫".equals(key)) {
+                            if (entered.length() > 0) {
+                                entered.deleteCharAt(entered.length() - 1);
+                                updateReadout.run();
+                            } else {
+                                dlg.dismiss();
+                            }
+                        } else if ("✓".equals(key)) {
+                            if (entered.length() == 6 && store.setSyncPin(entered.toString())) {
+                                store.setSyncEnabled(true);
+                                syncStatusBadge = "● SYNC " + store.formatPin();
+                                clockHandler.removeCallbacks(remotePollTick);
+                                clockHandler.post(remotePollTick);
+                                dlg.dismiss();
+                                toast("Paired PIN " + store.formatPin());
+                                activePage = PAGE_SCOREBUG;
+                                renderCurrentFace();
+                            } else {
+                                toast("Enter 6 digits");
+                            }
+                        } else if (entered.length() < 6) {
+                            entered.append(key);
+                            updateReadout.run();
+                            if (entered.length() == 6 && store.setSyncPin(entered.toString())) {
+                                store.setSyncEnabled(true);
+                                syncStatusBadge = "● SYNC " + store.formatPin();
+                                clockHandler.removeCallbacks(remotePollTick);
+                                clockHandler.post(remotePollTick);
+                                dlg.dismiss();
+                                toast("Paired PIN " + store.formatPin());
+                                activePage = PAGE_SCOREBUG;
+                                renderCurrentFace();
+                            }
+                        }
+                    }
+                });
+                line.addView(kBtn, new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            }
+            box.addView(line);
+            if (r < rows.length - 1) box.addView(spaceV(3));
+        }
+
+        root.addView(box, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        dlg.setContentView(root);
+        dlg.show();
+    }
+
+    private void showWatchRulebookDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        LinearLayout col = makeCircularScrollColumn();
+        col.addView(makeWatchPill("‹ Back", 0xCC1E2730, Color.WHITE, 11f, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dlg.dismiss();
+            }
+        }));
+        col.addView(spaceV(5));
+
+        for (final FootballRulesEngine.LevelSpec spec : FootballRulesEngine.getAllLevels()) {
+            boolean sel = spec.id.equals(game.levelId);
+            col.addView(makeWatchPill(
+                    (sel ? "✓ " : "") + spec.shortName,
+                    sel ? theme.primary : 0xCC19212A,
+                    sel ? theme.onPrimary : Color.WHITE,
+                    11f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            pushWatchUndo();
+                            gameClockRunning = false;
+                            playClockRunning = false;
+                            game.levelId = spec.id;
+                            game.totalPeriods = spec.totalPeriods;
+                            game.periodMinutes = spec.periodMinutes;
+                            game.clockSeconds = spec.periodMinutes * 60;
+                            game.fieldLength = spec.fieldLength;
+                            game.awayTimeouts = spec.timeoutsPerHalf;
+                            game.homeTimeouts = spec.timeoutsPerHalf;
+                            game.spotNewDrive(game.possession);
+                            resetPlayClockForLevel(spec);
+                            haptics.buttonClick();
+                            persistAndSync();
+                            dlg.dismiss();
+                            renderCurrentFace();
+                        }
+                    }));
+            col.addView(spaceV(4));
+        }
+
+        ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    private void showWatchBayflClubPickerDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        LinearLayout col = makeCircularScrollColumn();
+        final boolean[] pickHome = {false};
+
+        final TextView modeBtn = makeWatchPill(
+                "Picking: AWAY Team (Tap to switch)",
+                theme.primary,
+                theme.onPrimary,
+                10.5f,
+                null);
+        modeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pickHome[0] = !pickHome[0];
+                modeBtn.setText(pickHome[0]
+                        ? "Picking: HOME Team (Tap to switch)"
+                        : "Picking: AWAY Team (Tap to switch)");
+                haptics.buttonClick();
+            }
+        });
+        col.addView(modeBtn);
+        col.addView(spaceV(5));
+
+        for (final BayflLeagueManager.BayflClub club : BayflLeagueManager.loadClubs(this)) {
+            if (!club.active) continue;
+            int cColor = GameState.safeParseColor(club.primaryHex, 0xFF1B5E3A);
+            col.addView(makeWatchPill(
+                    club.organization + " " + club.mascot,
+                    UiTheme.withAlpha(cColor, 175),
+                    Color.WHITE,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            pushWatchUndo();
+                            if (pickHome[0]) {
+                                game.homeName = club.mascot.isEmpty() ? club.organization : club.mascot;
+                                game.homeColorHex = club.primaryHex;
+                                highlightedSide = "home";
+                                dlg.dismiss();
+                            } else {
+                                game.awayName = club.mascot.isEmpty() ? club.organization : club.mascot;
+                                game.awayColorHex = club.primaryHex;
+                                pickHome[0] = true;
+                                modeBtn.setText("Now Pick: HOME Team");
+                            }
+                            haptics.buttonClick();
+                            persistAndSync();
+                            renderCurrentFace();
+                        }
+                    }));
+            col.addView(spaceV(4));
+        }
+
+        col.addView(makeWatchPill("Done", 0xCC1E2730, Color.WHITE, 11f, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dlg.dismiss();
+            }
+        }));
+
+        ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // GAMEDAY ENGINE: CLOCKS, SCORING, PAT, CHAINS, UNDO & LIVE TWO-WAY SYNC
+    // =========================================================================
+    private void toggleWatchGameClock() {
+        if ("final".equals(game.status)) return;
+        gameClockRunning = !gameClockRunning;
+        haptics.refereeWhistle();
+        clockHandler.removeCallbacks(gameClockTick);
+        if (gameClockRunning) {
+            if (game.clockSeconds <= 0) {
+                game.clockSeconds = game.periodMinutes * 60;
+            }
+            clockHandler.postDelayed(gameClockTick, 1000L);
+        } else {
+            playClockRunning = false;
+            clockHandler.removeCallbacks(playClockTick);
+        }
+        persistAndSync();
+        updateLiveClocksAndRingOnly();
+    }
+
+    private void toggleOrResetWatchPlayClock() {
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        if (playClockRunning) {
+            // 1-tap reset & restart for fast between-snap referee rhythm!
+            resetPlayClockForLevel(lvl);
+            playClockRunning = true;
+            lastPlayBuzzSecond = -1;
+            haptics.buttonClick();
+            clockHandler.removeCallbacks(playClockTick);
+            clockHandler.postDelayed(playClockTick, 100L);
+        } else {
+            if (playClockTenths <= 0) {
+                resetPlayClockForLevel(lvl);
+            }
+            playClockRunning = true;
+            lastPlayBuzzSecond = -1;
+            haptics.buttonClick();
+            clockHandler.removeCallbacks(playClockTick);
+            clockHandler.postDelayed(playClockTick, 100L);
+        }
+        updateLiveClocksAndRingOnly();
+    }
+
+    private void resetPlayClockForLevel(FootballRulesEngine.LevelSpec lvl) {
+        playClockRunning = false;
+        clockHandler.removeCallbacks(playClockTick);
+        lastPlayBuzzSecond = -1;
+        if (lvl != null && !lvl.clockPresets.isEmpty()) {
+            FootballRulesEngine.ClockPreset p = lvl.clockPresets.get(0);
+            playClockTenths = p.seconds * 10;
+            playClockMaxTenths = Math.max(10, playClockTenths);
+            playClockShowTenths = p.tenths;
+            playClockLabel = p.label.split(" ")[0].toUpperCase(Locale.US);
+        } else {
+            playClockTenths = 250;
+            playClockMaxTenths = 250;
+            playClockShowTenths = false;
+            playClockLabel = "PLAY";
+        }
+    }
+
+    private void recordWatchScore(String side, int pts, String label, boolean isTd) {
+        pushWatchUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        int pIdx = Math.max(0, game.period - 1);
+        game.ensurePeriodIndex(pIdx);
+
+        if ("home".equals(side)) {
+            game.homeScore += pts;
+            game.homePeriodScores.set(pIdx, game.homePeriodScores.get(pIdx) + pts);
+        } else {
+            game.awayScore += pts;
+            game.awayPeriodScores.set(pIdx, game.awayPeriodScores.get(pIdx) + pts);
+        }
+
+        String teamName = "home".equals(side) ? game.homeName : game.awayName;
+        game.plays.add(0, new GameState.PlayEntry(
+                game.getPeriodShortLabel(game.period),
+                GameState.formatClock(game.clockSeconds),
+                side,
+                teamName,
+                pts,
+                label + " (⌚)",
+                "",
+                game.awayScore,
+                game.homeScore));
+
+        gameClockRunning = false;
+        playClockRunning = false;
+        clockHandler.removeCallbacks(gameClockTick);
+        clockHandler.removeCallbacks(playClockTick);
+
+        if (isTd && !lvl.patChoices.isEmpty()) {
+            game.pendingPatSide = side;
+        } else {
+            game.pendingPatSide = null;
+            String receiver = "away".equals(side) ? "home" : "away";
+            game.spotNewDrive(receiver);
+            highlightedSide = receiver;
+        }
+
+        resetPlayClockForLevel(lvl);
+        if (isTd) {
+            haptics.touchdownCelebration();
+        } else {
+            haptics.refereeWhistle();
+        }
+        persistAndSync();
+        renderCurrentFace();
+    }
+
+    private void applyWatchPatChoice(String side, FootballRulesEngine.PatChoice choice) {
+        pushWatchUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        int pIdx = Math.max(0, game.period - 1);
+        game.ensurePeriodIndex(pIdx);
+
+        if (choice.points > 0) {
+            if ("home".equals(side)) {
+                game.homeScore += choice.points;
+                game.homePeriodScores.set(pIdx, game.homePeriodScores.get(pIdx) + choice.points);
+            } else {
+                game.awayScore += choice.points;
+                game.awayPeriodScores.set(pIdx, game.awayPeriodScores.get(pIdx) + choice.points);
+            }
+        }
+        String teamName = "home".equals(side) ? game.homeName : game.awayName;
+        game.plays.add(0, new GameState.PlayEntry(
+                game.getPeriodShortLabel(game.period),
+                GameState.formatClock(game.clockSeconds),
+                side,
+                teamName,
+                choice.points,
+                choice.label + " (⌚)",
+                "",
+                game.awayScore,
+                game.homeScore));
+
+        game.pendingPatSide = null;
+        String nextReceiver = "away".equals(side) ? "home" : "away";
+        game.spotNewDrive(nextReceiver);
+        highlightedSide = nextReceiver;
+        resetPlayClockForLevel(lvl);
+        haptics.buttonClick();
+        persistAndSync();
+        renderCurrentFace();
+    }
+
+    private void advanceNextDown() {
+        pushWatchUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        if (game.down < 4) {
+            game.down++;
+            haptics.buttonClick();
+        } else {
+            game.possession = "away".equals(game.possession) ? "home" : "away";
+            highlightedSide = game.possession;
+            game.down = 1;
+            game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+            haptics.refereeWhistle();
+            toast("Turnover on Downs!");
+        }
+        resetPlayClockForLevel(lvl);
+        persistAndSync();
+        renderCurrentFace();
+    }
+
+    private void awardFirstDown() {
+        pushWatchUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        game.down = 1;
+        game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+        resetPlayClockForLevel(lvl);
+        haptics.refereeWhistle();
+        persistAndSync();
+        renderCurrentFace();
+    }
+
+    private void flipPossession() {
+        pushWatchUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        game.possession = "away".equals(game.possession) ? "home" : "away";
+        highlightedSide = game.possession;
+        game.down = 1;
+        game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+        resetPlayClockForLevel(lvl);
+        haptics.refereeWhistle();
+        persistAndSync();
+        renderCurrentFace();
+    }
+
+    private void applyYardageDelta(int deltaYards) {
+        pushWatchUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        int dir = "away".equals(game.possession) ? 1 : -1;
+        int nextSpot = game.ballOn + (dir * deltaYards);
+
+        // Endzone Touchdown check!
+        if (("away".equals(game.possession) && nextSpot >= game.fieldLength)
+                || ("home".equals(game.possession) && nextSpot <= 0)) {
+            recordWatchScore(game.possession, 6, "Touchdown (" + (deltaYards > 0 ? "+" : "") + deltaYards + "y)", true);
+            activePage = PAGE_SCOREBUG;
+            renderCurrentFace();
+            return;
+        }
+        // Own-Endzone Safety check!
+        if (("away".equals(game.possession) && nextSpot <= 0)
+                || ("home".equals(game.possession) && nextSpot >= game.fieldLength)) {
+            String defSide = "away".equals(game.possession) ? "home" : "away";
+            recordWatchScore(defSide, 2, "Safety", false);
+            activePage = PAGE_SCOREBUG;
+            renderCurrentFace();
+            return;
+        }
+
+        game.ballOn = Math.max(1, Math.min(game.fieldLength - 1, nextSpot));
+        if (deltaYards >= game.yardsToGo) {
+            game.down = 1;
+            game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+            haptics.refereeWhistle();
+        } else {
+            game.yardsToGo = Math.max(1, game.yardsToGo - deltaYards);
+            if (Math.abs(deltaYards) >= 3) {
+                if (game.down < 4) {
+                    game.down++;
+                } else {
+                    game.possession = "away".equals(game.possession) ? "home" : "away";
+                    highlightedSide = game.possession;
+                    game.down = 1;
+                    game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+                }
+            }
+        }
+        persistAndSync();
+        renderCurrentFace();
+    }
+
+    private void advanceQuarterOrHalfAutomatically() {
+        pushWatchUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        gameClockRunning = false;
+        playClockRunning = false;
+        twoMinuteBuzzFiredThisHalf = false;
+
+        if (game.period < game.totalPeriods) {
+            game.period++;
+            game.ensurePeriodIndex(game.period - 1);
+            game.clockSeconds = game.periodMinutes * 60;
+            boolean startSecondHalf = (game.totalPeriods == 4 && game.period == 3)
+                    || (game.totalPeriods == 2 && game.period == 2);
+            if (startSecondHalf) {
+                game.awayTimeouts = lvl.timeoutsPerHalf;
+                game.homeTimeouts = lvl.timeoutsPerHalf;
+                String rec2H = game.getSecondHalfReceiver();
+                game.spotNewDrive(rec2H);
+                highlightedSide = rec2H;
+            }
+            toast("Start of " + game.getPeriodFullLabel());
+        } else if (game.awayScore == game.homeScore) {
+            game.period++;
+            game.ensurePeriodIndex(game.period - 1);
+            game.clockSeconds = 0;
+            toast("Overtime!");
+        } else {
+            game.status = "final";
+            toast("FINAL: " + game.awayName + " " + game.awayScore + " - " + game.homeScore + " " + game.homeName);
+        }
+        resetPlayClockForLevel(lvl);
+        persistAndSync();
+        renderCurrentFace();
+    }
+
+    private void pushWatchUndo() {
+        if (undoStack.size() >= 18) {
+            undoStack.removeLast();
+        }
+        undoStack.addFirst(game.toJsonString());
+    }
+
+    private void undoWatchPlay() {
+        if (undoStack.isEmpty()) return;
+        gameClockRunning = false;
+        playClockRunning = false;
+        game = GameState.fromJsonString(undoStack.removeFirst());
+        haptics.buttonClick();
+        persistAndSync();
+        renderCurrentFace();
+    }
+
+    private void persistAndSync() {
+        store.saveGameLocally(game);
+        if (!applyingRemoteSync && store.isSyncEnabled()) {
+            store.pushStateFromWatchAsync(game, gameClockRunning);
+        }
+    }
+
+    private void updateLiveClocksAndRingOnly() {
+        if (tvLiveGameClock != null) {
+            tvLiveGameClock.setText(GameState.formatClock(game.clockSeconds));
+            tvLiveGameClock.setTextColor(gameClockRunning ? 0xFF5CE085 : GOLD_BG);
+        }
+        if (tvLivePlayClock != null) {
+            tvLivePlayClock.setText(formatWatchPlayClockButton());
+            tvLivePlayClock.setTextColor(playClockRunning ? 0xFF5CE085 : 0xFFFFB77C);
+        }
+        if (ringView != null) {
+            int maxGameSec = Math.max(60, game.periodMinutes * 60);
+            float gameFrac = "final".equals(game.status)
+                    ? 1f
+                    : (game.clockSeconds / (float) maxGameSec);
+            float playFrac = playClockTenths / (float) Math.max(10, playClockMaxTenths);
+            boolean twoMin = game.clockSeconds > 0 && game.clockSeconds <= 120;
+            boolean playUrgent = playClockRunning && playClockTenths <= 50;
+            ringView.updateWatchState(
+                    getHighlightedTeamColor(),
+                    gameFrac,
+                    gameClockRunning,
+                    twoMin,
+                    playFrac,
+                    playClockRunning,
+                    playUrgent,
+                    activePage);
+        }
+    }
+
+    // =========================================================================
+    // CIRCULAR WATCH UI HELPERS
+    // =========================================================================
+    private LinearLayout makeCircularScrollColumn() {
+        int safePad = computeCircularSafePad();
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding(safePad + dp(4), safePad + dp(8), safePad + dp(4), safePad + dp(24));
+        return col;
+    }
+
+    private ScrollView wrapInCircularScroll(LinearLayout col) {
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setClipToPadding(false);
+        sv.addView(col, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        activeScrollView = sv;
+        return sv;
+    }
+
+    private View buildFaceNavHeader(String title) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        TextView back = makeWatchText("‹ Bug", 10.5f, GOLD_BG, true);
+        back.setPadding(dp(7), dp(3), dp(7), dp(3));
+        back.setBackground(UiTheme.roundedShape(this, 0x33FFFFFF, 999f, 0, 0f));
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                switchToPage(PAGE_SCOREBUG);
+            }
+        });
+        row.addView(back);
+        row.addView(spaceH(5));
+        TextView tv = makeWatchText(title, 11f, Color.WHITE, true);
+        tv.setSingleLine(true);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
+        row.addView(tv);
+        return row;
+    }
+
+    private TextView makeWatchPill(
+            String text, int bg, int fg, float sp, View.OnClickListener onClick) {
+        TextView tv = makeWatchText(text, sp, fg, true);
+        tv.setGravity(Gravity.CENTER);
+        tv.setSingleLine(true);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
+        tv.setMinHeight(dp(34));
+        tv.setPadding(dp(8), dp(6), dp(8), dp(6));
+        tv.setBackground(UiTheme.roundedShape(this, bg, 999f, 0x28FFFFFF, 1f));
+        if (onClick != null) {
+            tv.setOnClickListener(onClick);
+        }
+        UiTheme.attachSpringPress(tv);
+        return tv;
+    }
+
+    private TextView makeWatchText(String text, float sp, int color, boolean bold) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(color);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        if (bold) {
+            tv.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        }
+        return tv;
+    }
+
+    private String formatWatchPlayClockButton() {
+        String val = playClockShowTenths
+                ? String.format(Locale.US, "%.1fs", Math.max(0, playClockTenths) / 10.0)
+                : ((int) Math.ceil(Math.max(0, playClockTenths) / 10.0) + "s");
+        return (playClockRunning ? "↺ " : "▶ ") + val;
+    }
+
+    private String shortDownAndSpot() {
+        if ("final".equals(game.status)) return "FINAL";
+        if ("halftime".equals(game.status)) return "HALF";
+        String d = ordinalDown(game.down);
+        int distToGoal = "away".equals(game.possession)
+                ? (game.fieldLength - game.ballOn)
+                : game.ballOn;
+        String toGo = game.yardsToGo >= distToGoal ? "G" : String.valueOf(game.yardsToGo);
+        int mid = game.fieldLength / 2;
+        int dispYd = game.ballOn <= mid ? game.ballOn : (game.fieldLength - game.ballOn);
+        return d + "&" + toGo + " • " + dispYd + "y";
+    }
+
+    private static String ordinalDown(int d) {
+        return d == 1 ? "1st" : d == 2 ? "2nd" : d == 3 ? "3rd" : "4th";
+    }
+
+    private static String abbreviateTeam(String name) {
+        if (name == null) return "TEAM";
+        String clean = name.trim().toUpperCase(Locale.US);
+        if (clean.isEmpty()) return "TEAM";
+        String[] parts = clean.split("\\s+");
+        String last = parts[parts.length - 1];
+        return last.length() <= 4 ? last : last.substring(0, 4);
+    }
+
+    private String getWatchVersionName() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.versionName != null ? pi.versionName : "3.7.0";
+        } catch (Exception e) {
+            return "3.7.0";
+        }
+    }
+
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    private View spaceV(int dpVal) {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(1, dp(dpVal)));
+        return v;
+    }
+
+    private View spaceH(int dpVal) {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(dpVal), 1));
+        return v;
+    }
+
+    private int dp(float val) {
+        return UiTheme.dp(this, val);
+    }
+}

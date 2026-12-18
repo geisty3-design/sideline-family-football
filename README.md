@@ -3,13 +3,19 @@
 **Sideline Family** is a full-featured American Football scorekeeper, official rulebook & penalty enforcer, live NFL & NCAA (D1–D3) roster importer, and **Android 18** native Google Pixel app designed for families from Saturday morning Youth Flag Football all the way up to Sunday Pro NFL.
 
 - **Live Web App:** https://sideline-family.cloud.run *(also active at https://sideline-family-football-160011858577.us-east1.run.app)*
-- **Google Pixel Installer (`v3.6.0` Dynamic Team Coloring + Spacious Android 18 UI + Highlight Cam + PA + Watch + OTA):** https://sideline-family.cloud.run/?install=pixel
-- **GitHub Releases (`SidelineFamily-Pixel.apk`):** https://github.com/geisty3-design/sideline-family-football/releases
+- **Google Pixel & Pixel Watch 4 Installer (`v3.7.0` Standalone Pixel Watch 4 App + Two-Way Sync + OTA):** https://sideline-family.cloud.run/?install=pixel
+- **Direct Pixel Watch 4 APK (`SidelineFamily-PixelWatch4.apk`):** https://sideline-family.cloud.run/downloads/SidelineFamily-PixelWatch4.apk
+- **GitHub Releases (`SidelineFamily-Pixel.apk` & `SidelineFamily-PixelWatch4.apk`):** https://github.com/geisty3-design/sideline-family-football/releases
 
 ---
 
 ## Features
 
+- **Standalone Native Google Pixel Watch 4 Wear OS App & Two-Way Live Sync (`v3.7.0` — `android-watch/`, `/api/watch-sync`):**
+  - **⌚ True Standalone Wear OS Smartwatch App (`SidelineFamily-PixelWatch4.apk`, `com.sidelinefamily.football.watch`):** Built natively for the **Google Pixel Watch 4** (`41mm` & `45mm` curved Actua AMOLED dome display) with `<uses-feature android:name="android.hardware.type.watch" />` and `com.google.android.wearable.standalone = true`—runs 100% independently in your watch app launcher even when your phone is zipped inside your bag!
+  - **👑 360° Chronograph Dual-Clock Bezel & Rotating Crown Control (`WatchRingOverlayView.java`, `WatchMainActivity.java`):** True-black `#000000` battery-saving OLED dial with 60 bezel ticks, outer 360° Game Clock arc + inner 360° Play/7s Flag Pass Clock arc, Dynamic Highlighted-Team Coloring, horizontal 4-face swipe (`Scorebug` ↔ `Score` ↔ `Chains` ↔ `Sync & Rules`), and **Pixel Watch 4 Rotating Crown** support (cycles faces on Scorebug, dials `±1 yd` live on Chains with micro-haptic clicks, and scrolls rulebooks).
+  - **📳 Eyes-Free Referee Haptic Countdowns & Built-In Watch Speaker Whistle (`WatchSoundAndHaptics.java`):** Pulses your wrist at `10s`, `5s`, `4s`, `3s`, `2s`, `1s`, and `0s` horn on the Play / 7s Flag Pass timer + `2:00` Warning so you never have to take your eyes off the quarterback.
+  - **🔗 Two-Way 6-Digit PIN Live Sync (`WatchSyncAndStorage.java`, `SidelineSafetyAndCastManager.java`):** Pair your Pixel Watch 4 with your Pixel Phone (or Web App) using a simple 6-digit numeric PIN (`0–9` circular wrist keypad)—tapping `+6 TD` or `Start Clock` on your **Pixel Watch 4** updates your **Pixel Phone**, **Family Bleacher QR Cast**, and **Bluetooth Tailgate PA Speaker** live!
 - **Dynamic Highlighted-Team Coloring & Spacious Flagship Android 18 Layout (`v3.6.0` — Native Pixel & Web):**
   - **🎨 Live Highlighted-Team Color Palette (`UiTheme.java`, `AmbientMeshView.java`, `src/main.js`):** Tap either team's Scorebug card, possession badge, or the `Away / Home` scoring selector to highlight that team—dynamically deriving WCAG-contrast-safe Material 3 Expressive accents (`primary`, `primaryContainer`, `onPrimary`, `secondary`, Touchdown tiles, active navigation pill, Scorebug glow ring, and dominant multi-stop ambient mesh lighting) from the **highlighted team's jersey color** in both Daylight and OLED Night modes!
   - **🧰 Decluttered Header, Categorized Sideline Toolbox & Airy Spacing:** Replaces dense horizontal chip ribbons with a sleek **19-Rulebook Picker Drawer/Sheet**, a crisp **4–5 primary gameday action bar** (`🎙 Voice`, `🎥 Highlight Cam`, `🧰 Sideline Tools`, `Save`), a 3-section categorized **Sideline Toolbox** (*Gameday & Clocks*, *Broadcast, PA & Pixel Watch*, *League, Weather, Playoffs & Rosters*), and expanded padding & vertical rhythm across every card.

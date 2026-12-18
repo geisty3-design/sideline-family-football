@@ -5,9 +5,11 @@ node_modules/
 
 # Android build intermediates & private signing keystores
 android-pixel/build/
+android-watch/build/
 android-pixel/keystore/
 *.jks
 *.keystore
+*.idsig
 
 # OS & editor files
 .DS_Store

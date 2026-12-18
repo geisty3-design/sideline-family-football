@@ -434,6 +434,165 @@ public final class SidelineSafetyAndCastManager {
         });
     }
 
+    // --- Two-Way Standalone Pixel Watch 4 Live Sync (6-Digit PIN) ---
+    private static final String KEY_WATCH_PIN = "pixel_watch4_sync_pin";
+    private static final String KEY_WATCH_SYNC_ENABLED = "pixel_watch4_sync_enabled";
+
+    public interface WatchRemoteUpdateListener {
+        void onRemoteWatchState(GameState remoteGame, boolean remoteClockRunning, String remoteSource, int seq);
+    }
+
+    private volatile int lastAppliedWatchSeq = 0;
+    private volatile boolean watchPushInFlight = false;
+    private volatile boolean watchPollInFlight = false;
+    private volatile String pendingWatchPushJson = null;
+    private volatile boolean pendingWatchClockRunning = false;
+
+    public String getWatchSyncPin() {
+        String pin = prefs.getString(KEY_WATCH_PIN, "");
+        if (pin == null || !pin.matches("[0-9]{6}")) {
+            return regenerateWatchSyncPin();
+        }
+        return pin;
+    }
+
+    public String formatWatchSyncPinDisplay() {
+        String pin = getWatchSyncPin();
+        return pin.substring(0, 3) + "-" + pin.substring(3);
+    }
+
+    public String regenerateWatchSyncPin() {
+        Random rng = new Random();
+        int val = 100000 + rng.nextInt(900000);
+        String pin = String.valueOf(val);
+        prefs.edit().putString(KEY_WATCH_PIN, pin).apply();
+        lastAppliedWatchSeq = 0;
+        return pin;
+    }
+
+    public boolean setWatchSyncPin(String rawInput) {
+        if (rawInput == null) return false;
+        String digits = rawInput.replaceAll("[^0-9]", "");
+        if (digits.length() != 6) return false;
+        prefs.edit().putString(KEY_WATCH_PIN, digits).apply();
+        lastAppliedWatchSeq = 0;
+        return true;
+    }
+
+    public boolean isWatchSyncEnabled() {
+        return prefs.getBoolean(KEY_WATCH_SYNC_ENABLED, false);
+    }
+
+    public void setWatchSyncEnabled(boolean enabled, GameState currentState, boolean clockRunning) {
+        prefs.edit().putBoolean(KEY_WATCH_SYNC_ENABLED, enabled).apply();
+        if (enabled && currentState != null) {
+            pushWatchSyncStateAsync(currentState, clockRunning);
+        }
+    }
+
+    public void pushWatchSyncStateAsync(GameState g, boolean clockRunning) {
+        if (!isWatchSyncEnabled() || g == null) return;
+        pendingWatchPushJson = g.toJsonString();
+        pendingWatchClockRunning = clockRunning;
+        flushPendingWatchPush();
+    }
+
+    private void flushPendingWatchPush() {
+        if (!isWatchSyncEnabled() || watchPushInFlight) return;
+        final String jsonStr = pendingWatchPushJson;
+        if (jsonStr == null || jsonStr.isEmpty()) return;
+        final boolean running = pendingWatchClockRunning;
+        pendingWatchPushJson = null;
+        watchPushInFlight = true;
+        final String pin = getWatchSyncPin();
+
+        ioPool.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    JSONObject body = new JSONObject();
+                    body.put("pin", pin);
+                    body.put("source", "phone");
+                    body.put("clockRunning", running);
+                    body.put("gameState", new JSONObject(jsonStr));
+
+                    URL url = new URL(CLOUD_BASE_URL + "/api/watch-sync");
+                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setConnectTimeout(4500);
+                    conn.setReadTimeout(4500);
+                    conn.setDoOutput(true);
+                    conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                    byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(bytes);
+                    }
+                    int code = conn.getResponseCode();
+                    if (code >= 200 && code < 300) {
+                        StringBuilder sb = new StringBuilder();
+                        try (BufferedReader br = new BufferedReader(
+                                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = br.readLine()) != null) sb.append(line);
+                        }
+                        JSONObject resp = new JSONObject(sb.toString());
+                        int seq = resp.optInt("seq", 0);
+                        if (seq > lastAppliedWatchSeq) {
+                            lastAppliedWatchSeq = seq;
+                        }
+                    }
+                    conn.disconnect();
+                } catch (Exception ignored) {
+                } finally {
+                    watchPushInFlight = false;
+                    if (pendingWatchPushJson != null) {
+                        mainHandler.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                flushPendingWatchPush();
+                            }
+                        });
+                    }
+                }
+            }
+        });
+    }
+
+    public void pollWatchSyncOnceAsync(final WatchRemoteUpdateListener listener) {
+        if (!isWatchSyncEnabled() || watchPollInFlight || watchPushInFlight) return;
+        watchPollInFlight = true;
+        final String pin = getWatchSyncPin();
+        ioPool.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    JSONObject resp = httpGetJson(CLOUD_BASE_URL + "/api/watch-sync?pin=" + pin, 4500);
+                    final int seq = resp.optInt("seq", 0);
+                    final String source = resp.optString("source", "");
+                    final boolean remoteClock = resp.optBoolean("clockRunning", false);
+                    JSONObject gsObj = resp.optJSONObject("gameState");
+                    if (gsObj != null && seq > lastAppliedWatchSeq) {
+                        lastAppliedWatchSeq = seq;
+                        if (!"phone".equals(source)) {
+                            final GameState parsed = GameState.fromJsonString(gsObj.toString());
+                            mainHandler.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (listener != null) {
+                                        listener.onRemoteWatchState(parsed, remoteClock, source, seq);
+                                    }
+                                }
+                            });
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    watchPollInFlight = false;
+                }
+            }
+        });
+    }
+
     private static JSONObject httpGetJson(String urlStr, int timeoutMs) throws Exception {
         URL url = new URL(urlStr);
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();

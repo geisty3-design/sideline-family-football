@@ -27,7 +27,7 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Prepare Signed Pixel Release APK
+      - name: Prepare Signed Pixel Phone & Pixel Watch 4 Release APKs
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -39,9 +39,10 @@ jobs:
             SIDELINE_KEYSTORE_PASS="$KEYSTORE_PASS" bash android-pixel/build_pixel_apk.sh
           fi
           cp public/downloads/SidelineFamily-Pixel.apk SidelineFamily-Pixel.apk
-          ls -lh SidelineFamily-Pixel.apk
+          cp public/downloads/SidelineFamily-PixelWatch4.apk SidelineFamily-PixelWatch4.apk
+          ls -lh SidelineFamily-Pixel.apk SidelineFamily-PixelWatch4.apk
 
-      - name: Publish GitHub Release Asset for In-App OTA Auto-Updater
+      - name: Publish GitHub Release Assets for In-App OTA Auto-Updater & Pixel Watch 4
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag_name }}
@@ -49,3 +50,4 @@ jobs:
           generate_release_notes: true
           files: |
             SidelineFamily-Pixel.apk
+            SidelineFamily-PixelWatch4.apk

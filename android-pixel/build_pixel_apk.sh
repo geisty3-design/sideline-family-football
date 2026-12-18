@@ -214,3 +214,7 @@ EOF
 echo "APK successfully compiled, aligned, and signed: ${FINAL_APK}"
 ls -lh "${FINAL_APK}"
 echo "Digital Asset Links SHA-256: ${SHA256_COLON}"
+
+if [ -f "${ROOT_DIR}/android-watch/build_watch_apk.sh" ]; then
+  SIDELINE_KEYSTORE_PASS="${KEYSTORE_PASS}" bash "${ROOT_DIR}/android-watch/build_watch_apk.sh"
+fi

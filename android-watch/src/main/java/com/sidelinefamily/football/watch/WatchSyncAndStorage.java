@@ -1,0 +1,357 @@
+package com.sidelinefamily.football.watch;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import com.sidelinefamily.football.GameState;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
+
+/**
+ * Offline On-Watch Persistence + Two-Way Live Sync Client (Pixel Watch 4 <-> Pixel Phone <-> Web)
+ * via 6-digit numeric PIN on /api/watch-sync, with automatic offline queueing when away from Wi-Fi/LTE.
+ */
+public final class WatchSyncAndStorage {
+
+    private static final String PREFS = "sideline_pixel_watch4_store_v1";
+    private static final String KEY_ACTIVE_GAME_JSON = "active_watch_game_json";
+    private static final String KEY_SYNC_PIN = "watch_sync_pin_6";
+    private static final String KEY_SYNC_ENABLED = "watch_sync_enabled";
+    private static final String KEY_KEEP_AWAKE = "watch_keep_awake";
+    private static final String KEY_CROWN_YARD_MODE = "watch_crown_yard_mode";
+
+    public static final String CLOUD_BASE_URL = "https://sideline-family.cloud.run";
+    public static final String GITHUB_REPO = "geisty3-design/sideline-family-football";
+
+    public interface RemoteSyncListener {
+        void onRemoteGameArrived(GameState remoteGame, boolean remoteClockRunning, String source, int seq);
+        void onSyncStatusChanged(boolean online, String badgeText);
+    }
+
+    public interface ReleaseCheckListener {
+        void onReleaseResult(String latestTag, boolean isNewer, String message);
+    }
+
+    private final SharedPreferences prefs;
+    private final ExecutorService ioPool = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private volatile int lastSeenSeq = 0;
+    private volatile boolean pushInFlight = false;
+    private volatile boolean pollInFlight = false;
+    private volatile String queuedPushJson = null;
+    private volatile boolean queuedClockRunning = false;
+    private volatile boolean lastPushOnline = true;
+    private RemoteSyncListener listener;
+
+    public WatchSyncAndStorage(Context context) {
+        this.prefs = context.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    public void setRemoteSyncListener(RemoteSyncListener l) {
+        this.listener = l;
+    }
+
+    // --- Offline On-Watch Game Draft Storage ---
+    public GameState loadSavedGameOrFresh() {
+        String raw = prefs.getString(KEY_ACTIVE_GAME_JSON, "");
+        if (raw != null && !raw.isEmpty()) {
+            return GameState.fromJsonString(raw);
+        }
+        return GameState.createFresh("youth_flag");
+    }
+
+    public void saveGameLocally(GameState game) {
+        if (game == null) return;
+        prefs.edit().putString(KEY_ACTIVE_GAME_JSON, game.toJsonString()).apply();
+    }
+
+    public boolean isKeepAwakeEnabled() {
+        return prefs.getBoolean(KEY_KEEP_AWAKE, true);
+    }
+
+    public void setKeepAwakeEnabled(boolean on) {
+        prefs.edit().putBoolean(KEY_KEEP_AWAKE, on).apply();
+    }
+
+    public boolean isCrownYardageMode() {
+        return prefs.getBoolean(KEY_CROWN_YARD_MODE, true);
+    }
+
+    public void setCrownYardageMode(boolean on) {
+        prefs.edit().putBoolean(KEY_CROWN_YARD_MODE, on).apply();
+    }
+
+    // --- Two-Way 6-Digit PIN Sync ---
+    public String getSyncPin() {
+        String pin = prefs.getString(KEY_SYNC_PIN, "");
+        if (pin == null || !pin.matches("[0-9]{6}")) {
+            return generateNewPin();
+        }
+        return pin;
+    }
+
+    public String formatPin() {
+        String p = getSyncPin();
+        return p.substring(0, 3) + "-" + p.substring(3);
+    }
+
+    public String generateNewPin() {
+        int val = 100000 + new Random().nextInt(900000);
+        String pin = String.valueOf(val);
+        prefs.edit().putString(KEY_SYNC_PIN, pin).apply();
+        lastSeenSeq = 0;
+        return pin;
+    }
+
+    public boolean setSyncPin(String rawDigits) {
+        if (rawDigits == null) return false;
+        String clean = rawDigits.replaceAll("[^0-9]", "");
+        if (clean.length() != 6) return false;
+        prefs.edit().putString(KEY_SYNC_PIN, clean).apply();
+        lastSeenSeq = 0;
+        return true;
+    }
+
+    public boolean isSyncEnabled() {
+        return prefs.getBoolean(KEY_SYNC_ENABLED, false);
+    }
+
+    public void setSyncEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_SYNC_ENABLED, enabled).apply();
+        if (!enabled) {
+            lastSeenSeq = 0;
+        }
+    }
+
+    public boolean isLastPushOnline() {
+        return lastPushOnline;
+    }
+
+    public void pushStateFromWatchAsync(GameState game, boolean clockRunning) {
+        if (!isSyncEnabled() || game == null) return;
+        queuedPushJson = game.toJsonString();
+        queuedClockRunning = clockRunning;
+        flushQueuedWatchPush();
+    }
+
+    private void flushQueuedWatchPush() {
+        if (!isSyncEnabled() || pushInFlight) return;
+        final String payloadJson = queuedPushJson;
+        if (payloadJson == null || payloadJson.isEmpty()) return;
+        final boolean running = queuedClockRunning;
+        queuedPushJson = null;
+        pushInFlight = true;
+        final String pin = getSyncPin();
+
+        ioPool.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                try {
+                    JSONObject req = new JSONObject();
+                    req.put("pin", pin);
+                    req.put("source", "watch4");
+                    req.put("clockRunning", running);
+                    req.put("gameState", new JSONObject(payloadJson));
+
+                    URL url = new URL(CLOUD_BASE_URL + "/api/watch-sync");
+                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setConnectTimeout(4500);
+                    conn.setReadTimeout(4500);
+                    conn.setDoOutput(true);
+                    conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                    byte[] bytes = req.toString().getBytes(StandardCharsets.UTF_8);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(bytes);
+                    }
+                    int code = conn.getResponseCode();
+                    if (code >= 200 && code < 300) {
+                        StringBuilder sb = new StringBuilder();
+                        try (BufferedReader br = new BufferedReader(
+                                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = br.readLine()) != null) sb.append(line);
+                        }
+                        JSONObject resp = new JSONObject(sb.toString());
+                        int seq = resp.optInt("seq", 0);
+                        if (seq > lastSeenSeq) lastSeenSeq = seq;
+                        ok = true;
+                    }
+                    conn.disconnect();
+                } catch (Exception ignored) {
+                    ok = false;
+                } finally {
+                    lastPushOnline = ok;
+                    if (!ok && queuedPushJson == null) {
+                        // Keep latest state queued so next tick auto-flushes when signal returns
+                        queuedPushJson = payloadJson;
+                        queuedClockRunning = running;
+                    }
+                    pushInFlight = false;
+                    final boolean finalOk = ok;
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (listener != null) {
+                                listener.onSyncStatusChanged(
+                                        finalOk,
+                                        finalOk ? ("● SYNC " + formatPin()) : ("◌ QUEUED " + formatPin()));
+                            }
+                            if (finalOk && queuedPushJson != null) {
+                                flushQueuedWatchPush();
+                            }
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    public void pollFromPhoneOrWebAsync() {
+        if (!isSyncEnabled() || pollInFlight || pushInFlight) return;
+        if (queuedPushJson != null && !lastPushOnline) {
+            flushQueuedWatchPush();
+            return;
+        }
+        pollInFlight = true;
+        final String pin = getSyncPin();
+
+        ioPool.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    URL url = new URL(CLOUD_BASE_URL + "/api/watch-sync?pin=" + pin);
+                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("GET");
+                    conn.setConnectTimeout(4500);
+                    conn.setReadTimeout(4500);
+                    conn.setRequestProperty("Accept", "application/json");
+                    int code = conn.getResponseCode();
+                    if (code >= 200 && code < 300) {
+                        StringBuilder sb = new StringBuilder();
+                        try (BufferedReader br = new BufferedReader(
+                                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = br.readLine()) != null) sb.append(line);
+                        }
+                        conn.disconnect();
+                        JSONObject resp = new JSONObject(sb.toString());
+                        final int seq = resp.optInt("seq", 0);
+                        final String source = resp.optString("source", "");
+                        final boolean remoteClock = resp.optBoolean("clockRunning", false);
+                        JSONObject gs = resp.optJSONObject("gameState");
+                        lastPushOnline = true;
+                        if (gs != null && seq > lastSeenSeq) {
+                            lastSeenSeq = seq;
+                            if (!"watch4".equals(source)) {
+                                final GameState parsed = GameState.fromJsonString(gs.toString());
+                                mainHandler.post(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        if (listener != null) {
+                                            listener.onRemoteGameArrived(parsed, remoteClock, source, seq);
+                                            listener.onSyncStatusChanged(true, "● SYNC " + formatPin());
+                                        }
+                                    }
+                                });
+                            }
+                        }
+                    } else {
+                        conn.disconnect();
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    pollInFlight = false;
+                }
+            }
+        });
+    }
+
+    public void checkLatestWatchReleaseAsync(
+            final String installedVer, final ReleaseCheckListener cb) {
+        ioPool.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    URL url = new URL("https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest");
+                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("GET");
+                    conn.setConnectTimeout(6000);
+                    conn.setReadTimeout(6000);
+                    conn.setRequestProperty("Accept", "application/vnd.github+json");
+                    conn.setRequestProperty("User-Agent", "SidelineWatch4/" + installedVer);
+                    int code = conn.getResponseCode();
+                    if (code < 200 || code >= 300) {
+                        conn.disconnect();
+                        throw new Exception("HTTP " + code);
+                    }
+                    StringBuilder sb = new StringBuilder();
+                    try (BufferedReader br = new BufferedReader(
+                            new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = br.readLine()) != null) sb.append(line);
+                    }
+                    conn.disconnect();
+                    JSONObject obj = new JSONObject(sb.toString());
+                    final String tag = obj.optString("tag_name", "v3.7.0").trim();
+                    String cleanRemote = tag.startsWith("v") || tag.startsWith("V") ? tag.substring(1) : tag;
+                    final boolean newer = compareSemver(cleanRemote, installedVer) > 0;
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (cb != null) {
+                                cb.onReleaseResult(
+                                        tag,
+                                        newer,
+                                        newer
+                                                ? ("New " + tag + " available! Beam Watch4 APK from Pixel phone.")
+                                                : ("✓ Up to date (" + tag + ")"));
+                            }
+                        }
+                    });
+                } catch (final Exception e) {
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (cb != null) {
+                                cb.onReleaseResult("", false, "Offline — installed v" + installedVer);
+                            }
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    private static int compareSemver(String a, String b) {
+        String[] pa = a.split("\\.");
+        String[] pb = b.split("\\.");
+        int len = Math.max(pa.length, pb.length);
+        for (int i = 0; i < len; i++) {
+            int va = i < pa.length ? parsePart(pa[i]) : 0;
+            int vb = i < pb.length ? parsePart(pb[i]) : 0;
+            if (va != vb) return va - vb;
+        }
+        return 0;
+    }
+
+    private static int parsePart(String s) {
+        try {
+            return Integer.parseInt(s.replaceAll("[^0-9]", ""));
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+}

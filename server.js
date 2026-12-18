@@ -657,12 +657,56 @@ function classifyPiaaHeatAlert(feelsLikeF, weatherCode) {
   };
 }
 
+const watchSyncRooms = new Map();
+const WATCH_SYNC_TTL_MS = 18 * 60 * 60 * 1000;
+
+function pruneWatchSyncRooms() {
+  const cutoff = Date.now() - WATCH_SYNC_TTL_MS;
+  for (const [pin, entry] of watchSyncRooms.entries()) {
+    if (entry.updatedAt < cutoff) {
+      watchSyncRooms.delete(pin);
+    }
+  }
+  if (watchSyncRooms.size > 800) {
+    const oldest = [...watchSyncRooms.entries()].sort((a, b) => a[1].updatedAt - b[1].updatedAt);
+    for (let i = 0; i < 200; i += 1) {
+      watchSyncRooms.delete(oldest[i][0]);
+    }
+  }
+}
+
+function normalizeCrossDeviceGameState(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const g = { ...raw };
+  const awayHex = normalizeHex(g.awayColorHex || g.awayColor, '#C44D21');
+  const homeHex = normalizeHex(g.homeColorHex || g.homeColor, '#1B5E3A');
+  g.awayColorHex = awayHex;
+  g.awayColor = awayHex;
+  g.homeColorHex = homeHex;
+  g.homeColor = homeHex;
+  if (Array.isArray(g.awayPeriods) && !Array.isArray(g.awayPeriodScores)) {
+    g.awayPeriodScores = [...g.awayPeriods];
+  } else if (Array.isArray(g.awayPeriodScores) && !Array.isArray(g.awayPeriods)) {
+    g.awayPeriods = [...g.awayPeriodScores];
+  }
+  if (Array.isArray(g.homePeriods) && !Array.isArray(g.homePeriodScores)) {
+    g.homePeriodScores = [...g.homePeriods];
+  } else if (Array.isArray(g.homePeriodScores) && !Array.isArray(g.homePeriods)) {
+    g.homePeriods = [...g.homePeriodScores];
+  }
+  return g;
+}
+
 const server = http.createServer(async (req, res) => {
   const method = req.method || 'GET';
   const parsedUrl = new URL(req.url || '/', 'http://localhost');
   const pathname = decodeURIComponent(parsedUrl.pathname);
 
-  if (pathname.startsWith('/api/bleacher-cast') || pathname === '/api/sideline-weather') {
+  if (
+    pathname.startsWith('/api/bleacher-cast') ||
+    pathname.startsWith('/api/watch-sync') ||
+    pathname === '/api/sideline-weather'
+  ) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -679,8 +723,100 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
-    sendJson(res, 200, { status: 'ok', version: '3.4.0', timestamp: new Date().toISOString() });
+    sendJson(res, 200, { status: 'ok', version: '3.7.0', timestamp: new Date().toISOString() });
     return;
+  }
+
+  // Standalone Google Pixel Watch 4 <-> Pixel Phone <-> Web Two-Way Live Sync
+  if (pathname === '/api/watch-sync') {
+    pruneWatchSyncRooms();
+    if (method === 'GET') {
+      const pin = String(parsedUrl.searchParams.get('pin') || '')
+        .replace(/[^0-9]/g, '')
+        .trim();
+      if (!/^[0-9]{6}$/.test(pin)) {
+        sendJson(res, 400, { error: 'Valid 6-digit numeric Watch Sync PIN required.' });
+        return;
+      }
+      const room = watchSyncRooms.get(pin);
+      if (!room) {
+        sendJson(res, 404, { error: 'No active Watch Sync session for this 6-digit PIN yet.' });
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(
+        JSON.stringify({
+          ok: true,
+          pin,
+          seq: room.seq,
+          source: room.source,
+          clockRunning: Boolean(room.clockRunning),
+          updatedAt: room.updatedAt,
+          gameState: room.gameState,
+        })
+      );
+      return;
+    }
+
+    if (method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 65536);
+        const pin = String(body.pin || '')
+          .replace(/[^0-9]/g, '')
+          .trim();
+        if (!/^[0-9]{6}$/.test(pin)) {
+          sendJson(res, 400, { error: 'Valid 6-digit numeric Watch Sync PIN required.' });
+          return;
+        }
+        const rawGame =
+          typeof body.gameState === 'string' ? JSON.parse(body.gameState) : body.gameState;
+        const normalizedGame = normalizeCrossDeviceGameState(rawGame);
+        if (!normalizedGame) {
+          sendJson(res, 400, { error: 'Valid gameState object required.' });
+          return;
+        }
+        const source = String(body.source || 'watch4')
+          .trim()
+          .slice(0, 20);
+        const existing = watchSyncRooms.get(pin);
+        const seq = (existing ? existing.seq : 0) + 1;
+        const updatedAt = Date.now();
+        const clockRunning = Boolean(body.clockRunning);
+
+        watchSyncRooms.set(pin, {
+          seq,
+          source,
+          clockRunning,
+          updatedAt,
+          gameState: normalizedGame,
+        });
+
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(
+          JSON.stringify({
+            ok: true,
+            pin,
+            seq,
+            source,
+            clockRunning,
+            updatedAt,
+          })
+        );
+      } catch (err) {
+        sendJson(res, 400, {
+          error: err instanceof Error ? err.message : 'Unable to update Watch Sync.',
+        });
+      }
+      return;
+    }
   }
 
   // Native Pixel <-> Live Family Bleacher Cast Sync & Reactions

@@ -154,7 +154,8 @@ public final class AppUpdater {
                 JSONObject asset = assets.optJSONObject(i);
                 if (asset == null) continue;
                 String name = asset.optString("name", "");
-                if (name.toLowerCase(Locale.US).endsWith(".apk")) {
+                String lower = name.toLowerCase(Locale.US);
+                if (lower.endsWith(".apk") && !lower.contains("watch")) {
                     apkUrl = asset.optString("browser_download_url", "");
                     if (!apkUrl.isEmpty()) break;
                 }

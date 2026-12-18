@@ -3059,6 +3059,7 @@ function renderAll() {
   renderRosterView();
   renderSavedGamesView();
   renderRulesGuide();
+  scheduleWebWatchSyncPush();
 }
 
 // --- View Switching ---
@@ -5724,12 +5725,147 @@ function openWebHighlightCamModal() {
   };
 }
 
-// --- Pillars 2 & 3: Bluetooth Speaker PA Stadium Announcer + Pixel Watch Wrist Ref ---
+// --- Two-Way Standalone Google Pixel Watch 4 Live Sync (6-Digit PIN) ---
+let webWatchSyncEnabled = false;
+let webWatchSyncPin = (() => {
+  try {
+    const saved = localStorage.getItem('sideline_watch4_pin');
+    if (saved && /^[0-9]{6}$/.test(saved)) return saved;
+  } catch {
+    // Ignored
+  }
+  return String(Math.floor(100000 + Math.random() * 900000));
+})();
+let webWatchLastSeq = 0;
+let webWatchApplyingRemote = false;
+let webWatchPollTimer = null;
+let webWatchPushTimer = null;
+
+function formatWebWatchPin(pin) {
+  const d = String(pin || '000000').replace(/[^0-9]/g, '').padEnd(6, '0').slice(0, 6);
+  return `${d.slice(0, 3)}-${d.slice(3)}`;
+}
+
+function scheduleWebWatchSyncPush() {
+  if (!webWatchSyncEnabled || webWatchApplyingRemote || isSpectatorReadOnly) return;
+  if (webWatchPushTimer) clearTimeout(webWatchPushTimer);
+  webWatchPushTimer = setTimeout(async () => {
+    try {
+      const resp = await fetch('/api/watch-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pin: webWatchSyncPin,
+          source: 'web',
+          clockRunning: Boolean(clockInterval),
+          gameState: game,
+        }),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.seq > webWatchLastSeq) webWatchLastSeq = data.seq;
+      }
+    } catch {
+      // Ignored offline
+    }
+  }, 180);
+}
+
+function setWebWatchSyncState(enabled, customPin = null) {
+  if (customPin && /^[0-9]{6}$/.test(customPin)) {
+    webWatchSyncPin = customPin;
+    webWatchLastSeq = 0;
+    try {
+      localStorage.setItem('sideline_watch4_pin', webWatchSyncPin);
+    } catch {
+      // Ignored
+    }
+  }
+  webWatchSyncEnabled = Boolean(enabled);
+  if (webWatchPollTimer) {
+    clearInterval(webWatchPollTimer);
+    webWatchPollTimer = null;
+  }
+  if (webWatchSyncEnabled) {
+    scheduleWebWatchSyncPush();
+    webWatchPollTimer = setInterval(async () => {
+      try {
+        const resp = await fetch(`/api/watch-sync?pin=${encodeURIComponent(webWatchSyncPin)}`);
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (data.seq > webWatchLastSeq) {
+          webWatchLastSeq = data.seq;
+          if (data.source !== 'web' && data.gameState) {
+            const prevAway = game.awayScore;
+            const prevHome = game.homeScore;
+            webWatchApplyingRemote = true;
+            try {
+              const g = data.gameState;
+              game.title = clampString(g.title || game.title, 100, game.title);
+              game.levelId = getLevelById(g.levelId || game.levelId).id;
+              game.status = g.status || 'live';
+              game.awayName = clampString(g.awayName || game.awayName, 40, 'Away');
+              game.awayColor = sanitizeHexColor(g.awayColor || g.awayColorHex, game.awayColor);
+              game.awayScore = Number(g.awayScore ?? game.awayScore);
+              game.awayTimeouts = Number(g.awayTimeouts ?? game.awayTimeouts);
+              game.homeName = clampString(g.homeName || game.homeName, 40, 'Home');
+              game.homeColor = sanitizeHexColor(g.homeColor || g.homeColorHex, game.homeColor);
+              game.homeScore = Number(g.homeScore ?? game.homeScore);
+              game.homeTimeouts = Number(g.homeTimeouts ?? game.homeTimeouts);
+              game.period = Number(g.period ?? game.period);
+              game.totalPeriods = Number(g.totalPeriods ?? game.totalPeriods);
+              game.periodMinutes = Number(g.periodMinutes ?? game.periodMinutes);
+              game.clockSeconds = Number(g.clockSeconds ?? game.clockSeconds);
+              game.possession = g.possession === 'home' ? 'home' : 'away';
+              scoringTargetSide = game.possession;
+              game.down = Number(g.down ?? game.down);
+              game.yardsToGo = Number(g.yardsToGo ?? game.yardsToGo);
+              game.ballOn = Number(g.ballOn ?? game.ballOn);
+              game.fieldLength = Number(g.fieldLength ?? game.fieldLength);
+              if (Array.isArray(g.awayPeriodScores || g.awayPeriods)) {
+                game.awayPeriodScores = [...(g.awayPeriodScores || g.awayPeriods)];
+              }
+              if (Array.isArray(g.homePeriodScores || g.homePeriods)) {
+                game.homePeriodScores = [...(g.homePeriodScores || g.homePeriods)];
+              }
+              if (Array.isArray(g.plays)) {
+                game.plays = g.plays;
+              }
+              if (data.clockRunning && !clockInterval && game.clockSeconds > 0 && game.status !== 'final') {
+                toggleClock();
+              } else if (!data.clockRunning && clockInterval) {
+                stopClock();
+              }
+              if (game.awayScore > prevAway || game.homeScore > prevHome) {
+                const awayScored = game.awayScore > prevAway;
+                const delta = awayScored ? game.awayScore - prevAway : game.homeScore - prevHome;
+                if (loadWebPaMode() > 0) {
+                  playWebCrowdTouchdownRoar();
+                  speakWebPaText(
+                    `${delta >= 6 ? 'Touchdown' : 'Score'} ${awayScored ? game.awayName : game.homeName}! ${buildScoreCalloutSpeech(game)}`
+                  );
+                }
+              }
+              renderAll();
+              scheduleCloudAutoSync();
+            } finally {
+              webWatchApplyingRemote = false;
+            }
+          }
+        }
+      } catch {
+        // Ignored
+      }
+    }, 2200);
+  }
+}
+
+// --- Pillars 2 & 3: Bluetooth Speaker PA Stadium Announcer + Pixel Watch 4 Live Sync & Wrist Ref ---
 function openWebPaAndWatchModal() {
   cleanupActiveWebHighlightSession();
   const body = openOverachieverModal(
-    '📢 Tailgate PA Announcer & ⌚ Pixel Watch Wrist Ref',
-    'Pair to any Bluetooth tailgate speaker for live PA announcements & stadium organ stingers, or launch Circular OLED Wrist Ref Mode!'
+    '📢 Tailgate PA Announcer & ⌚ Pixel Watch 4 Sync',
+    'Pair your standalone Google Pixel Watch 4 app via 6-digit PIN, connect a Bluetooth tailgate PA speaker, or open Circular OLED Wrist Ref Mode!'
   );
   if (!body) return;
 
@@ -5737,6 +5873,27 @@ function openWebPaAndWatchModal() {
   const watchHaptics = loadWebWatchHapticsEnabled();
 
   body.innerHTML = `
+    <div class="saved-item-card">
+      <strong>⌚ Standalone Google Pixel Watch 4 App — Two-Way Live Sync</strong>
+      <p class="panel-caption">Enter this 6-digit PIN on your <strong>Pixel Watch 4</strong> so touchdowns, clocks &amp; downs tapped on your wrist update this scoreboard &amp; PA speaker live!</p>
+      <div style="font-family:var(--font-mono);font-size:1.55rem;font-weight:800;color:#F5B324;background:#101720;padding:0.55rem 1rem;border-radius:16px;text-align:center;margin:0.4rem 0;">
+        PIN: ${escapeXml(formatWebWatchPin(webWatchSyncPin))}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        <button type="button" id="btn-toggle-watch4-sync" class="${webWatchSyncEnabled ? 'primary-btn' : 'secondary-btn'}">
+          ${webWatchSyncEnabled ? '✓ Watch 4 Live Sync: ON' : 'Enable Watch 4 Live Sync'}
+        </button>
+        <button type="button" id="btn-new-watch4-pin" class="secondary-btn">New PIN</button>
+        <a href="/downloads/SidelineFamily-PixelWatch4.apk?v=3.7" download="SidelineFamily-PixelWatch4.apk" class="primary-btn" style="text-decoration:none;">
+          ⬇ Download Watch 4 APK (v3.7)
+        </a>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">
+        <input type="text" id="input-join-watch4-pin" inputmode="numeric" maxlength="7" placeholder="Or enter 6-digit PIN shown on Watch 4" class="quick-player-input" style="max-width:260px;" />
+        <button type="button" id="btn-join-watch4-pin" class="secondary-btn">Pair Watch PIN</button>
+      </div>
+    </div>
+
     <div class="saved-item-card">
       <strong>📢 Bluetooth Tailgate PA Stadium Announcer</strong>
       <p class="panel-caption">Automatically announces touchdowns, scorers, turnovers &amp; live score leads over your speaker!</p>
@@ -5755,16 +5912,35 @@ function openWebPaAndWatchModal() {
     </div>
 
     <div class="saved-item-card">
-      <strong>⌚ Pixel Watch / Wear OS Wrist Scorekeeper &amp; Haptic Ref Timer</strong>
-      <p class="panel-caption">Vibrates at 10s Play Clock, 3.0s Flag Pass Clock &amp; 2:00 Warning — or open Circular OLED Wrist Ref Mode (also accessible via <code>?watch=1</code> on any smartwatch browser)!</p>
+      <strong>⌚ Browser Circular OLED Wrist Ref Mode &amp; Haptic Timer</strong>
+      <p class="panel-caption">Vibrates at 10s Play Clock, 3.0s Flag Pass Clock &amp; 2:00 Warning — or open Circular OLED Wrist Ref Mode in-browser (<code>?watch=1</code>)!</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
         <button type="button" id="btn-toggle-watch-haptics" class="${watchHaptics ? 'primary-btn' : 'secondary-btn'}">
           ${watchHaptics ? '✓ Wrist Haptic Ref Alerts: ON' : 'Wrist Haptic Ref Alerts: OFF'}
         </button>
-        <button type="button" id="btn-open-circular-wrist" class="primary-btn">⌚ Open OLED Circular Wrist Ref Mode</button>
+        <button type="button" id="btn-open-circular-wrist" class="secondary-btn">⌚ Open OLED Circular Wrist Preview</button>
       </div>
     </div>
   `;
+
+  body.querySelector('#btn-toggle-watch4-sync').addEventListener('click', () => {
+    setWebWatchSyncState(!webWatchSyncEnabled);
+    openWebPaAndWatchModal();
+  });
+  body.querySelector('#btn-new-watch4-pin').addEventListener('click', () => {
+    const nextPin = String(Math.floor(100000 + Math.random() * 900000));
+    setWebWatchSyncState(webWatchSyncEnabled, nextPin);
+    openWebPaAndWatchModal();
+  });
+  body.querySelector('#btn-join-watch4-pin').addEventListener('click', () => {
+    const digits = String(body.querySelector('#input-join-watch4-pin').value || '').replace(/[^0-9]/g, '');
+    if (digits.length === 6) {
+      setWebWatchSyncState(true, digits);
+      openWebPaAndWatchModal();
+    } else {
+      showAlert('Enter all 6 digits from your Google Pixel Watch 4.');
+    }
+  });
 
   body.querySelectorAll('[data-pa-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {

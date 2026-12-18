@@ -307,6 +307,9 @@ public class MainActivity extends Activity {
         if (safetyCastMgr.isLightningDelayActive()) {
             clockHandler.post(lightningUiTick);
         }
+        if (safetyCastMgr.isWatchSyncEnabled()) {
+            clockHandler.postDelayed(watch4SyncPollTick, 1500L);
+        }
         safetyCastMgr.fetchWeatherAsync(null, new SidelineSafetyAndCastManager.WeatherCallback() {
             @Override
             public void onWeatherLoaded(
@@ -6022,6 +6025,70 @@ public class MainActivity extends Activity {
     // v3.4.0 OVERACHIEVER SUITE: LOCK-SCREEN BUG, LIGHTNING/WEATHER, COIN TOSS,
     // BLEACHER QR CAST, 6-PLAY MPR/TWEENER, DRIVE CHART & QB WRISTBAND DESIGNER
     // =========================================================================
+    private boolean applyingRemoteWatchState = false;
+
+    private final Runnable watch4SyncPollTick = new Runnable() {
+        @Override
+        public void run() {
+            if (safetyCastMgr == null || !safetyCastMgr.isWatchSyncEnabled() || isFinishing()) {
+                return;
+            }
+            safetyCastMgr.pollWatchSyncOnceAsync(
+                    new SidelineSafetyAndCastManager.WatchRemoteUpdateListener() {
+                        @Override
+                        public void onRemoteWatchState(
+                                GameState remoteGame,
+                                boolean remoteClockRunning,
+                                String remoteSource,
+                                int seq) {
+                            if (remoteGame == null || isFinishing()) return;
+                            int prevAway = game.awayScore;
+                            int prevHome = game.homeScore;
+                            long keepSqliteId = game.sqliteId;
+
+                            applyingRemoteWatchState = true;
+                            try {
+                                remoteGame.sqliteId = keepSqliteId;
+                                game = remoteGame;
+                                scoringTargetSide = game.possession;
+                                if (remoteClockRunning && !gameClockRunning && game.clockSeconds > 0
+                                        && !"final".equals(game.status)) {
+                                    toggleMainClock();
+                                } else if (!remoteClockRunning && gameClockRunning) {
+                                    toggleMainClock();
+                                }
+                                dbHelper.saveActiveDraft(game);
+
+                                // If a score was recorded on the Pixel Watch 4, fire Phone PA & Bleacher Cast!
+                                if (game.awayScore > prevAway || game.homeScore > prevHome) {
+                                    boolean awayScored = game.awayScore > prevAway;
+                                    int delta = awayScored
+                                            ? (game.awayScore - prevAway)
+                                            : (game.homeScore - prevHome);
+                                    String team = awayScored ? game.awayName : game.homeName;
+                                    soundEngine.playEvent(delta >= 6 ? "touchdown" : "score");
+                                    if (paAnnouncer != null
+                                            && paAnnouncer.getPaMode() != StadiumPaAnnouncer.MODE_OFF) {
+                                        paAnnouncer.announcePlayEvent(
+                                                game,
+                                                awayScored ? "away" : "home",
+                                                delta,
+                                                delta >= 6 ? "Touchdown" : ("+" + delta + " Score"),
+                                                "",
+                                                delta >= 6);
+                                    }
+                                    toast("⌚ Pixel Watch 4: +" + delta + " " + team + "!");
+                                }
+                                renderAllChromeAndContent();
+                            } finally {
+                                applyingRemoteWatchState = false;
+                            }
+                        }
+                    });
+            clockHandler.postDelayed(this, 2200L);
+        }
+    };
+
     private void syncLockScreenAndBleacherCast() {
         if (safetyCastMgr == null || game == null) return;
         if (safetyCastMgr.isLockScreenScorebugEnabled()) {
@@ -6032,6 +6099,9 @@ public class MainActivity extends Activity {
         }
         if (safetyCastMgr.isBleacherCastEnabled()) {
             safetyCastMgr.pushCastSnapshotAsync(game);
+        }
+        if (!applyingRemoteWatchState && safetyCastMgr.isWatchSyncEnabled()) {
+            safetyCastMgr.pushWatchSyncStateAsync(game, gameClockRunning);
         }
     }
 
@@ -7218,22 +7288,141 @@ public class MainActivity extends Activity {
                 sbScroll.addView(sbRow);
                 paCard.addView(sbScroll);
                 body.addView(paCard);
-                body.addView(spaceV(10));
+                body.addView(spaceV(12));
 
-                // 2. Pixel Watch / Wear OS Wrist Scorekeeper & Haptic Ref Timer Card
+                // 2. Standalone Google Pixel Watch 4 Native Wear OS App — Two-Way Live Sync Card
+                boolean watchSyncOn = safetyCastMgr != null && safetyCastMgr.isWatchSyncEnabled();
+                String formattedPin = safetyCastMgr != null ? safetyCastMgr.formatWatchSyncPinDisplay() : "000-000";
+
+                LinearLayout pw4Card = makeGlassCard(watchSyncOn ? theme.primaryContainer : theme.glassTileBg);
+                pw4Card.addView(makeText(
+                        "⌚ Standalone Pixel Watch 4 App (Two-Way Live Sync)",
+                        15f,
+                        watchSyncOn ? theme.onPrimaryContainer : theme.textPrimary,
+                        true));
+                pw4Card.addView(spaceV(4));
+                pw4Card.addView(makeText(
+                        "Enter this 6-digit PIN in the standalone Sideline Family app on your Pixel Watch 4. Touchdowns, clocks & downs tapped on your wrist update your phone, Bleacher QR Cast & Bluetooth PA Speaker live!",
+                        11.5f,
+                        watchSyncOn ? theme.onPrimaryContainer : theme.textSecondary,
+                        false));
+                pw4Card.addView(spaceV(10));
+
+                TextView pinBadge = makeText("PIN:  " + formattedPin, 24f, GOLD_BANNER_BG, true);
+                pinBadge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                pinBadge.setGravity(Gravity.CENTER);
+                pinBadge.setPadding(dp(16), dp(10), dp(16), dp(10));
+                pinBadge.setBackground(UiTheme.roundedShape(MainActivity.this, 0xCC101720, 18f, GOLD_BANNER_BG, 1.5f));
+                pw4Card.addView(pinBadge);
+                pw4Card.addView(spaceV(10));
+
+                LinearLayout syncRow = new LinearLayout(MainActivity.this);
+                syncRow.setOrientation(LinearLayout.HORIZONTAL);
+                syncRow.addView(makePillButton(
+                        watchSyncOn ? "✓ Watch 4 Live Sync: ON" : "Enable Watch 4 Live Sync",
+                        watchSyncOn ? theme.primary : GOLD_BANNER_BG,
+                        watchSyncOn ? theme.onPrimary : GOLD_BANNER_FG,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (safetyCastMgr == null) return;
+                                boolean next = !safetyCastMgr.isWatchSyncEnabled();
+                                safetyCastMgr.setWatchSyncEnabled(next, game, gameClockRunning);
+                                clockHandler.removeCallbacks(watch4SyncPollTick);
+                                if (next) {
+                                    clockHandler.postDelayed(watch4SyncPollTick, 1200L);
+                                    toast("⌚ Pixel Watch 4 Live Sync ON — Enter PIN "
+                                            + safetyCastMgr.formatWatchSyncPinDisplay() + " on your watch!");
+                                } else {
+                                    toast("Pixel Watch 4 Live Sync paused.");
+                                }
+                                soundEngine.triggerTick();
+                                renderCurrentTab();
+                                renderSheet[0].run();
+                            }
+                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                syncRow.addView(spaceH(8));
+                syncRow.addView(makePillButton(
+                        "New PIN",
+                        theme.glassCardBg,
+                        theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (safetyCastMgr != null) {
+                                    safetyCastMgr.regenerateWatchSyncPin();
+                                    if (safetyCastMgr.isWatchSyncEnabled()) {
+                                        safetyCastMgr.pushWatchSyncStateAsync(game, gameClockRunning);
+                                    }
+                                    soundEngine.triggerTick();
+                                    renderSheet[0].run();
+                                }
+                            }
+                        }));
+                pw4Card.addView(syncRow);
+                pw4Card.addView(spaceV(8));
+
+                final EditText etJoinPin = makeInput("Or enter 6-digit PIN shown on Watch 4");
+                etJoinPin.setInputType(InputType.TYPE_CLASS_NUMBER);
+                LinearLayout joinRow = new LinearLayout(MainActivity.this);
+                joinRow.setOrientation(LinearLayout.HORIZONTAL);
+                joinRow.addView(etJoinPin, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                joinRow.addView(spaceH(8));
+                joinRow.addView(makePillButton("Pair PIN", theme.secondaryContainer, theme.onSecondaryContainer,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (safetyCastMgr != null
+                                        && safetyCastMgr.setWatchSyncPin(etJoinPin.getText().toString())) {
+                                    safetyCastMgr.setWatchSyncEnabled(true, null, gameClockRunning);
+                                    clockHandler.removeCallbacks(watch4SyncPollTick);
+                                    clockHandler.post(watch4SyncPollTick);
+                                    soundEngine.triggerTick();
+                                    toast("⌚ Paired to Watch 4 PIN " + safetyCastMgr.formatWatchSyncPinDisplay());
+                                    renderSheet[0].run();
+                                } else {
+                                    toast("Enter all 6 digits from your Pixel Watch 4.");
+                                }
+                            }
+                        }));
+                pw4Card.addView(joinRow);
+                pw4Card.addView(spaceV(10));
+
+                pw4Card.addView(makePillButton(
+                        "⬇ Download SidelineFamily-PixelWatch4.apk (Beam via Wear Installer 2)",
+                        theme.glassCardBg,
+                        theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                try {
+                                    Intent browser = new Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse(SidelineSafetyAndCastManager.CLOUD_BASE_URL
+                                                    + "/downloads/SidelineFamily-PixelWatch4.apk?v=3.7"));
+                                    startActivity(browser);
+                                } catch (Exception e) {
+                                    toast("Visit sideline-family.cloud.run/?install=pixel to download Watch 4 APK.");
+                                }
+                            }
+                        }));
+                body.addView(pw4Card);
+                body.addView(spaceV(12));
+
+                // 3. Bridged Lock-Screen & Wear OS Notification Card + Circular Phone Ref Mode
                 boolean watchHaptics = paAnnouncer != null && paAnnouncer.isWatchHapticsEnabled();
                 boolean lockBugOn = safetyCastMgr != null && safetyCastMgr.isLockScreenScorebugEnabled();
 
                 LinearLayout watchCard = makeGlassCard(theme.glassTileBg);
-                watchCard.addView(makeText("⌚ Pixel Watch / Wear OS Wrist Scorekeeper", 14.5f, theme.textPrimary, true));
+                watchCard.addView(makeText("🔒 Bridged Lock-Screen & Notification Wrist Card", 14.5f, theme.textPrimary, true));
                 watchCard.addView(spaceV(3));
                 watchCard.addView(makeText(
-                        "Mirrors a 4-button Wear OS Wrist Card (▶/⏸ Clock, ⏭ Next Down, +6 Away, +6 Home) directly onto any paired Pixel Watch + buzzes your wrist at 10s Play Clock, 3.0s Flag Pass Clock & 2:00 Warning!",
+                        "Also mirrors a 4-button Wear OS notification card (▶/⏸ Clock, ⏭ Next Down, +6 Away, +6 Home) + wrist haptics at 10s Play Clock, 3.0s Flag Pass Clock & 2:00 Warning.",
                         11.5f, theme.textSecondary, false));
                 watchCard.addView(spaceV(8));
 
                 watchCard.addView(makePillButton(
-                        lockBugOn ? "✓ Pixel Watch 4-Button Wrist Card: ACTIVE" : "Enable Pixel Watch 4-Button Wrist Card",
+                        lockBugOn ? "✓ Bridged Lock-Screen & Wrist Card: ACTIVE" : "Enable Bridged Lock-Screen & Wrist Card",
                         lockBugOn ? theme.secondary : theme.primary,
                         lockBugOn ? theme.onSecondary : theme.onPrimary,
                         new View.OnClickListener() {
@@ -7264,7 +7453,7 @@ public class MainActivity extends Activity {
                         }));
                 watchCard.addView(spaceV(6));
                 watchCard.addView(makePillButton(
-                        "⌚ Open OLED Circular Wrist Ref Mode (Forearm / One-Handed)",
+                        "⌚ Open OLED Circular Wrist Ref Mode on Phone",
                         GOLD_BANNER_BG,
                         GOLD_BANNER_FG,
                         new View.OnClickListener() {

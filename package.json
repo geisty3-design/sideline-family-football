@@ -1,7 +1,7 @@
 {
   "name": "sideline-family-football",
-  "version": "3.6.0",
-  "description": "Family American Football scorekeeper from BAYFL Youth Flag & Tackle to NFL with Dynamic Team Coloring, Spacious Android 18 UI, Highlight Cam MP4, Tailgate PA, Pixel Watch Ref & Playoff Brackets",
+  "version": "3.7.0",
+  "description": "Family American Football scorekeeper from BAYFL Youth Flag & Tackle to NFL with Standalone Google Pixel Watch 4 Wear OS App, Two-Way Live Sync, Dynamic Team Coloring & Highlight Cam MP4",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
