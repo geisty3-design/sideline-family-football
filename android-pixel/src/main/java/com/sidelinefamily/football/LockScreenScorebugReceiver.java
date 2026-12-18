@@ -18,10 +18,14 @@ import android.os.Build;
 public final class LockScreenScorebugReceiver extends BroadcastReceiver {
 
     public static final String CHANNEL_ID = "sideline_live_scorebug_v1";
+    public static final String WEAR_HAPTIC_CHANNEL_ID = "sideline_wear_ref_haptics_v1";
     public static final int NOTIFICATION_ID = 1804;
+    public static final int WEAR_ALERT_NOTIFICATION_ID = 1805;
 
     public static final String ACTION_TOGGLE_CLOCK =
             "com.sidelinefamily.football.ACTION_LOCK_TOGGLE_CLOCK";
+    public static final String ACTION_NEXT_DOWN =
+            "com.sidelinefamily.football.ACTION_LOCK_NEXT_DOWN";
     public static final String ACTION_AWAY_TD =
             "com.sidelinefamily.football.ACTION_LOCK_AWAY_TD";
     public static final String ACTION_HOME_TD =
@@ -61,6 +65,20 @@ public final class LockScreenScorebugReceiver extends BroadcastReceiver {
         GameState g = db.loadActiveDraftOrNull();
         if (g == null) return;
 
+        if (ACTION_NEXT_DOWN.equals(action)) {
+            FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(g.levelId);
+            if (g.down < 4) {
+                g.down += 1;
+            } else {
+                g.possession = "away".equals(g.possession) ? "home" : "away";
+                g.down = 1;
+                g.yardsToGo = GameState.computeDefaultYardsToGo(lvl, g.ballOn, g.possession);
+            }
+            db.saveActiveDraft(g);
+            publishOrUpdate(context, g, false, "");
+            return;
+        }
+
         if (ACTION_AWAY_TD.equals(action) || ACTION_HOME_TD.equals(action)) {
             String side = ACTION_AWAY_TD.equals(action) ? "away" : "home";
             FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(g.levelId);
@@ -88,7 +106,7 @@ public final class LockScreenScorebugReceiver extends BroadcastReceiver {
                     side,
                     teamName,
                     tdPts,
-                    "Touchdown (Lock-Screen Quick Score)",
+                    "Touchdown (Wrist / Lock-Screen Quick Score)",
                     "",
                     g.awayScore,
                     g.homeScore));
@@ -104,15 +122,28 @@ public final class LockScreenScorebugReceiver extends BroadcastReceiver {
             if (nm == null) return;
             NotificationChannel ch = new NotificationChannel(
                     CHANNEL_ID,
-                    "Live Lock-Screen Scorebug",
+                    "Live Lock-Screen & Pixel Watch Scorebug",
                     NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription("Live score, game clock & 1-tap TD controls on your Pixel lock screen");
+            ch.setDescription("Live score, game clock & 1-tap controls on Lock Screen & Pixel Watch");
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
+
+            NotificationChannel wearCh = new NotificationChannel(
+                    WEAR_HAPTIC_CHANNEL_ID,
+                    "Pixel Watch Haptic Referee Alerts",
+                    NotificationManager.IMPORTANCE_HIGH);
+            wearCh.setDescription("Wrist vibration warnings for 10s Play Clock, 3s Pass Clock & 2-Min Warning");
+            wearCh.enableVibration(true);
+            wearCh.setVibrationPattern(new long[] {0, 95, 70, 95});
+            wearCh.setSound(null, null);
+            wearCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            wearCh.setShowBadge(false);
+            nm.createNotificationChannel(wearCh);
         }
     }
 
+    @SuppressWarnings("deprecation")
     public static void publishOrUpdate(
             Context context,
             GameState g,
@@ -149,6 +180,27 @@ public final class LockScreenScorebugReceiver extends BroadcastReceiver {
 
             int accentColor = "away".equals(g.possession) ? g.parseAwayColor() : g.parseHomeColor();
 
+            Notification.Action actClock = buildAction(
+                    context,
+                    101,
+                    ACTION_TOGGLE_CLOCK,
+                    clockRunning ? "⏸ Pause" : "▶ Start");
+            Notification.Action actDown = buildAction(
+                    context,
+                    104,
+                    ACTION_NEXT_DOWN,
+                    "⏭ Down " + (g.down < 4 ? (g.down + 1) : 1));
+            Notification.Action actAwayTd = buildAction(
+                    context,
+                    102,
+                    ACTION_AWAY_TD,
+                    "+6 " + trimWord(g.awayName, 8));
+            Notification.Action actHomeTd = buildAction(
+                    context,
+                    103,
+                    ACTION_HOME_TD,
+                    "+6 " + trimWord(g.homeName, 8));
+
             b.setSmallIcon(R.mipmap.ic_launcher)
                     .setContentTitle(title)
                     .setContentText(subLine)
@@ -163,26 +215,67 @@ public final class LockScreenScorebugReceiver extends BroadcastReceiver {
                 b.setColorized(true);
             }
 
-            b.addAction(buildAction(
-                    context,
-                    101,
-                    ACTION_TOGGLE_CLOCK,
-                    clockRunning ? "⏸ Pause" : "▶ Start"));
-            b.addAction(buildAction(
-                    context,
-                    102,
-                    ACTION_AWAY_TD,
-                    "+6 " + trimWord(g.awayName, 8)));
-            b.addAction(buildAction(
-                    context,
-                    103,
-                    ACTION_HOME_TD,
-                    "+6 " + trimWord(g.homeName, 8)));
+            // Phone lock-screen shows top 3 compact actions; paired Pixel Watch / Wear OS gets all 4!
+            b.addAction(actClock);
+            b.addAction(actAwayTd);
+            b.addAction(actHomeTd);
+
+            Notification.WearableExtender wearExt = new Notification.WearableExtender()
+                    .addAction(actClock)
+                    .addAction(actDown)
+                    .addAction(actAwayTd)
+                    .addAction(actHomeTd);
+            b.extend(wearExt);
 
             nm.notify(NOTIFICATION_ID, b.build());
         } catch (SecurityException ignored) {
             // POST_NOTIFICATIONS not yet granted on Android 13+
         } catch (Exception ignored) {
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    public static void publishWristTimerHapticAlert(
+            final Context context,
+            GameState g,
+            String alertTitle,
+            String alertDetail) {
+        if (context == null) return;
+        try {
+            ensureChannel(context);
+            final NotificationManager nm =
+                    (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+
+            Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                    ? new Notification.Builder(context, WEAR_HAPTIC_CHANNEL_ID)
+                    : new Notification.Builder(context);
+
+            int accent = g != null
+                    ? ("away".equals(g.possession) ? g.parseAwayColor() : g.parseHomeColor())
+                    : 0xFFF5B324;
+
+            b.setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle(alertTitle)
+                    .setContentText(alertDetail)
+                    .setAutoCancel(true)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setColor(accent)
+                    .setCategory(Notification.CATEGORY_ALARM);
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                b.setTimeoutAfter(4500L);
+            }
+
+            if (g != null) {
+                Notification.WearableExtender wearExt = new Notification.WearableExtender()
+                        .addAction(buildAction(context, 101, ACTION_TOGGLE_CLOCK, "⏸/▶ Clock"))
+                        .addAction(buildAction(context, 104, ACTION_NEXT_DOWN, "⏭ Next Down"));
+                b.extend(wearExt);
+            }
+
+            nm.notify(WEAR_ALERT_NOTIFICATION_ID, b.build());
+        } catch (Throwable ignored) {
         }
     }
 
@@ -192,6 +285,7 @@ public final class LockScreenScorebugReceiver extends BroadcastReceiver {
                     (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
                 nm.cancel(NOTIFICATION_ID);
+                nm.cancel(WEAR_ALERT_NOTIFICATION_ID);
             }
         } catch (Exception ignored) {
         }

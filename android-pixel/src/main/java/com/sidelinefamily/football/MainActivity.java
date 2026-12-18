@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private static final String KEY_AUTOPILOT = "sideline_autopilot_on";
     private static final int REQ_VOICE_PLAY = 418;
     private static final int REQ_POST_NOTIF = 419;
+    private static final int REQ_CAMERA_HIGHLIGHT = 420;
 
     private static final int GOLD_BANNER_BG = 0xFFF5B324;
     private static final int GOLD_BANNER_FG = 0xFF14221B;
@@ -76,6 +77,8 @@ public class MainActivity extends Activity {
     private EspnRosterClient rosterClient;
     private AppUpdater appUpdater;
     private SidelineSafetyAndCastManager safetyCastMgr;
+    private StadiumPaAnnouncer paAnnouncer;
+    private BroadcastHighlightRecorder activeHighlightRecorder;
     private SharedPreferences prefs;
 
     // v3.4.0 Overachiever UI state
@@ -184,6 +187,11 @@ public class MainActivity extends Activity {
                     twoMinWarningFiredKey = game.period + ":" + game.title;
                     stopClocks();
                     soundEngine.playEvent("whistle");
+                    if (paAnnouncer != null) {
+                        paAnnouncer.triggerWristMilestoneBuzz(
+                                game, "⌚ Two-Minute Warning", game.formatDownAndDistance());
+                        paAnnouncer.announceMilestone(game, "Two-minute warning!");
+                    }
                     appendSystemLogEntry("⏱ Official Two-Minute Warning");
                     dbHelper.saveActiveDraft(game);
                     toast("⏱ Official Two-Minute Warning!");
@@ -198,6 +206,12 @@ public class MainActivity extends Activity {
                 if (game.clockSeconds == 0) {
                     stopClocks();
                     soundEngine.playEvent("horn");
+                    if (paAnnouncer != null) {
+                        paAnnouncer.triggerWristMilestoneBuzz(
+                                game,
+                                "⌚ End of " + game.getPeriodShortLabel(game.period),
+                                game.awayName + " " + game.awayScore + " – " + game.homeScore + " " + game.homeName);
+                    }
                     if (sidelineAutopilotEnabled) {
                         handleAutopilotPeriodExpired();
                     } else {
@@ -220,6 +234,10 @@ public class MainActivity extends Activity {
             if (!playClockRunning) return;
             if (playClockTenths > 0) {
                 playClockTenths--;
+                if (paAnnouncer != null) {
+                    paAnnouncer.checkPlayClockWristHaptics(
+                            game, playClockTenths, playClockShowTenths, playClockLabel);
+                }
                 updateLiveClockViewsOnly();
                 if (playClockTenths == 0) {
                     playClockRunning = false;
@@ -248,6 +266,7 @@ public class MainActivity extends Activity {
         rosterClient = new EspnRosterClient();
         appUpdater = new AppUpdater();
         safetyCastMgr = new SidelineSafetyAndCastManager(this);
+        paAnnouncer = new StadiumPaAnnouncer(this);
         safetyCastMgr.setCastSyncListener(new SidelineSafetyAndCastManager.CastSyncListener() {
             @Override
             public void onCastStatusChanged(
@@ -325,10 +344,20 @@ public class MainActivity extends Activity {
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 safetyCastMgr.setLockScreenScorebugEnabled(true);
                 syncLockScreenAndBleacherCast();
-                toast("🔒 Lock-Screen Scorebug active on your Pixel!");
+                toast("🔒 Lock-Screen & Pixel Watch Scorebug active!");
                 renderCurrentTab();
             } else {
                 toast("Notification permission declined — enable in Android Settings to use Lock-Screen Scorebug.");
+            }
+        } else if (requestCode == REQ_CAMERA_HIGHLIGHT) {
+            if (grantResults != null && grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                if (activeHighlightRecorder != null) {
+                    activeHighlightRecorder.refreshCameraIfPermitted();
+                }
+                toast("🎥 Pixel Camera connected with live Scorebug overlay!");
+            } else {
+                toast("Camera declined — Turf Replay Highlight MP4 mode remains ready.");
             }
         }
     }
@@ -368,6 +397,14 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         LockScreenScorebugReceiver.setLiveActionListener(null);
         clockHandler.removeCallbacksAndMessages(null);
+        if (activeHighlightRecorder != null) {
+            activeHighlightRecorder.release();
+            activeHighlightRecorder = null;
+        }
+        if (paAnnouncer != null) {
+            paAnnouncer.shutdown();
+            paAnnouncer = null;
+        }
         super.onDestroy();
     }
 
@@ -892,6 +929,57 @@ public class MainActivity extends Activity {
                                 ? "⚡ Sideline Autopilot ON (clocks, quarters, turnovers & TDs automated)"
                                 : "Sideline Autopilot OFF (manual control)");
                         renderCurrentTab();
+                    }
+                }));
+        metaRow.addView(spaceH(7));
+
+        metaRow.addView(makePillButton(
+                "🎥 Highlight Cam",
+                GOLD_BANNER_BG,
+                GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showBroadcastHighlightCamSheet();
+                    }
+                }));
+        metaRow.addView(spaceH(7));
+
+        boolean paActive = paAnnouncer != null && paAnnouncer.getPaMode() != StadiumPaAnnouncer.MODE_OFF;
+        String paChipLabel = (paAnnouncer != null ? paAnnouncer.getPaModeLabel() : "📢 PA") + " & ⌚ Watch";
+        metaRow.addView(makePillButton(
+                paChipLabel,
+                paActive ? theme.secondary : theme.secondaryContainer,
+                paActive ? theme.onSecondary : theme.onSecondaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showPaAnnouncerAndWatchSheet();
+                    }
+                }));
+        metaRow.addView(spaceH(7));
+
+        String activeMatchId = PlayoffGazetteAndAwards.getActiveBracketMatchId(this);
+        metaRow.addView(makePillButton(
+                activeMatchId.isEmpty() ? "🏆 Playoff Bracket" : ("🏆 Bracket: " + activeMatchId),
+                activeMatchId.isEmpty() ? theme.glassCardBg : theme.primaryContainer,
+                activeMatchId.isEmpty() ? theme.textPrimary : theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showPlayoffBracketSheet();
+                    }
+                }));
+        metaRow.addView(spaceH(7));
+
+        metaRow.addView(makePillButton(
+                "📰 Gazette & Awards",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showGazetteAndAwardsSheet();
                     }
                 }));
         metaRow.addView(spaceH(7));
@@ -1422,7 +1510,14 @@ public class MainActivity extends Activity {
                 pushUndo();
                 stopClocks();
                 game.status = "final".equals(game.status) ? "live" : "final";
-                if ("final".equals(game.status)) soundEngine.playEvent("horn");
+                if ("final".equals(game.status)) {
+                    soundEngine.playEvent("horn");
+                    game.sqliteId = dbHelper.upsertSavedGame(game);
+                    handleBracketAutoAdvanceOnFinal();
+                    if (paAnnouncer != null) {
+                        paAnnouncer.announceMilestone(game, "That's the ballgame! Final score!");
+                    }
+                }
                 dbHelper.saveActiveDraft(game);
                 renderCurrentTab();
             }
@@ -2411,6 +2506,29 @@ public class MainActivity extends Activity {
         seasonCard.addView(makeText(
                 "Automatically rolled up from your saved SQLite games (BAYFL Standings: Win=2, Tie=1, Loss=0).",
                 11.5f, theme.textSecondary, false));
+        seasonCard.addView(spaceV(8));
+
+        HorizontalScrollView hubBtnScroll = new HorizontalScrollView(this);
+        hubBtnScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout hubBtns = new LinearLayout(this);
+        hubBtns.setOrientation(LinearLayout.HORIZONTAL);
+        hubBtns.addView(makePillButton("🏆 Playoff Bracket & Jamboree", theme.primary, theme.onPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showPlayoffBracketSheet();
+                    }
+                }));
+        hubBtns.addView(spaceH(8));
+        hubBtns.addView(makePillButton("📰 Sports Gazette & Player Awards", theme.secondaryContainer, theme.onSecondaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showGazetteAndAwardsSheet();
+                    }
+                }));
+        hubBtnScroll.addView(hubBtns);
+        seasonCard.addView(hubBtnScroll);
         seasonCard.addView(spaceV(8));
 
         if (rollup.teamStandings.isEmpty()) {
@@ -3573,6 +3691,10 @@ public class MainActivity extends Activity {
         soundEngine.playEvent("horn");
         appendSystemLogEntry(logMessage);
         game.sqliteId = dbHelper.upsertSavedGame(game);
+        handleBracketAutoAdvanceOnFinal();
+        if (paAnnouncer != null) {
+            paAnnouncer.announceMilestone(game, "That's the ballgame! Final score!");
+        }
         dbHelper.saveActiveDraft(game);
         toast("🏆 Final! Game automatically archived to Saved Games.");
         renderAllChromeAndContent();
@@ -3725,6 +3847,17 @@ public class MainActivity extends Activity {
                 selectedPlayerTag,
                 game.awayScore,
                 game.homeScore));
+
+        if (selectedPlayerTag != null && !selectedPlayerTag.trim().isEmpty()) {
+            int curSnaps = game.playerSnaps.containsKey(selectedPlayerTag)
+                    ? game.playerSnaps.get(selectedPlayerTag)
+                    : 0;
+            game.playerSnaps.put(selectedPlayerTag, curSnaps + 1);
+        }
+
+        if (paAnnouncer != null) {
+            paAnnouncer.announcePlayEvent(game, side, points, label, selectedPlayerTag, isTD);
+        }
 
         if (isTD) {
             checkBayflFlagPlayerTdCap(side, selectedPlayerTag);
@@ -5646,13 +5779,30 @@ public class MainActivity extends Activity {
         if (LockScreenScorebugReceiver.ACTION_TOGGLE_CLOCK.equals(action)) {
             toggleMainClock();
             syncLockScreenAndBleacherCast();
+        } else if (LockScreenScorebugReceiver.ACTION_NEXT_DOWN.equals(action)) {
+            pushUndo();
+            FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+            if (game.down < 4) {
+                game.down += 1;
+                if (game.down == 3 && paAnnouncer != null && paAnnouncer.getPaMode() != StadiumPaAnnouncer.MODE_OFF) {
+                    paAnnouncer.playThirdDownBell();
+                }
+            } else {
+                String nextSide = "away".equals(game.possession) ? "home" : "away";
+                applyBayflFlagTurnoverSpot(game.possession, nextSide, lvl);
+            }
+            resetPlayClockToLevelDefault(lvl);
+            soundEngine.triggerTick();
+            dbHelper.saveActiveDraft(game);
+            syncLockScreenAndBleacherCast();
+            renderAllChromeAndContent();
         } else if (LockScreenScorebugReceiver.ACTION_AWAY_TD.equals(action)
                 || LockScreenScorebugReceiver.ACTION_HOME_TD.equals(action)) {
             String side = LockScreenScorebugReceiver.ACTION_AWAY_TD.equals(action) ? "away" : "home";
             FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
             int tdPts = resolveDivisionTouchdownPoints(lvl);
             scoringTargetSide = side;
-            recordScoringOrHighlightPlay(side, tdPts, "Touchdown (Lock-Screen)", true);
+            recordScoringOrHighlightPlay(side, tdPts, "Touchdown (Wrist / Lock-Screen)", true);
         } else if (LockScreenScorebugReceiver.ACTION_STOP_LOCKBUG.equals(action)) {
             safetyCastMgr.setLockScreenScorebugEnabled(false);
             LockScreenScorebugReceiver.cancel(this);
@@ -6476,6 +6626,893 @@ public class MainActivity extends Activity {
             }
         };
         renderWb[0].run();
+        dlg.show();
+    }
+
+    // =========================================================================
+    // WAVE 2 OVERACHIEVER SUITE (v3.5.0 — PILLARS 1 THROUGH 5)
+    // =========================================================================
+    private void shareSharedMediaFile(File file, String mimeType, String shareTitle) {
+        if (file == null || !file.isFile()) {
+            toast("Media file not ready yet.");
+            return;
+        }
+        try {
+            Uri contentUri = ApkFileProvider.getUriForSharedFile(this, file);
+            Intent share = new Intent(Intent.ACTION_SEND);
+            share.setType(mimeType);
+            share.putExtra(Intent.EXTRA_STREAM, contentUri);
+            share.putExtra(Intent.EXTRA_TEXT, shareTitle);
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(share, shareTitle));
+        } catch (Throwable e) {
+            toast("Unable to open Android Share Sheet: " + e.getMessage());
+        }
+    }
+
+    private void handleBracketAutoAdvanceOnFinal() {
+        try {
+            String note = PlayoffGazetteAndAwards.onScoreboardGameFinal(
+                    this, game, dbHelper.listSavedGames());
+            if (note != null && !note.isEmpty()) {
+                appendSystemLogEntry(note);
+                toast(note);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // --- Pillar 1: Pixel Camera "Broadcast Highlight Clip" Recorder (MP4 + Burned Scorebug) ---
+    private void showBroadcastHighlightCamSheet() {
+        if (activeHighlightRecorder != null) {
+            activeHighlightRecorder.release();
+            activeHighlightRecorder = null;
+        }
+        final BroadcastHighlightRecorder recorder = new BroadcastHighlightRecorder(
+                this,
+                new BroadcastHighlightRecorder.StateProvider() {
+                    @Override
+                    public GameState getLatestGameState() {
+                        return game;
+                    }
+                });
+        activeHighlightRecorder = recorder;
+
+        final LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+        dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(android.content.DialogInterface dialog) {
+                recorder.release();
+                if (activeHighlightRecorder == recorder) {
+                    activeHighlightRecorder = null;
+                }
+            }
+        });
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(makeText("🎥 Broadcast Highlight Cam (Scorebug MP4)", 17.5f, theme.textPrimary, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        top.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dlg.dismiss();
+            }
+        }));
+        body.addView(top);
+        body.addView(spaceV(4));
+        body.addView(makeText(
+                "Record a 10s or 15s sideline highlight with the live ESPN-style scorebug, clock, and down & distance burned directly onto the MP4 video!",
+                11.5f, theme.textSecondary, false));
+        body.addView(spaceV(8));
+
+        if (!recorder.hasCameraPermission() && Build.VERSION.SDK_INT >= 23) {
+            body.addView(makePillButton(
+                    "📷 Enable Pixel Rear Camera (or record Turf Replay below)",
+                    theme.secondaryContainer,
+                    theme.onSecondaryContainer,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            requestPermissions(
+                                    new String[] {Manifest.permission.CAMERA},
+                                    REQ_CAMERA_HIGHLIGHT);
+                        }
+                    }));
+            body.addView(spaceV(8));
+        }
+
+        View viewfinder = recorder.createViewfinderView(dp(340));
+        body.addView(viewfinder);
+        body.addView(spaceV(8));
+
+        final TextView tvStatus = makeText(
+                "Ready • Point your Pixel at the field and tap Record!",
+                12.5f, GOLD_BANNER_BG, true);
+        body.addView(tvStatus);
+        body.addView(spaceV(8));
+
+        final File[] lastMp4Holder = {null};
+        final LinearLayout shareRow = new LinearLayout(this);
+        shareRow.setOrientation(LinearLayout.HORIZONTAL);
+        shareRow.setVisibility(View.GONE);
+
+        shareRow.addView(makePillButton(
+                "📤 Share Highlight MP4 Video",
+                GOLD_BANNER_BG,
+                GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (lastMp4Holder[0] != null) {
+                            shareSharedMediaFile(
+                                    lastMp4Holder[0],
+                                    "video/mp4",
+                                    "🏈 " + game.awayName + " " + game.awayScore + " – "
+                                            + game.homeScore + " " + game.homeName + " Highlight");
+                        }
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final LinearLayout recRow = new LinearLayout(this);
+        recRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        final BroadcastHighlightRecorder.RecordCallback recCb =
+                new BroadcastHighlightRecorder.RecordCallback() {
+                    @Override
+                    public void onProgress(int elapsedSec, int targetSec) {
+                        tvStatus.setText("🔴 RECORDING HD MP4 (" + elapsedSec + "s / " + targetSec + "s) — Scorebug Live!");
+                    }
+
+                    @Override
+                    public void onFinished(File mp4File) {
+                        lastMp4Holder[0] = mp4File;
+                        soundEngine.playEvent("whistle");
+                        tvStatus.setText("✓ Highlight MP4 Ready (" + (mp4File.length() / 1024) + " KB) — Tap Share below!");
+                        shareRow.setVisibility(View.VISIBLE);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        tvStatus.setText("⚠ " + message);
+                    }
+                };
+
+        recRow.addView(makePillButton(
+                "🔴 Record 10s",
+                theme.primary,
+                theme.onPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (!recorder.isRecording()) {
+                            shareRow.setVisibility(View.GONE);
+                            soundEngine.triggerTick();
+                            recorder.startRecordingClip(10, recCb);
+                        }
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        recRow.addView(spaceH(6));
+        recRow.addView(makePillButton(
+                "🔴 Record 15s",
+                theme.secondary,
+                theme.onSecondary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (!recorder.isRecording()) {
+                            shareRow.setVisibility(View.GONE);
+                            soundEngine.triggerTick();
+                            recorder.startRecordingClip(15, recCb);
+                        }
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        recRow.addView(spaceH(6));
+        recRow.addView(makePillButton(
+                "⏹ Stop",
+                theme.errorContainer,
+                theme.onErrorContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        recorder.stopRecordingEarly();
+                    }
+                }));
+
+        body.addView(recRow);
+        body.addView(spaceV(8));
+        body.addView(shareRow);
+
+        dlg.show();
+    }
+
+    // --- Pillars 2 & 3: Bluetooth Tailgate PA Stadium Announcer + Pixel Watch / Wear OS Wrist Ref ---
+    private void showPaAnnouncerAndWatchSheet() {
+        final LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        final Runnable[] renderSheet = new Runnable[1];
+        renderSheet[0] = new Runnable() {
+            @Override
+            public void run() {
+                body.removeAllViews();
+                LinearLayout top = new LinearLayout(MainActivity.this);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                top.addView(makeText("📢 Tailgate PA & ⌚ Pixel Watch Ref", 18f, theme.textPrimary, true),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                top.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                    }
+                }));
+                body.addView(top);
+                body.addView(spaceV(8));
+
+                // 1. Bluetooth Speaker PA Announcer Card
+                int curMode = paAnnouncer != null ? paAnnouncer.getPaMode() : StadiumPaAnnouncer.MODE_OFF;
+                LinearLayout paCard = makeGlassCard(theme.glassTileBg);
+                paCard.addView(makeText("📢 Bluetooth Speaker Stadium PA Announcer", 14.5f, theme.textPrimary, true));
+                paCard.addView(spaceV(3));
+                paCard.addView(makeText(
+                        "Pair your Pixel to any Bluetooth tailgate speaker! Calls touchdowns, scorers, turnovers, and scores automatically with stadium crowd roars & organ stingers.",
+                        11.5f, theme.textSecondary, false));
+                paCard.addView(spaceV(8));
+
+                LinearLayout modeRow = new LinearLayout(MainActivity.this);
+                modeRow.setOrientation(LinearLayout.HORIZONTAL);
+                final int[] modes = {
+                    StadiumPaAnnouncer.MODE_OFF,
+                    StadiumPaAnnouncer.MODE_BIG_PLAYS,
+                    StadiumPaAnnouncer.MODE_FULL_PA
+                };
+                final String[] modeLabels = {"🔇 Off", "🏈 TDs & Turnovers", "🎙 Full PA"};
+                for (int i = 0; i < modes.length; i++) {
+                    final int mVal = modes[i];
+                    boolean sel = curMode == mVal;
+                    modeRow.addView(makePillButton(
+                            modeLabels[i],
+                            sel ? theme.primary : theme.glassCardBg,
+                            sel ? theme.onPrimary : theme.textPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    if (paAnnouncer != null) {
+                                        paAnnouncer.setPaMode(mVal);
+                                        if (mVal != StadiumPaAnnouncer.MODE_OFF) {
+                                            paAnnouncer.speakDirect("Sideline Family Stadium P A Announcer active!");
+                                        }
+                                    }
+                                    renderCurrentTab();
+                                    renderSheet[0].run();
+                                }
+                            }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    if (i < modes.length - 1) modeRow.addView(spaceH(6));
+                }
+                paCard.addView(modeRow);
+                paCard.addView(spaceV(10));
+
+                paCard.addView(makeText("Live Stadium Soundboard (Instant Bluetooth Stingers):", 12f, theme.textSecondary, true));
+                paCard.addView(spaceV(6));
+                HorizontalScrollView sbScroll = new HorizontalScrollView(MainActivity.this);
+                sbScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout sbRow = new LinearLayout(MainActivity.this);
+                sbRow.setOrientation(LinearLayout.HORIZONTAL);
+
+                sbRow.addView(makeTopChip("🎺 Organ CHARGE!", GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (paAnnouncer != null) paAnnouncer.playStadiumOrganCharge();
+                    }
+                }));
+                sbRow.addView(spaceH(6));
+                sbRow.addView(makeTopChip("📣 Crowd TD Roar", theme.secondaryContainer, theme.onSecondaryContainer, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (paAnnouncer != null) paAnnouncer.playCrowdTouchdownRoar();
+                    }
+                }));
+                sbRow.addView(spaceH(6));
+                sbRow.addView(makeTopChip("🔔 3rd-Down Bell", theme.tertiaryContainer, theme.onTertiaryContainer, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (paAnnouncer != null) paAnnouncer.playThirdDownBell();
+                    }
+                }));
+                sbRow.addView(spaceH(6));
+                sbRow.addView(makeTopChip("🎙 Call Score Now", theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (paAnnouncer != null) paAnnouncer.announceCurrentSituationNow(game);
+                    }
+                }));
+                sbScroll.addView(sbRow);
+                paCard.addView(sbScroll);
+                body.addView(paCard);
+                body.addView(spaceV(10));
+
+                // 2. Pixel Watch / Wear OS Wrist Scorekeeper & Haptic Ref Timer Card
+                boolean watchHaptics = paAnnouncer != null && paAnnouncer.isWatchHapticsEnabled();
+                boolean lockBugOn = safetyCastMgr != null && safetyCastMgr.isLockScreenScorebugEnabled();
+
+                LinearLayout watchCard = makeGlassCard(theme.glassTileBg);
+                watchCard.addView(makeText("⌚ Pixel Watch / Wear OS Wrist Scorekeeper", 14.5f, theme.textPrimary, true));
+                watchCard.addView(spaceV(3));
+                watchCard.addView(makeText(
+                        "Mirrors a 4-button Wear OS Wrist Card (▶/⏸ Clock, ⏭ Next Down, +6 Away, +6 Home) directly onto any paired Pixel Watch + buzzes your wrist at 10s Play Clock, 3.0s Flag Pass Clock & 2:00 Warning!",
+                        11.5f, theme.textSecondary, false));
+                watchCard.addView(spaceV(8));
+
+                watchCard.addView(makePillButton(
+                        lockBugOn ? "✓ Pixel Watch 4-Button Wrist Card: ACTIVE" : "Enable Pixel Watch 4-Button Wrist Card",
+                        lockBugOn ? theme.secondary : theme.primary,
+                        lockBugOn ? theme.onSecondary : theme.onPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                toggleLockScreenScorebug();
+                                renderSheet[0].run();
+                            }
+                        }));
+                watchCard.addView(spaceV(6));
+                watchCard.addView(makePillButton(
+                        watchHaptics ? "✓ Wrist Haptic Ref Alerts (10s / 3s / 2m): ON" : "Wrist Haptic Ref Alerts: OFF",
+                        watchHaptics ? theme.secondaryContainer : theme.glassCardBg,
+                        watchHaptics ? theme.onSecondaryContainer : theme.textSecondary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (paAnnouncer != null) {
+                                    boolean next = !paAnnouncer.isWatchHapticsEnabled();
+                                    paAnnouncer.setWatchHapticsEnabled(next);
+                                    if (next) {
+                                        paAnnouncer.triggerWristMilestoneBuzz(
+                                                game, "⌚ Pixel Watch Ref Ready!", game.formatDownAndDistance());
+                                    }
+                                }
+                                renderSheet[0].run();
+                            }
+                        }));
+                watchCard.addView(spaceV(6));
+                watchCard.addView(makePillButton(
+                        "⌚ Open OLED Circular Wrist Ref Mode (Forearm / One-Handed)",
+                        GOLD_BANNER_BG,
+                        GOLD_BANNER_FG,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showCircularWristRefDialog();
+                            }
+                        }));
+                body.addView(watchCard);
+            }
+        };
+        renderSheet[0].run();
+        dlg.show();
+    }
+
+    private void showCircularWristRefDialog() {
+        final Dialog dlg = new Dialog(this);
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        final FrameLayout host = new FrameLayout(this);
+        host.setPadding(dp(16), dp(16), dp(16), dp(16));
+
+        final LinearLayout circle = new LinearLayout(this);
+        circle.setOrientation(LinearLayout.VERTICAL);
+        circle.setGravity(Gravity.CENTER);
+        int size = dp(330);
+        circle.setPadding(dp(22), dp(20), dp(22), dp(20));
+        circle.setBackground(UiTheme.roundedShape(this, 0xFF05080C, 999f, GOLD_BANNER_BG, 3f));
+
+        final Runnable[] renderWatch = new Runnable[1];
+        renderWatch[0] = new Runnable() {
+            @Override
+            public void run() {
+                circle.removeAllViews();
+                circle.addView(makeText("⌚ WRIST REF", 11f, GOLD_BANNER_BG, true));
+                circle.addView(spaceV(3));
+                circle.addView(makeText(
+                        game.awayName.toUpperCase(Locale.US) + " " + game.awayScore
+                                + "  —  " + game.homeScore + " " + game.homeName.toUpperCase(Locale.US),
+                        16.5f, Color.WHITE, true));
+                circle.addView(spaceV(2));
+
+                String pcStr = playClockShowTenths
+                        ? String.format(Locale.US, "%.1fs", playClockTenths / 10.0)
+                        : ((playClockTenths + 9) / 10 + "s");
+                circle.addView(makeText(
+                        game.getPeriodShortLabel(game.period) + "  " + GameState.formatClock(game.clockSeconds)
+                                + "   |   " + playClockLabel + " " + pcStr,
+                        21f, 0xFF4ADE80, true));
+                circle.addView(spaceV(2));
+                circle.addView(makeText(game.formatDownAndDistance(), 12.5f, 0xFFBAE6FD, true));
+                circle.addView(spaceV(10));
+
+                LinearLayout r1 = new LinearLayout(MainActivity.this);
+                r1.setOrientation(LinearLayout.HORIZONTAL);
+                r1.setGravity(Gravity.CENTER);
+                r1.addView(makeTopChip(gameClockRunning ? "⏸ Pause" : "▶ Clock",
+                        GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                toggleMainClock();
+                                renderWatch[0].run();
+                            }
+                        }));
+                r1.addView(spaceH(6));
+                r1.addView(makeTopChip(playClockRunning ? "⏹ Snap" : ("▶ " + playClockLabel),
+                        0xFF0284C7, Color.WHITE, new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                toggleSecondaryPlayClock();
+                                renderWatch[0].run();
+                            }
+                        }));
+                r1.addView(spaceH(6));
+                r1.addView(makeTopChip("⏭ Down", 0xFF334155, Color.WHITE, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        handleLockScreenNotificationAction(LockScreenScorebugReceiver.ACTION_NEXT_DOWN);
+                        renderWatch[0].run();
+                    }
+                }));
+                circle.addView(r1);
+                circle.addView(spaceV(8));
+
+                LinearLayout r2 = new LinearLayout(MainActivity.this);
+                r2.setOrientation(LinearLayout.HORIZONTAL);
+                r2.setGravity(Gravity.CENTER);
+                r2.addView(makeTopChip("+6 Away", game.parseAwayColor(), Color.WHITE, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        handleLockScreenNotificationAction(LockScreenScorebugReceiver.ACTION_AWAY_TD);
+                        renderWatch[0].run();
+                    }
+                }));
+                r2.addView(spaceH(8));
+                r2.addView(makeTopChip("+6 Home", game.parseHomeColor(), Color.WHITE, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        handleLockScreenNotificationAction(LockScreenScorebugReceiver.ACTION_HOME_TD);
+                        renderWatch[0].run();
+                    }
+                }));
+                circle.addView(r2);
+                circle.addView(spaceV(10));
+
+                circle.addView(makeTopChip("✕ Exit Wrist Mode", 0xFF1E293B, 0xFF94A3B8, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                    }
+                }));
+            }
+        };
+        renderWatch[0].run();
+
+        host.addView(circle, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+        dlg.setContentView(host);
+        Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.CENTER);
+        }
+
+        final Runnable liveWatchTick = new Runnable() {
+            @Override
+            public void run() {
+                if (!dlg.isShowing()) return;
+                if (gameClockRunning || playClockRunning) {
+                    renderWatch[0].run();
+                }
+                clockHandler.postDelayed(this, 500L);
+            }
+        };
+        clockHandler.postDelayed(liveWatchTick, 500L);
+        dlg.show();
+    }
+
+    // --- Pillar 4: Saturday Multi-Field Jamboree & BAYFL Playoff Bracket / Tiebreaker Engine ---
+    private void showPlayoffBracketSheet() {
+        final LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        final PlayoffGazetteAndAwards.BracketState[] bracketHolder = {
+            PlayoffGazetteAndAwards.loadOrCreateBracket(this, dbHelper.listSavedGames())
+        };
+
+        final Runnable[] renderBracket = new Runnable[1];
+        renderBracket[0] = new Runnable() {
+            @Override
+            public void run() {
+                body.removeAllViews();
+                final PlayoffGazetteAndAwards.BracketState b = bracketHolder[0];
+                String activeId = PlayoffGazetteAndAwards.getActiveBracketMatchId(MainActivity.this);
+
+                LinearLayout top = new LinearLayout(MainActivity.this);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                top.addView(makeText("🏆 Playoff Bracket & Jamboree", 18f, theme.textPrimary, true),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                top.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                    }
+                }));
+                body.addView(top);
+                body.addView(spaceV(4));
+                body.addView(makeText(
+                        "Auto-seeds from your saved Season Standings & BAYFL Clubs using official BAYFL Tiebreakers (Pts → Head-to-Head → Fewest Points Allowed). Finishing a loaded matchup on the Scoreboard automatically advances the winner!",
+                        11.5f, theme.textSecondary, false));
+                body.addView(spaceV(8));
+
+                HorizontalScrollView fmtScroll = new HorizontalScrollView(MainActivity.this);
+                fmtScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout fmtRow = new LinearLayout(MainActivity.this);
+                fmtRow.setOrientation(LinearLayout.HORIZONTAL);
+                final String[][] formats = {
+                    {"bayfl_6", "BAYFL 6-Team (Top-2 Byes)"},
+                    {"bracket_4", "4-Team Semis"},
+                    {"bracket_8", "8-Team Quarters"},
+                    {"jamboree_6", "Saturday 3-Field Jamboree"}
+                };
+                for (final String[] f : formats) {
+                    boolean sel = f[0].equals(b.format);
+                    fmtRow.addView(makeTopChip(
+                            f[1],
+                            sel ? theme.primary : theme.glassTileBg,
+                            sel ? theme.onPrimary : theme.textPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    bracketHolder[0] = PlayoffGazetteAndAwards.generateBracket(
+                                            MainActivity.this, f[0], dbHelper.listSavedGames());
+                                    soundEngine.triggerTick();
+                                    renderBracket[0].run();
+                                }
+                            }));
+                    fmtRow.addView(spaceH(6));
+                }
+                fmtScroll.addView(fmtRow);
+                body.addView(fmtScroll);
+                body.addView(spaceV(8));
+
+                LinearLayout utilRow = new LinearLayout(MainActivity.this);
+                utilRow.setOrientation(LinearLayout.HORIZONTAL);
+                utilRow.addView(makePillButton("🔄 Re-Seed from Standings", theme.secondaryContainer, theme.onSecondaryContainer,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                bracketHolder[0] = PlayoffGazetteAndAwards.generateBracket(
+                                        MainActivity.this, b.format, dbHelper.listSavedGames());
+                                toast("Re-seeded with official BAYFL tiebreakers!");
+                                renderBracket[0].run();
+                            }
+                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                utilRow.addView(spaceH(8));
+                utilRow.addView(makePillButton("🖼 Share Bracket PNG", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                try {
+                                    File png = PlayoffGazetteAndAwards.generateBracketPng(
+                                            MainActivity.this, b);
+                                    shareSharedMediaFile(png, "image/png", "🏆 " + b.title);
+                                } catch (Exception e) {
+                                    toast("Bracket PNG error: " + e.getMessage());
+                                }
+                            }
+                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                body.addView(utilRow);
+                body.addView(spaceV(10));
+
+                for (final PlayoffGazetteAndAwards.BracketMatch m : b.matches) {
+                    boolean isCurrent = m.id.equals(activeId);
+                    LinearLayout card = makeGlassCard(isCurrent ? theme.primaryContainer : theme.glassTileBg);
+                    int fg = isCurrent ? theme.onPrimaryContainer : theme.textPrimary;
+                    int sub = isCurrent ? theme.onPrimaryContainer : theme.textSecondary;
+
+                    card.addView(makeText(m.roundLabel + "  •  " + m.fieldSlot, 12f, sub, true));
+                    card.addView(spaceV(4));
+                    String scoreLine = m.awayName
+                            + (m.awayScore >= 0 ? (" [" + m.awayScore + "]") : "")
+                            + "   vs   "
+                            + m.homeName
+                            + (m.homeScore >= 0 ? (" [" + m.homeScore + "]") : "");
+                    card.addView(makeText(scoreLine, 14.5f, fg, true));
+                    card.addView(spaceV(6));
+
+                    LinearLayout mBtns = new LinearLayout(MainActivity.this);
+                    mBtns.setOrientation(LinearLayout.HORIZONTAL);
+                    mBtns.addView(makeTopChip(
+                            isCurrent ? "✓ Scoring Live on Scoreboard" : "▶ Score Matchup on Scoreboard",
+                            isCurrent ? GOLD_BANNER_BG : theme.primary,
+                            isCurrent ? GOLD_BANNER_FG : theme.onPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    pushUndo();
+                                    stopClocks();
+                                    PlayoffGazetteAndAwards.setActiveBracketMatchId(MainActivity.this, m.id);
+                                    BayflLeagueManager.setPlayoffOvertimeEnabled(MainActivity.this, true);
+                                    FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+                                    game = GameState.createFresh(lvl.id);
+                                    game.awayName = m.awayName.replaceFirst("^#[0-9]+\\s+", "");
+                                    game.awayColorHex = m.awayColor;
+                                    game.homeName = m.homeName.replaceFirst("^#[0-9]+\\s+", "");
+                                    game.homeColorHex = m.homeColor;
+                                    game.title = m.roundLabel + ": " + game.awayName + " vs " + game.homeName;
+                                    dbHelper.saveActiveDraft(game);
+                                    activeTab = "scoreboard";
+                                    dlg.dismiss();
+                                    toast("Loaded " + m.roundLabel + " — winner will auto-advance on FINAL!");
+                                    renderAllChromeAndContent();
+                                }
+                            }));
+                    card.addView(mBtns);
+                    body.addView(card);
+                    body.addView(spaceV(7));
+                }
+            }
+        };
+        renderBracket[0].run();
+        dlg.show();
+    }
+
+    // --- Pillar 5: Postgame Hometown Sports Gazette & Printable Youth Player Award Certificates ---
+    private void showGazetteAndAwardsSheet() {
+        final LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        final int[] subTab = {0}; // 0 = Sports Gazette, 1 = Youth Award Certificates
+        final int[] selectedAwardIdx = {0};
+        final String[] selectedTeamSide = {game.awayScore >= game.homeScore ? "away" : "home"};
+        final String[] customAthleteHolder = {""};
+
+        List<GameState.RosterPlayer> familyPlayers = dbHelper.listFamilyPlayers();
+        if (!selectedPlayerTag.isEmpty()) {
+            customAthleteHolder[0] = selectedPlayerTag;
+        } else if (!familyPlayers.isEmpty()) {
+            customAthleteHolder[0] = familyPlayers.get(0).displayTag();
+            selectedTeamSide[0] = familyPlayers.get(0).side;
+        } else if (!game.playerSnaps.isEmpty()) {
+            customAthleteHolder[0] = game.playerSnaps.keySet().iterator().next();
+        }
+
+        final Runnable[] renderSheet = new Runnable[1];
+        renderSheet[0] = new Runnable() {
+            @Override
+            public void run() {
+                body.removeAllViews();
+                LinearLayout top = new LinearLayout(MainActivity.this);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                top.addView(makeText("📰 Gazette & 🏅 Youth Awards", 18f, theme.textPrimary, true),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                top.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                    }
+                }));
+                body.addView(top);
+                body.addView(spaceV(8));
+
+                LinearLayout tabs = new LinearLayout(MainActivity.this);
+                tabs.setOrientation(LinearLayout.HORIZONTAL);
+                tabs.addView(makePillButton(
+                        "📰 Hometown Gazette Story",
+                        subTab[0] == 0 ? theme.primary : theme.glassTileBg,
+                        subTab[0] == 0 ? theme.onPrimary : theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                subTab[0] = 0;
+                                renderSheet[0].run();
+                            }
+                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                tabs.addView(spaceH(8));
+                tabs.addView(makePillButton(
+                        "🏅 Player Award Certificates",
+                        subTab[0] == 1 ? theme.primary : theme.glassTileBg,
+                        subTab[0] == 1 ? theme.onPrimary : theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                subTab[0] = 1;
+                                renderSheet[0].run();
+                            }
+                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                body.addView(tabs);
+                body.addView(spaceV(10));
+
+                SidelineSafetyAndCastManager.WeatherSnapshot wx =
+                        safetyCastMgr != null ? safetyCastMgr.getCachedWeather() : null;
+                final String wxNote = wx != null
+                        ? (wx.tempF + "°F, " + wx.windMph + " mph " + wx.windCardinal + " wind in " + wx.locationLabel)
+                        : "";
+
+                if (subTab[0] == 0) {
+                    final PlayoffGazetteAndAwards.GazetteStory story =
+                            PlayoffGazetteAndAwards.buildGazetteStory(game, wxNote);
+
+                    LinearLayout paper = makeGlassCard(theme.glassTileBg);
+                    paper.addView(makeText("THE SIDELINE GAZETTE", 12f, GOLD_BANNER_BG, true));
+                    paper.addView(spaceV(3));
+                    paper.addView(makeText(story.headline, 16f, theme.textPrimary, true));
+                    paper.addView(spaceV(3));
+                    paper.addView(makeText(story.subhead, 12.5f, theme.textSecondary, true));
+                    paper.addView(spaceV(8));
+                    paper.addView(makeText(story.bodyText, 12.5f, theme.textPrimary, false));
+                    body.addView(paper);
+                    body.addView(spaceV(10));
+
+                    LinearLayout acts = new LinearLayout(MainActivity.this);
+                    acts.setOrientation(LinearLayout.HORIZONTAL);
+                    acts.addView(makePillButton("📋 Copy Story Text", theme.secondaryContainer, theme.onSecondaryContainer,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    String full = story.headline + "\n" + story.subhead + "\n\n" + story.bodyText;
+                                    android.content.ClipboardManager cm =
+                                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                                    if (cm != null) {
+                                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Sideline Gazette", full));
+                                        toast("Copied Hometown Gazette story to clipboard!");
+                                    }
+                                }
+                            }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    acts.addView(spaceH(8));
+                    acts.addView(makePillButton("🖼 Share Front-Page PNG", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    try {
+                                        File png = PlayoffGazetteAndAwards.generateGazetteFrontPagePng(
+                                                MainActivity.this, game, wxNote);
+                                        shareSharedMediaFile(png, "image/png", "📰 " + story.headline);
+                                    } catch (Exception e) {
+                                        toast("Gazette PNG error: " + e.getMessage());
+                                    }
+                                }
+                            }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f));
+                    body.addView(acts);
+                    return;
+                }
+
+                // --- SUBTAB 1: PRINTABLE YOUTH PLAYER AWARD CERTIFICATES ---
+                LinearLayout certCard = makeGlassCard(theme.glassTileBg);
+                certCard.addView(makeText("1. Select or Enter Youth Athlete", 13.5f, theme.textPrimary, true));
+                certCard.addView(spaceV(6));
+
+                final EditText etAthlete = makeInput("Athlete Name & Jersey # (e.g. Leo #12)");
+                etAthlete.setText(customAthleteHolder[0]);
+                certCard.addView(etAthlete);
+
+                List<GameState.RosterPlayer> roster = dbHelper.listFamilyPlayers();
+                if (!roster.isEmpty()) {
+                    certCard.addView(spaceV(6));
+                    HorizontalScrollView pScroll = new HorizontalScrollView(MainActivity.this);
+                    pScroll.setHorizontalScrollBarEnabled(false);
+                    LinearLayout pRow = new LinearLayout(MainActivity.this);
+                    pRow.setOrientation(LinearLayout.HORIZONTAL);
+                    for (final GameState.RosterPlayer rp : roster) {
+                        final String tag = rp.displayTag();
+                        pRow.addView(makeTopChip(tag, theme.secondaryContainer, theme.onSecondaryContainer,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        customAthleteHolder[0] = tag;
+                                        selectedTeamSide[0] = rp.side;
+                                        renderSheet[0].run();
+                                    }
+                                }));
+                        pRow.addView(spaceH(6));
+                    }
+                    pScroll.addView(pRow);
+                    certCard.addView(pScroll);
+                }
+
+                certCard.addView(spaceV(8));
+                LinearLayout sideRow = new LinearLayout(MainActivity.this);
+                sideRow.setOrientation(LinearLayout.HORIZONTAL);
+                sideRow.addView(makeTopChip(
+                        "Team: " + game.awayName,
+                        "away".equals(selectedTeamSide[0]) ? theme.primary : theme.glassCardBg,
+                        "away".equals(selectedTeamSide[0]) ? theme.onPrimary : theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                customAthleteHolder[0] = etAthlete.getText().toString();
+                                selectedTeamSide[0] = "away";
+                                renderSheet[0].run();
+                            }
+                        }));
+                sideRow.addView(spaceH(8));
+                sideRow.addView(makeTopChip(
+                        "Team: " + game.homeName,
+                        "home".equals(selectedTeamSide[0]) ? theme.primary : theme.glassCardBg,
+                        "home".equals(selectedTeamSide[0]) ? theme.onPrimary : theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                customAthleteHolder[0] = etAthlete.getText().toString();
+                                selectedTeamSide[0] = "home";
+                                renderSheet[0].run();
+                            }
+                        }));
+                certCard.addView(sideRow);
+                body.addView(certCard);
+                body.addView(spaceV(8));
+
+                body.addView(makeText("2. Choose Official Postgame Award", 13.5f, theme.textPrimary, true));
+                body.addView(spaceV(6));
+                for (int i = 0; i < PlayoffGazetteAndAwards.YOUTH_AWARD_PRESETS.length; i++) {
+                    final int aIdx = i;
+                    String[] preset = PlayoffGazetteAndAwards.YOUTH_AWARD_PRESETS[i];
+                    boolean sel = selectedAwardIdx[0] == i;
+                    LinearLayout aCard = makeGlassCard(sel ? theme.primaryContainer : theme.glassTileBg);
+                    int fg = sel ? theme.onPrimaryContainer : theme.textPrimary;
+                    int sub = sel ? theme.onPrimaryContainer : theme.textSecondary;
+                    aCard.addView(makeText((sel ? "✓ " : "") + preset[0], 13.5f, fg, true));
+                    aCard.addView(spaceV(2));
+                    aCard.addView(makeText(preset[1], 11.5f, sub, false));
+                    aCard.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            customAthleteHolder[0] = etAthlete.getText().toString();
+                            selectedAwardIdx[0] = aIdx;
+                            renderSheet[0].run();
+                        }
+                    });
+                    body.addView(aCard);
+                    body.addView(spaceV(6));
+                }
+
+                body.addView(spaceV(4));
+                body.addView(makePillButton(
+                        "🏅 Share / Print Gold-Foil Award Certificate PNG",
+                        GOLD_BANNER_BG,
+                        GOLD_BANNER_FG,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                try {
+                                    String who = etAthlete.getText().toString().trim();
+                                    if (who.isEmpty()) who = "Star Athlete";
+                                    customAthleteHolder[0] = who;
+                                    String[] preset = PlayoffGazetteAndAwards.YOUTH_AWARD_PRESETS[selectedAwardIdx[0]];
+                                    File certPng = PlayoffGazetteAndAwards.generateYouthAwardCertificatePng(
+                                            MainActivity.this,
+                                            game,
+                                            who,
+                                            selectedTeamSide[0],
+                                            preset[0],
+                                            preset[1]);
+                                    soundEngine.playEvent("td");
+                                    shareSharedMediaFile(
+                                            certPng,
+                                            "image/png",
+                                            preset[0] + " — " + who);
+                                } catch (Exception e) {
+                                    toast("Certificate PNG error: " + e.getMessage());
+                                }
+                            }
+                        }));
+            }
+        };
+        renderSheet[0].run();
         dlg.show();
     }
 }

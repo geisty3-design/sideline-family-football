@@ -3,13 +3,19 @@
 **Sideline Family** is a full-featured American Football scorekeeper, official rulebook & penalty enforcer, live NFL & NCAA (D1–D3) roster importer, and **Android 18** native Google Pixel app designed for families from Saturday morning Youth Flag Football all the way up to Sunday Pro NFL.
 
 - **Live Web App:** https://sideline-family.cloud.run *(also active at https://sideline-family-football-160011858577.us-east1.run.app)*
-- **Google Pixel Installer (`v3.4.0` Overachiever Suite + BAYFL + Autopilot + OTA):** https://sideline-family.cloud.run/?install=pixel
+- **Google Pixel Installer (`v3.5.0` Highlight Cam + PA + Watch + Brackets + Gazette + OTA):** https://sideline-family.cloud.run/?install=pixel
 - **GitHub Releases (`SidelineFamily-Pixel.apk`):** https://github.com/geisty3-design/sideline-family-football/releases
 
 ---
 
 ## Features
 
+- **Wave 2 Overachiever Suite (`v3.5.0` — Native Google Pixel, Pixel Watch & Web):**
+  - **🎥 Broadcast Highlight Cam Recorder (`BroadcastHighlightRecorder.java`, `src/wave2Suite.js`):** Record 10s or 15s live rear-camera sideline clips with the **ESPN/FOX-style Live Scorebug (`AWAY | HOME • Clock • Down & Distance • Latest Play Ticker`) burned directly onto every H.264 MP4 frame** (plus automatic animated Turf Replay fallback) ready to text via Android's native Share Sheet!
+  - **📢 Bluetooth Speaker / Tailgate PA Stadium Announcer (`StadiumPaAnnouncer.java`):** Pair your Pixel to any Bluetooth tailgate speaker for energetic sportscaster TTS play calls (*"Touchdown Fleetwood Tigers! Number 12, Leo!"*) + 16-bit PCM **Hammond Stadium Organ `"CHARGE!"`**, **Crowd Touchdown Roar**, and **3rd-Down Hype Bell** soundboard stingers.
+  - **⌚ Pixel Watch / Wear OS Wrist Scorekeeper & Haptic Ref Timer (`LockScreenScorebugReceiver.java`):** Mirrors a 4-button `WearableExtender` wrist card (`▶/⏸ Clock`, `⏭ Next Down`, `+6 Away`, `+6 Home`) onto any paired Pixel Watch, buzzes your wrist at `10s` Play Clock, `3.0s` Flag Pass Clock, and `2:00` Warning, and includes a **Circular OLED Wrist Ref Mode** (`?watch=1`).
+  - **🏆 Saturday Jamboree & BAYFL Playoff Bracket / Tiebreaker Engine (`PlayoffGazetteAndAwards.java`):** Auto-seeds `BAYFL 6-Team (Top-2 Byes)`, `4-Team`, `8-Team`, and `Saturday 3-Field Jamboree` schedules using **Official BAYFL Tiebreakers** (`Standings Pts 2/1/0` → `Head-to-Head` → `Fewest Points Allowed`), loads matchups onto the Scoreboard in 1 tap, **automatically advances winners on `FINAL`**, and exports a `1400×960` Bracket PNG.
+  - **📰 Postgame "The Sideline Gazette" Sports-Page Story & 🏅 Gold-Foil Youth Award Certificates:** Automatically writes a multi-paragraph hometown newspaper sports column + `1080×1380` Newspaper Front-Page PNG, and generates printable **`1400×1000` Gold-Bordered Youth Player Award Certificates** (`Game Ball Offensive MVP`, `Lockdown Flag Puller / Defensive MVP`, `Ironman 6+ Plays`, `Clutch Playmaker`, `Sportsmanship & Captain`, `Trench Warrior`).
 - **Overachiever Sideline Suite (`v3.4.0` — All 6 Pillars on Native Pixel & Web):**
   - **🔒 Google Pixel Lock-Screen Scorebug, 30m PIAA Lightning Delay & Live Turf Wind (`LockScreenScorebugReceiver.java`, `SidelineSafetyAndCastManager.java`):** Ongoing Android 18 Lock-Screen & Always-On Display Scorebug (`▶ Start/Pause`, `+6 Away`, `+6 Home` without unlocking your phone), mandatory **30-Minute PIAA / NFHS Lightning Delay Countdown** (auto-pauses clocks, resets to `30:00` on new thunder/flash, displays earliest safe resume time), and live Open-Meteo **Stadium Weather, PIAA Heat-Index Advisory & Rotated Wind Vector Compass** rendered directly on the turf field.
   - **✓ Youth & BAYFL Participation / Compliance Trackers (`ProSidelineAnalyticsAndCards.java`, `src/overachieverSuite.js`):** Mandatory **6-Play Minimum-Play Requirement (BAYFL JV MPR)** tracker with automatic 4th-Quarter `<6 plays` alert, **BAYFL Tweener (>50% Varsity Snaps)** JV-eligibility tracker, and live **`(1/2 TD)` / `🔒2/2 CAP`** badges directly on player chips *before* the snap.

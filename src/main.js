@@ -47,6 +47,31 @@ import {
   renderQrSvgMarkup,
   saveWebWristbandPlaybook,
 } from './overachieverSuite.js';
+import {
+  WEB_YOUTH_AWARD_PRESETS,
+  announceWebPlayIfEnabled,
+  buildScoreCalloutSpeech,
+  buildWebGazetteStory,
+  drawWebAnimatedTurfBackdrop,
+  drawWebBurnedScorebug,
+  exportWebBracketPng,
+  exportWebGazetteFrontPagePng,
+  exportWebYouthAwardCertificatePng,
+  generateWebPlayoffBracket,
+  getActiveWebBracketMatchId,
+  loadWebPaMode,
+  loadWebPlayoffBracket,
+  loadWebWatchHapticsEnabled,
+  onWebScoreboardGameFinal,
+  playWebCrowdTouchdownRoar,
+  playWebStadiumOrganCharge,
+  playWebThirdDownBell,
+  saveWebPaMode,
+  saveWebWatchHapticsEnabled,
+  setActiveWebBracketMatchId,
+  shareOrDownloadVideoBlob,
+  speakWebPaText,
+} from './wave2Suite.js';
 
 // --- Web Audio Sideline Whistle & Horn (zero external asset files) ---
 let soundEnabled = true;
@@ -286,6 +311,21 @@ function togglePlayClock() {
   playClockInterval = setInterval(() => {
     if (playClockTenths > 0) {
       playClockTenths -= 1;
+      if (loadWebWatchHapticsEnabled() && typeof navigator !== 'undefined' && navigator.vibrate) {
+        if (!playClockShowTenths && playClockTenths === 100) {
+          try {
+            navigator.vibrate([85, 65, 85]);
+          } catch {
+            // Ignored
+          }
+        } else if (playClockShowTenths && playClockTenths === 30) {
+          try {
+            navigator.vibrate([55, 45, 55, 45, 55]);
+          } catch {
+            // Ignored
+          }
+        }
+      }
       if (playClockTenths === 0) {
         playToneSequence('horn');
         stopPlayClock();
@@ -517,6 +557,8 @@ function handleAutopilotClockZero() {
             ? '🏆 FINAL — BAYFL Flag Friendly Tie (Rule HH)'
             : '🏆 FINAL — BAYFL Regular-Season Tie (+1 Standings Pt)'
         );
+        handleWebBracketFinalAutoAdvance();
+        if (loadWebPaMode() > 0) speakWebPaText(`That's the ballgame! ${buildScoreCalloutSpeech(game)}`);
         renderAll();
         saveGameToCloud(false);
         return;
@@ -537,6 +579,8 @@ function handleAutopilotClockZero() {
     game.status = 'final';
     pendingPatSide = null;
     appendSystemWebPlay('🏆 FINAL — Game Completed');
+    handleWebBracketFinalAutoAdvance();
+    if (loadWebPaMode() > 0) speakWebPaText(`That's the ballgame! Final score! ${buildScoreCalloutSpeech(game)}`);
     renderAll();
     saveGameToCloud(false);
   }
@@ -593,6 +637,7 @@ function toggleClock() {
         stopClock();
         stopPlayClock();
         playToneSequence('whistle');
+        if (loadWebPaMode() > 0) speakWebPaText(`Two-minute warning! ${buildScoreCalloutSpeech(game)}`);
         appendSystemWebPlay('⏱ Official Two-Minute Warning');
         renderAll();
         scheduleCloudAutoSync();
@@ -1239,6 +1284,8 @@ function recordPlay({ side, points, label, isTD = false }) {
     if (!game.playerSnaps || typeof game.playerSnaps !== 'object') game.playerSnaps = {};
     game.playerSnaps[player] = (Number(game.playerSnaps[player]) || 0) + 1;
   }
+
+  announceWebPlayIfEnabled(game, { side, points, label, player, isTD });
 
   if (isTD && player) {
     checkWebBayflFlagTdCap(side, player);
@@ -3252,7 +3299,13 @@ function initEventListeners() {
     stopClock();
     stopPlayClock();
     game.status = game.status === 'final' ? 'live' : 'final';
-    if (game.status === 'final') playToneSequence('horn');
+    if (game.status === 'final') {
+      playToneSequence('horn');
+      handleWebBracketFinalAutoAdvance();
+      if (loadWebPaMode() > 0) {
+        speakWebPaText(`That's the ballgame! Final score! ${buildScoreCalloutSpeech(game)}`);
+      }
+    }
     renderAll();
     scheduleCloudAutoSync();
   });
@@ -5298,9 +5351,634 @@ function initOverachieverSuite() {
   }
 }
 
+// ============================================================================
+// WAVE 2 OVERACHIEVER SUITE (v3.5.0 — PILLARS 1 THROUGH 5 WEB CONTROLLERS)
+// ============================================================================
+let activeWebHighlightCleanup = null;
+
+function cleanupActiveWebHighlightSession() {
+  if (typeof activeWebHighlightCleanup === 'function') {
+    activeWebHighlightCleanup();
+    activeWebHighlightCleanup = null;
+  }
+}
+
+function handleWebBracketFinalAutoAdvance() {
+  try {
+    const note = onWebScoreboardGameFinal(game, savedGames);
+    if (note) {
+      appendSystemWebPlay(note);
+      showAlert(note);
+      updateWave2HeaderBadges();
+    }
+  } catch {
+    // Ignored
+  }
+}
+
+function updateWave2HeaderBadges() {
+  const paBtn = $('btn-open-pa-watch');
+  if (paBtn) {
+    const m = loadWebPaMode();
+    const lbl = m === 2 ? '📢 PA: Full' : m === 1 ? '📢 PA: TDs' : '📢 PA';
+    paBtn.textContent = `${lbl} & ⌚ Watch`;
+  }
+  const brBtn = $('btn-open-bracket');
+  if (brBtn) {
+    const actId = getActiveWebBracketMatchId();
+    brBtn.textContent = actId ? `🏆 Bracket: ${actId}` : '🏆 Playoff Bracket';
+  }
+}
+
+// --- Pillar 1: Broadcast Highlight Cam Recorder (Live Camera + Burned ESPN Scorebug) ---
+function openWebHighlightCamModal() {
+  cleanupActiveWebHighlightSession();
+  const body = openOverachieverModal(
+    '🎥 Broadcast Highlight Cam (Scorebug Video)',
+    'Record a 10s or 15s sideline clip with the live ESPN-style scorebug burned directly onto the video!'
+  );
+  if (!body) return;
+
+  body.innerHTML = `
+    <div class="saved-item-card" style="align-items:center;">
+      <video id="web-hl-video" playsinline muted style="display:none;"></video>
+      <canvas id="web-hl-canvas" width="540" height="720" style="width:100%;max-width:340px;height:auto;border-radius:18px;background:#0D1A14;display:block;margin:0 auto;"></canvas>
+      <div id="web-hl-status" class="panel-caption" style="text-align:center;color:#F5B324;font-weight:700;margin-top:6px;">
+        Connecting camera viewfinder (automatic Turf Replay fallback if no camera)...
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
+        <button type="button" id="btn-web-hl-cam" class="secondary-btn">📷 Use Rear Camera</button>
+        <button type="button" id="btn-web-hl-rec10" class="primary-btn">🔴 Record 10s</button>
+        <button type="button" id="btn-web-hl-rec15" class="primary-btn">🔴 Record 15s</button>
+        <button type="button" id="btn-web-hl-stop" class="ghost-dark-btn hidden">⏹ Stop</button>
+      </div>
+      <div id="web-hl-share-wrap" class="hidden" style="margin-top:8px;text-align:center;">
+        <button type="button" id="btn-web-hl-share" class="primary-btn">📤 Share / Download Highlight Video</button>
+      </div>
+    </div>
+  `;
+
+  const video = body.querySelector('#web-hl-video');
+  const canvas = body.querySelector('#web-hl-canvas');
+  const ctx = canvas.getContext('2d');
+  const statusEl = body.querySelector('#web-hl-status');
+  const stopBtn = body.querySelector('#web-hl-stop');
+  const shareWrap = body.querySelector('#web-hl-share-wrap');
+
+  let mediaStream = null;
+  let cameraReady = false;
+  let rafId = null;
+  let frameTick = 0;
+  let mediaRecorder = null;
+  let isRec = false;
+  let recStopTimer = null;
+  let lastVideoBlob = null;
+  let lastVideoExt = 'webm';
+
+  const startCamera = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      statusEl.textContent = '🏟 Turf Replay Broadcast Mode ready — tap Record 10s or 15s!';
+      return;
+    }
+    try {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+      }
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 720 }, height: { ideal: 960 } },
+        audio: true,
+      });
+      video.srcObject = mediaStream;
+      await video.play();
+      cameraReady = true;
+      statusEl.textContent = '📷 Live Camera + Scorebug Ready — Tap Record 10s or 15s!';
+    } catch {
+      cameraReady = false;
+      statusEl.textContent = '🏟 Turf Replay Broadcast Mode ready (camera permission declined or unavailable).';
+    }
+  };
+
+  const renderLoop = () => {
+    frameTick += 1;
+    if (cameraReady && video.readyState >= 2) {
+      const vw = video.videoWidth || 540;
+      const vh = video.videoHeight || 720;
+      const scale = Math.max(canvas.width / vw, canvas.height / vh);
+      const dw = vw * scale;
+      const dh = vh * scale;
+      ctx.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+    } else {
+      drawWebAnimatedTurfBackdrop(ctx, canvas.width, canvas.height, frameTick);
+    }
+    drawWebBurnedScorebug(
+      ctx,
+      canvas.width,
+      canvas.height,
+      game,
+      formatDownAndDistance(),
+      formatClock(game.clockSeconds),
+      getPeriodShortLabel(game.period, game.totalPeriods),
+      isRec
+    );
+    rafId = requestAnimationFrame(renderLoop);
+  };
+  rafId = requestAnimationFrame(renderLoop);
+  startCamera();
+
+  const beginRecording = (durationSec) => {
+    if (isRec || typeof MediaRecorder === 'undefined') {
+      if (typeof MediaRecorder === 'undefined') {
+        statusEl.textContent = 'MediaRecorder not supported in this browser.';
+      }
+      return;
+    }
+    shareWrap.classList.add('hidden');
+    const canvasStream = canvas.captureStream(24);
+    if (mediaStream) {
+      mediaStream.getAudioTracks().forEach((at) => canvasStream.addTrack(at));
+    }
+    const mp4Supported = MediaRecorder.isTypeSupported?.('video/mp4');
+    const mimeType = mp4Supported
+      ? 'video/mp4'
+      : MediaRecorder.isTypeSupported?.('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : 'video/webm';
+    lastVideoExt = mp4Supported ? 'mp4' : 'webm';
+
+    const chunks = [];
+    mediaRecorder = new MediaRecorder(canvasStream, { mimeType });
+    mediaRecorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+    mediaRecorder.onstop = () => {
+      isRec = false;
+      stopBtn.classList.add('hidden');
+      lastVideoBlob = new Blob(chunks, { type: mimeType });
+      playToneSequence('whistle');
+      statusEl.textContent = `✓ Highlight Clip Ready (${Math.round(lastVideoBlob.size / 1024)} KB) — Tap Share / Download below!`;
+      shareWrap.classList.remove('hidden');
+    };
+    isRec = true;
+    stopBtn.classList.remove('hidden');
+    mediaRecorder.start(250);
+    let elapsed = 0;
+    statusEl.textContent = `🔴 RECORDING (0s / ${durationSec}s) — Scorebug Burn-In Active!`;
+    recStopTimer = setInterval(() => {
+      elapsed += 1;
+      if (elapsed >= durationSec) {
+        clearInterval(recStopTimer);
+        recStopTimer = null;
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+      } else {
+        statusEl.textContent = `🔴 RECORDING (${elapsed}s / ${durationSec}s) — Scorebug Burn-In Active!`;
+      }
+    }, 1000);
+  };
+
+  body.querySelector('#btn-web-hl-cam').addEventListener('click', startCamera);
+  body.querySelector('#btn-web-hl-rec10').addEventListener('click', () => beginRecording(10));
+  body.querySelector('#btn-web-hl-rec15').addEventListener('click', () => beginRecording(15));
+  stopBtn.addEventListener('click', () => {
+    if (recStopTimer) {
+      clearInterval(recStopTimer);
+      recStopTimer = null;
+    }
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  });
+  body.querySelector('#btn-web-hl-share').addEventListener('click', () => {
+    if (lastVideoBlob) {
+      shareOrDownloadVideoBlob(
+        lastVideoBlob,
+        lastVideoExt,
+        `🏈 ${game.awayName} ${game.awayScore} – ${game.homeScore} ${game.homeName} Highlight`
+      );
+    }
+  });
+
+  activeWebHighlightCleanup = () => {
+    if (recStopTimer) clearInterval(recStopTimer);
+    if (rafId) cancelAnimationFrame(rafId);
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      try {
+        mediaRecorder.stop();
+      } catch {
+        // Ignored
+      }
+    }
+    if (mediaStream) {
+      mediaStream.getTracks().forEach((t) => t.stop());
+      mediaStream = null;
+    }
+  };
+}
+
+// --- Pillars 2 & 3: Bluetooth Speaker PA Stadium Announcer + Pixel Watch Wrist Ref ---
+function openWebPaAndWatchModal() {
+  cleanupActiveWebHighlightSession();
+  const body = openOverachieverModal(
+    '📢 Tailgate PA Announcer & ⌚ Pixel Watch Wrist Ref',
+    'Pair to any Bluetooth tailgate speaker for live PA announcements & stadium organ stingers, or launch Circular OLED Wrist Ref Mode!'
+  );
+  if (!body) return;
+
+  const curMode = loadWebPaMode();
+  const watchHaptics = loadWebWatchHapticsEnabled();
+
+  body.innerHTML = `
+    <div class="saved-item-card">
+      <strong>📢 Bluetooth Tailgate PA Stadium Announcer</strong>
+      <p class="panel-caption">Automatically announces touchdowns, scorers, turnovers &amp; live score leads over your speaker!</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        <button type="button" data-pa-mode="0" class="${curMode === 0 ? 'primary-btn' : 'secondary-btn'}">🔇 PA Off</button>
+        <button type="button" data-pa-mode="1" class="${curMode === 1 ? 'primary-btn' : 'secondary-btn'}">🏈 TDs &amp; Turnovers</button>
+        <button type="button" data-pa-mode="2" class="${curMode === 2 ? 'primary-btn' : 'secondary-btn'}">🎙 Full Play-by-Play PA</button>
+      </div>
+      <strong style="margin-top:10px;display:block;">Live Stadium Soundboard:</strong>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        <button type="button" id="btn-pa-organ" class="primary-btn">🎺 Organ CHARGE!</button>
+        <button type="button" id="btn-pa-roar" class="secondary-btn">📣 Crowd TD Roar</button>
+        <button type="button" id="btn-pa-bell" class="secondary-btn">🔔 3rd-Down Bell</button>
+        <button type="button" id="btn-pa-call-now" class="secondary-btn">🎙 Call Score Now</button>
+      </div>
+    </div>
+
+    <div class="saved-item-card">
+      <strong>⌚ Pixel Watch / Wear OS Wrist Scorekeeper &amp; Haptic Ref Timer</strong>
+      <p class="panel-caption">Vibrates at 10s Play Clock, 3.0s Flag Pass Clock &amp; 2:00 Warning — or open Circular OLED Wrist Ref Mode (also accessible via <code>?watch=1</code> on any smartwatch browser)!</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        <button type="button" id="btn-toggle-watch-haptics" class="${watchHaptics ? 'primary-btn' : 'secondary-btn'}">
+          ${watchHaptics ? '✓ Wrist Haptic Ref Alerts: ON' : 'Wrist Haptic Ref Alerts: OFF'}
+        </button>
+        <button type="button" id="btn-open-circular-wrist" class="primary-btn">⌚ Open OLED Circular Wrist Ref Mode</button>
+      </div>
+    </div>
+  `;
+
+  body.querySelectorAll('[data-pa-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = Number(btn.getAttribute('data-pa-mode')) || 0;
+      saveWebPaMode(m);
+      updateWave2HeaderBadges();
+      if (m > 0) speakWebPaText('Sideline Family Stadium P A Announcer active!');
+      openWebPaAndWatchModal();
+    });
+  });
+  body.querySelector('#btn-pa-organ').addEventListener('click', playWebStadiumOrganCharge);
+  body.querySelector('#btn-pa-roar').addEventListener('click', playWebCrowdTouchdownRoar);
+  body.querySelector('#btn-pa-bell').addEventListener('click', playWebThirdDownBell);
+  body.querySelector('#btn-pa-call-now').addEventListener('click', () => {
+    const ord = ['First', 'Second', 'Third', 'Fourth'][game.down - 1] || 'First';
+    const off = game.possession === 'away' ? game.awayName : game.homeName;
+    speakWebPaText(
+      `Welcome to ${game.title}! ${buildScoreCalloutSpeech(game)} ${ord} down and ${game.yardsToGo} for ${off}.`
+    );
+  });
+  body.querySelector('#btn-toggle-watch-haptics').addEventListener('click', () => {
+    const next = !loadWebWatchHapticsEnabled();
+    saveWebWatchHapticsEnabled(next);
+    if (next && navigator.vibrate) navigator.vibrate([85, 65, 85]);
+    openWebPaAndWatchModal();
+  });
+  body.querySelector('#btn-open-circular-wrist').addEventListener('click', openCircularWristRefModal);
+}
+
+function openCircularWristRefModal() {
+  cleanupActiveWebHighlightSession();
+  const body = openOverachieverModal(
+    '⌚ Circular OLED Wrist Referee Mode',
+    'High-contrast 1-handed / smartwatch tile for game clock, snap timer, downs & +6 touchdowns'
+  );
+  if (!body) return;
+
+  const renderWrist = () => {
+    const pcTxt = playClockShowTenths
+      ? `${(Math.max(0, playClockTenths) / 10).toFixed(1)}s`
+      : `${Math.ceil(Math.max(0, playClockTenths) / 10)}s`;
+
+    body.innerHTML = `
+      <div style="width:316px;height:316px;border-radius:999px;background:#05080C;border:3px solid #F5B324;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:18px;text-align:center;">
+        <span style="font-size:0.72rem;font-weight:800;color:#F5B324;letter-spacing:1.5px;">⌚ WRIST REF</span>
+        <div style="font-size:1.05rem;font-weight:800;color:#FFFFFF;">
+          ${escapeXml(game.awayName.slice(0, 9).toUpperCase())} ${game.awayScore} — ${game.homeScore} ${escapeXml(game.homeName.slice(0, 9).toUpperCase())}
+        </div>
+        <div style="font-size:1.35rem;font-weight:900;color:#4ADE80;">
+          ${escapeXml(getPeriodShortLabel(game.period, game.totalPeriods))} ${formatClock(game.clockSeconds)} | ${escapeXml(playClockLabel)} ${pcTxt}
+        </div>
+        <div style="font-size:0.78rem;color:#BAE6FD;font-weight:700;">${escapeXml(formatDownAndDistance())}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+          <button type="button" id="btn-wrist-clock" class="primary-btn" style="padding:6px 11px;font-size:0.8rem;">${clockInterval ? '⏸ Pause' : '▶ Clock'}</button>
+          <button type="button" id="btn-wrist-snap" class="secondary-btn" style="padding:6px 11px;font-size:0.8rem;">${playClockInterval ? '⏹ Snap' : `▶ ${escapeXml(playClockLabel)}`}</button>
+          <button type="button" id="btn-wrist-down" class="secondary-btn" style="padding:6px 11px;font-size:0.8rem;">⏭ Down</button>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:2px;">
+          <button type="button" id="btn-wrist-aw-td" class="primary-btn" style="background:${escapeXml(game.awayColor)};padding:6px 12px;font-size:0.8rem;">+6 Away</button>
+          <button type="button" id="btn-wrist-hm-td" class="primary-btn" style="background:${escapeXml(game.homeColor)};padding:6px 12px;font-size:0.8rem;">+6 Home</button>
+        </div>
+      </div>
+    `;
+
+    body.querySelector('#btn-wrist-clock')?.addEventListener('click', () => {
+      toggleClock();
+      renderWrist();
+    });
+    body.querySelector('#btn-wrist-snap')?.addEventListener('click', () => {
+      togglePlayClock();
+      renderWrist();
+    });
+    body.querySelector('#btn-wrist-down')?.addEventListener('click', () => {
+      if (!isSpectatorReadOnly) {
+        $('btn-advance-down')?.click();
+        if (game.down === 3 && loadWebPaMode() > 0) playWebThirdDownBell();
+        renderWrist();
+      }
+    });
+    body.querySelector('#btn-wrist-aw-td')?.addEventListener('click', () => {
+      if (!isSpectatorReadOnly) {
+        const lvl = getLevelById(game.levelId);
+        const td = lvl.scoringPlays.find((p) => p.isTD) || { points: 6, label: 'Touchdown' };
+        recordPlay({ side: 'away', points: td.points, label: td.label, isTD: true });
+        renderWrist();
+      }
+    });
+    body.querySelector('#btn-wrist-hm-td')?.addEventListener('click', () => {
+      if (!isSpectatorReadOnly) {
+        const lvl = getLevelById(game.levelId);
+        const td = lvl.scoringPlays.find((p) => p.isTD) || { points: 6, label: 'Touchdown' };
+        recordPlay({ side: 'home', points: td.points, label: td.label, isTD: true });
+        renderWrist();
+      }
+    });
+  };
+
+  renderWrist();
+  const wristInterval = setInterval(() => {
+    if ($('modal-overachiever')?.classList.contains('hidden')) {
+      clearInterval(wristInterval);
+      return;
+    }
+    if (clockInterval || playClockInterval) renderWrist();
+  }, 500);
+  activeWebHighlightCleanup = () => clearInterval(wristInterval);
+}
+
+// --- Pillar 4: Saturday Jamboree & BAYFL Playoff Bracket / Tiebreaker Engine ---
+function openWebPlayoffBracketModal() {
+  cleanupActiveWebHighlightSession();
+  const body = openOverachieverModal(
+    '🏆 BAYFL Playoff Bracket, Tiebreakers & Saturday Jamboree',
+    'Auto-seeds using official BAYFL Tiebreakers (Standings Pts → Head-to-Head → Fewest Points Allowed) & auto-advances winners on FINAL!'
+  );
+  if (!body) return;
+
+  let bracket = loadWebPlayoffBracket(savedGames, game);
+  const renderBracketUi = () => {
+    const activeId = getActiveWebBracketMatchId();
+    const formats = [
+      ['bayfl_6', 'BAYFL 6-Team (Top-2 Byes)'],
+      ['bracket_4', '4-Team Semis'],
+      ['bracket_8', '8-Team Quarters'],
+      ['jamboree_6', 'Saturday 3-Field Jamboree'],
+    ];
+
+    body.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${formats
+          .map(
+            ([id, lbl]) => `
+          <button type="button" data-br-fmt="${id}" class="${bracket.format === id ? 'primary-btn' : 'secondary-btn'}">
+            ${escapeXml(lbl)}
+          </button>`
+          )
+          .join('')}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="btn-br-reseed" class="secondary-btn">🔄 Re-Seed from Standings</button>
+        <button type="button" id="btn-br-png" class="primary-btn">🖼 Share Printable Bracket PNG</button>
+      </div>
+      <div id="br-matches-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    `;
+
+    const listEl = body.querySelector('#br-matches-list');
+    bracket.matches.forEach((m) => {
+      const isCur = m.id === activeId;
+      const card = document.createElement('div');
+      card.className = 'saved-item-card';
+      if (isCur) card.style.borderColor = '#F5B324';
+      const awStr = `${m.awayName}${m.awayScore >= 0 ? ` [${m.awayScore}]` : ''}`;
+      const hmStr = `${m.homeName}${m.homeScore >= 0 ? ` [${m.homeScore}]` : ''}`;
+      card.innerHTML = `
+        <div class="panel-caption"><strong>${escapeXml(m.roundLabel)}</strong> • ${escapeXml(m.fieldSlot)}</div>
+        <div style="font-size:1rem;font-weight:800;">${escapeXml(awStr)}   vs   ${escapeXml(hmStr)}</div>
+        <div>
+          <button type="button" class="${isCur ? 'secondary-btn' : 'primary-btn'} btn-load-br-match">
+            ${isCur ? '✓ Scoring Live on Scoreboard' : '▶ Score Matchup on Scoreboard'}
+          </button>
+        </div>
+      `;
+      card.querySelector('.btn-load-br-match').addEventListener('click', () => {
+        if (isSpectatorReadOnly) return;
+        pushUndoSnapshot();
+        stopClock();
+        stopPlayClock();
+        setActiveWebBracketMatchId(m.id);
+        saveBayflSeasonConfig({ playoffMode: true });
+        const curLevel = game.levelId;
+        game = createFreshGameState(curLevel);
+        game.awayName = String(m.awayName).replace(/^#\d+\s+/, '');
+        game.awayColor = sanitizeHexColor(m.awayColor, '#C44D21');
+        game.homeName = String(m.homeName).replace(/^#\d+\s+/, '');
+        game.homeColor = sanitizeHexColor(m.homeColor, '#1B5E3A');
+        game.title = `${m.roundLabel}: ${game.awayName} vs ${game.homeName}`;
+        updateWave2HeaderBadges();
+        closeOverachieverModal();
+        switchActiveView('scoreboard');
+        renderAll();
+        showAlert(`Loaded ${m.roundLabel} — marking FINAL will automatically advance the winner!`);
+      });
+      listEl.appendChild(card);
+    });
+
+    body.querySelectorAll('[data-br-fmt]').forEach((b) => {
+      b.addEventListener('click', () => {
+        bracket = generateWebPlayoffBracket(b.getAttribute('data-br-fmt'), savedGames, game);
+        renderBracketUi();
+      });
+    });
+    body.querySelector('#btn-br-reseed').addEventListener('click', () => {
+      bracket = generateWebPlayoffBracket(bracket.format, savedGames, game);
+      showAlert('Re-seeded bracket using official BAYFL tiebreakers!');
+      renderBracketUi();
+    });
+    body.querySelector('#btn-br-png').addEventListener('click', () => {
+      exportWebBracketPng(bracket);
+    });
+  };
+
+  renderBracketUi();
+}
+
+// --- Pillar 5: Hometown Sports Gazette Story & Printable Youth Player Award Certificates ---
+function openWebGazetteAndAwardsModal() {
+  cleanupActiveWebHighlightSession();
+  const body = openOverachieverModal(
+    '📰 Hometown Sports Gazette & 🏅 Youth Player Award Certificates',
+    'Instant postgame sports-page article + newspaper PNG & printable gold-foil youth player award certificates'
+  );
+  if (!body) return;
+
+  let activeTab = 'gazette';
+  let selectedAwardIdx = 0;
+  let selectedSide = game.awayScore >= game.homeScore ? 'away' : 'home';
+  let athleteInput =
+    selectedPlayerTag ||
+    (familyRoster[0]
+      ? familyRoster[0].jersey
+        ? `${familyRoster[0].name} #${familyRoster[0].jersey}`
+        : familyRoster[0].name
+      : Object.keys(game.playerSnaps || {})[0] || 'Leo #12');
+
+  const wxNote = activeSidelineWeather
+    ? `${activeSidelineWeather.tempF}°F, ${activeSidelineWeather.windMph} mph ${activeSidelineWeather.windCardinal} wind in ${activeSidelineWeather.locationLabel}`
+    : '';
+
+  const renderUi = () => {
+    const lvl = getLevelById(game.levelId);
+    if (activeTab === 'gazette') {
+      const st = buildWebGazetteStory(game, lvl, wxNote);
+      body.innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="tab-gz-story" class="primary-btn">📰 Hometown Gazette Story</button>
+          <button type="button" id="tab-gz-awards" class="secondary-btn">🏅 Player Award Certificates</button>
+        </div>
+        <div class="saved-item-card" style="background:rgba(246,241,227,0.08);">
+          <div style="font-size:0.76rem;font-weight:800;color:#F5B324;letter-spacing:1.2px;">${escapeXml(st.dateline)}</div>
+          <h3 style="margin:4px 0;font-family:Georgia,serif;font-size:1.2rem;">${escapeXml(st.headline)}</h3>
+          <div class="panel-caption" style="font-style:italic;">${escapeXml(st.subhead)}</div>
+          <p style="white-space:pre-wrap;font-size:0.88rem;line-height:1.5;margin-top:8px;">${escapeXml(st.bodyText)}</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="btn-copy-gazette" class="secondary-btn">📋 Copy Story Text</button>
+          <button type="button" id="btn-png-gazette" class="primary-btn">🖼 Share Newspaper Front-Page PNG</button>
+        </div>
+      `;
+      body.querySelector('#tab-gz-awards').addEventListener('click', () => {
+        activeTab = 'awards';
+        renderUi();
+      });
+      body.querySelector('#btn-copy-gazette').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(`${st.headline}\n${st.subhead}\n\n${st.bodyText}`);
+          showAlert('Copied Sideline Gazette sports article to clipboard!');
+        } catch {
+          // Ignored
+        }
+      });
+      body.querySelector('#btn-png-gazette').addEventListener('click', () => {
+        exportWebGazetteFrontPagePng(game, lvl, wxNote);
+      });
+      return;
+    }
+
+    const rosterChips = familyRoster
+      .slice(0, 10)
+      .map((p) => {
+        const tag = p.jersey ? `${p.name} #${p.jersey}` : p.name;
+        return `<button type="button" class="secondary-btn btn-pick-cert-ath" data-ath="${escapeXml(tag)}" data-side="${p.defaultSide === 'away' ? 'away' : 'home'}">${escapeXml(tag)}</button>`;
+      })
+      .join('');
+
+    body.innerHTML = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="tab-gz-story" class="secondary-btn">📰 Hometown Gazette Story</button>
+        <button type="button" id="tab-gz-awards" class="primary-btn">🏅 Player Award Certificates</button>
+      </div>
+      <div class="saved-item-card">
+        <strong>1. Select or Type Youth Athlete</strong>
+        <input id="inp-cert-athlete" type="text" maxlength="40" value="${escapeXml(athleteInput)}" placeholder="Athlete Name &amp; Jersey # (e.g. Leo #12)" style="padding:8px 12px;border-radius:10px;margin-top:6px;" />
+        ${rosterChips ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${rosterChips}</div>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" id="btn-cert-away" class="${selectedSide === 'away' ? 'primary-btn' : 'secondary-btn'}">Team: ${escapeXml(game.awayName)}</button>
+          <button type="button" id="btn-cert-home" class="${selectedSide === 'home' ? 'primary-btn' : 'secondary-btn'}">Team: ${escapeXml(game.homeName)}</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        ${WEB_YOUTH_AWARD_PRESETS.map(
+          ([title, sub], idx) => `
+          <button type="button" data-award-idx="${idx}" class="${selectedAwardIdx === idx ? 'primary-btn' : 'secondary-btn'}" style="text-align:left;padding:10px 12px;display:flex;flex-direction:column;gap:2px;">
+            <strong>${selectedAwardIdx === idx ? '✓ ' : ''}${escapeXml(title)}</strong>
+            <span style="font-size:0.76rem;opacity:0.84;">${escapeXml(sub)}</span>
+          </button>`
+        ).join('')}
+      </div>
+      <div>
+        <button type="button" id="btn-export-award-png" class="primary-btn">🏅 Generate &amp; Share Gold-Foil Award Certificate PNG</button>
+      </div>
+    `;
+
+    body.querySelector('#tab-gz-story').addEventListener('click', () => {
+      athleteInput = body.querySelector('#inp-cert-athlete').value;
+      activeTab = 'gazette';
+      renderUi();
+    });
+    body.querySelectorAll('.btn-pick-cert-ath').forEach((b) => {
+      b.addEventListener('click', () => {
+        athleteInput = b.getAttribute('data-ath') || athleteInput;
+        selectedSide = b.getAttribute('data-side') === 'away' ? 'away' : 'home';
+        renderUi();
+      });
+    });
+    body.querySelector('#btn-cert-away').addEventListener('click', () => {
+      athleteInput = body.querySelector('#inp-cert-athlete').value;
+      selectedSide = 'away';
+      renderUi();
+    });
+    body.querySelector('#btn-cert-home').addEventListener('click', () => {
+      athleteInput = body.querySelector('#inp-cert-athlete').value;
+      selectedSide = 'home';
+      renderUi();
+    });
+    body.querySelectorAll('[data-award-idx]').forEach((b) => {
+      b.addEventListener('click', () => {
+        athleteInput = body.querySelector('#inp-cert-athlete').value;
+        selectedAwardIdx = Number(b.getAttribute('data-award-idx')) || 0;
+        renderUi();
+      });
+    });
+    body.querySelector('#btn-export-award-png').addEventListener('click', () => {
+      const who = body.querySelector('#inp-cert-athlete').value.trim() || 'Star Athlete';
+      athleteInput = who;
+      const [title, sub] = WEB_YOUTH_AWARD_PRESETS[selectedAwardIdx];
+      playToneSequence('td');
+      exportWebYouthAwardCertificatePng(game, lvl, who, selectedSide, title, sub);
+    });
+  };
+
+  renderUi();
+}
+
+function initWave2OverachieverSuite() {
+  $('btn-close-overachiever')?.addEventListener('click', cleanupActiveWebHighlightSession);
+  $('modal-overachiever')?.addEventListener('click', (ev) => {
+    if (ev.target === $('modal-overachiever')) cleanupActiveWebHighlightSession();
+  });
+
+  $('btn-open-highlight-cam')?.addEventListener('click', openWebHighlightCamModal);
+  $('btn-open-pa-watch')?.addEventListener('click', openWebPaAndWatchModal);
+  $('btn-open-bracket')?.addEventListener('click', openWebPlayoffBracketModal);
+  $('btn-open-gazette-awards')?.addEventListener('click', openWebGazetteAndAwardsModal);
+
+  updateWave2HeaderBadges();
+
+  // Auto-open Circular OLED Wrist Ref Mode when opened with ?watch=1 on a smartwatch or forearm sleeve!
+  if (urlParams.get('watch') === '1') {
+    openCircularWristRefModal();
+  }
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
 initOverachieverSuite();
+initWave2OverachieverSuite();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();

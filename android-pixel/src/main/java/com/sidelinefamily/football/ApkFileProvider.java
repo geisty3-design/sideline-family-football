@@ -21,6 +21,7 @@ public final class ApkFileProvider extends ContentProvider {
 
     private static final String MIME_APK = "application/vnd.android.package-archive";
     private static final String MIME_PNG = "image/png";
+    private static final String MIME_MP4 = "video/mp4";
     private static final String[] DEFAULT_COLUMNS = {
         OpenableColumns.DISPLAY_NAME,
         OpenableColumns.SIZE
@@ -39,13 +40,17 @@ public final class ApkFileProvider extends ContentProvider {
                 .build();
     }
 
-    public static Uri getUriForSharedPng(Context context, File pngFile) {
+    public static Uri getUriForSharedFile(Context context, File sharedFile) {
         return new Uri.Builder()
                 .scheme("content")
                 .authority(authority(context))
                 .appendPath("shares")
-                .appendPath(pngFile.getName())
+                .appendPath(sharedFile.getName())
                 .build();
+    }
+
+    public static Uri getUriForSharedPng(Context context, File pngFile) {
+        return getUriForSharedFile(context, pngFile);
     }
 
     @Override
@@ -126,8 +131,10 @@ public final class ApkFileProvider extends ContentProvider {
     @Override
     public String getType(Uri uri) {
         String last = uri != null ? uri.getLastPathSegment() : null;
-        if (last != null && last.toLowerCase(java.util.Locale.US).endsWith(".png")) {
-            return MIME_PNG;
+        if (last != null) {
+            String lower = last.toLowerCase(java.util.Locale.US);
+            if (lower.endsWith(".png")) return MIME_PNG;
+            if (lower.endsWith(".mp4")) return MIME_MP4;
         }
         return MIME_APK;
     }
