@@ -1071,11 +1071,12 @@ public final class ProStudioUi {
             int scrimAlpha) {
         final Bitmap photo = getCachedPhotoDrawableBitmap(ctx, drawableResId);
         final float radPx = UiTheme.dp(ctx, radiusDp);
-        final int leftCol = (Math.max(40, Math.min(235, scrimAlpha)) << 24)
-                | (UiTheme.blendColors(0xFF000000 | (tintLeftColor & 0x00FFFFFF), 0xFF070C12, 0.45f) & 0x00FFFFFF);
-        final int midCol = (Math.max(60, Math.min(235, scrimAlpha - 25)) << 24) | 0x080E16;
-        final int rightCol = (Math.max(40, Math.min(235, scrimAlpha)) << 24)
-                | (UiTheme.blendColors(0xFF000000 | (tintRightColor & 0x00FFFFFF), 0xFF070C12, 0.45f) & 0x00FFFFFF);
+        final int clamped = Math.max(30, Math.min(210, scrimAlpha));
+        final int leftCol = (clamped << 24)
+                | (UiTheme.blendColors(0xFF000000 | (tintLeftColor & 0x00FFFFFF), 0xFF060B11, 0.42f) & 0x00FFFFFF);
+        final int midCol = (Math.max(22, clamped - 86) << 24) | 0x070C14;
+        final int rightCol = (Math.max(28, clamped - 24) << 24)
+                | (UiTheme.blendColors(0xFF000000 | (tintRightColor & 0x00FFFFFF), 0xFF060B11, 0.48f) & 0x00FFFFFF);
         final float rimStroke = Math.max(1f, UiTheme.dp(ctx, 1f));
 
         return new Drawable() {
@@ -1090,7 +1091,7 @@ public final class ProStudioUi {
             {
                 rimPaint.setStyle(Paint.Style.STROKE);
                 rimPaint.setStrokeWidth(rimStroke);
-                rimPaint.setColor(0x36FFFFFF);
+                rimPaint.setColor(0x42FFFFFF);
             }
 
             @Override
@@ -1121,14 +1122,14 @@ public final class ProStudioUi {
                 scrimPaint.setShader(new LinearGradient(
                         dstRect.left, dstRect.top, dstRect.right, dstRect.bottom,
                         new int[] {leftCol, midCol, rightCol},
-                        new float[] {0f, 0.5f, 1f},
+                        new float[] {0f, 0.52f, 1f},
                         Shader.TileMode.CLAMP));
                 canvas.drawRect(dstRect, scrimPaint);
 
                 vignettePaint.setShader(new LinearGradient(
                         0f, dstRect.top, 0f, dstRect.bottom,
-                        new int[] {0x4405090E, 0x1805090E, 0xDF05090E},
-                        new float[] {0f, 0.45f, 1f},
+                        new int[] {0x1E05090E, 0x0C05090E, 0xCC04080E},
+                        new float[] {0f, 0.48f, 1f},
                         Shader.TileMode.CLAMP));
                 canvas.drawRect(dstRect, vignettePaint);
 
@@ -1170,12 +1171,12 @@ public final class ProStudioUi {
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.BOTTOM);
-        card.setMinimumHeight(UiTheme.dp(ctx, 148f));
+        card.setMinimumHeight(UiTheme.dp(ctx, 156f));
         int hPad = UiTheme.dp(ctx, 18f);
         int vPad = UiTheme.dp(ctx, 16f);
         card.setPadding(hPad, UiTheme.dp(ctx, 26f), hPad, vPad);
         card.setBackground(createPhotographicCardDrawable(
-                ctx, drawableResId, accentColor, 0xFF0A1420, 28f, 178));
+                ctx, drawableResId, accentColor, 0xFF09131F, 28f, 134));
 
         if (kicker != null && !kicker.isEmpty()) {
             TextView tvKick = new TextView(ctx);

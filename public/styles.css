@@ -3038,14 +3038,14 @@ html[data-theme='night'] .pat-choice-btn.skip {
   background-image:
     linear-gradient(
       105deg,
-      color-mix(in srgb, var(--away-team-hex) 52%, rgba(7, 11, 17, 0.88)) 0%,
-      rgba(9, 14, 21, 0.80) 48%,
-      color-mix(in srgb, var(--home-team-hex) 52%, rgba(7, 11, 17, 0.88)) 100%
+      color-mix(in srgb, var(--away-team-hex) 44%, rgba(6, 10, 16, 0.56)) 0%,
+      rgba(7, 12, 19, 0.28) 50%,
+      color-mix(in srgb, var(--home-team-hex) 44%, rgba(6, 10, 16, 0.56)) 100%
     ),
-    linear-gradient(to top, rgba(6, 10, 15, 0.92) 0%, rgba(10, 16, 24, 0.42) 55%, rgba(6, 10, 15, 0.78) 100%),
+    linear-gradient(to top, rgba(5, 9, 14, 0.80) 0%, rgba(8, 14, 22, 0.14) 55%, rgba(5, 9, 14, 0.44) 100%),
     url('/images/stadium-hero.jpg');
   background-size: cover;
-  background-position: center 62%;
+  background-position: center 56%;
   pointer-events: none;
 }
 
@@ -3064,14 +3064,16 @@ html[data-theme='night'] .pat-choice-btn.skip {
   position: relative;
   overflow: hidden;
   border-radius: var(--radius-xl);
-  min-height: 172px;
-  padding: 1.45rem 1.6rem;
+  min-height: 184px;
+  padding: 1.5rem 1.65rem;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   gap: 0.75rem;
   color: #ffffff;
-  box-shadow: var(--shadow-bug);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    var(--shadow-bug);
   background-color: #0b121a;
   background-size: cover;
   background-position: center;
@@ -3085,11 +3087,11 @@ html[data-theme='night'] .pat-choice-btn.skip {
   background:
     linear-gradient(
       115deg,
-      color-mix(in srgb, var(--active-team-hex) 46%, rgba(6, 10, 16, 0.90)) 0%,
-      rgba(8, 13, 20, 0.62) 52%,
-      rgba(6, 10, 16, 0.88) 100%
+      color-mix(in srgb, var(--active-team-hex) 38%, rgba(6, 10, 16, 0.62)) 0%,
+      rgba(8, 13, 20, 0.24) 54%,
+      rgba(6, 10, 16, 0.56) 100%
     ),
-    linear-gradient(to top, rgba(5, 9, 14, 0.94) 6%, rgba(5, 9, 14, 0.18) 72%);
+    linear-gradient(to top, rgba(5, 9, 14, 0.86) 4%, rgba(5, 9, 14, 0.08) 68%);
   z-index: 0;
 }
 
@@ -3106,6 +3108,21 @@ html[data-theme='night'] .pat-choice-btn.skip {
 .photo-hero-card--aerial {
   background-image: url('/images/stadium-aerial.jpg');
   background-position: center 48%;
+}
+
+.photo-hero-card--helmet {
+  background-image: url('/images/helmet-turf.jpg');
+  background-position: center 52%;
+}
+
+.photo-hero-card--pylon {
+  background-image: url('/images/td-pylon.jpg');
+  background-position: center 55%;
+}
+
+.photo-hero-card--uprights {
+  background-image: url('/images/fg-uprights.jpg');
+  background-position: center 42%;
 }
 
 .photo-hero-inner {
@@ -3468,4 +3485,678 @@ html[data-theme='night'] .pat-choice-btn.skip {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ==========================================================================
+   v4.2.0 PRO BROADCAST STUDIO OVERHAUL (PHOTOGRAPHIC & ZERO FORM CLUTTER)
+   ========================================================================== */
+
+/* Sleek Icon-Only Top Bar Buttons */
+.m3-icon-only-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: none;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease-standard), background 0.16s ease;
+}
+
+.m3-icon-only-btn:hover {
+  transform: translateY(-1px);
+  background: var(--a18-glass-elevated);
+}
+
+.m3-icon-only-btn.is-active {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+
+/* Single Unified Broadcast Control Ribbon */
+.pro-gameday-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+}
+
+.pro-ribbon-left,
+.pro-ribbon-right {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  flex-wrap: wrap;
+}
+
+.pro-division-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.46rem 0.95rem;
+  border-radius: 999px;
+  border: none;
+  background: var(--a18-glass-elevated);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  font-weight: 800;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.pro-caret {
+  opacity: 0.7;
+  font-size: 0.78rem;
+}
+
+.pro-action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0.4rem 0.88rem;
+  border-radius: 999px;
+  border: none;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease-standard), background 0.16s ease;
+}
+
+.pro-action-pill:hover,
+.pro-icon-pill:hover {
+  transform: translateY(-1px);
+}
+
+.pro-action-pill--gold {
+  background: #f5b324;
+  color: #101814;
+  box-shadow: none;
+}
+
+.pro-action-pill--primary {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  box-shadow: none;
+}
+
+.pro-icon-pill {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: none;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* Tappable Timeout Dot Capsule (Eliminates redundant "Timeout" text button) */
+.timeout-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: flex-start;
+  padding: 0.34rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(6, 11, 17, 0.52);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--bug-text);
+  cursor: pointer;
+}
+
+.timeout-pill-btn--right {
+  align-self: flex-end;
+}
+
+/* Progressive Clock & Quarter Drawer Inside Scorebug */
+.clock-primary-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  position: relative;
+}
+
+.clock-admin-drawer {
+  position: relative;
+}
+
+.clock-gear-summary {
+  list-style: none;
+  min-height: 36px;
+  padding: 0.38rem 0.78rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.clock-gear-summary::-webkit-details-marker {
+  display: none;
+}
+
+.clock-admin-popover {
+  margin-top: 0.55rem;
+  padding: 0.65rem;
+  border-radius: 18px;
+  background: rgba(6, 11, 18, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.clock-step-row {
+  display: flex;
+  gap: 0.4rem;
+}
+
+/* Compact Segmented Team Switch Inside Header */
+.scoring-team-switch--compact {
+  margin-bottom: 0;
+  flex: 1 1 210px;
+  max-width: 340px;
+}
+
+/* Progressive Jersey Tag Drawer */
+.quick-tag-drawer {
+  display: inline-block;
+}
+
+.quick-tag-summary {
+  list-style: none;
+  padding: 0.34rem 0.76rem;
+  border-radius: 999px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--m3-on-surface-variant);
+  cursor: pointer;
+}
+
+.quick-tag-summary::-webkit-details-marker {
+  display: none;
+}
+
+.quick-tag-drawer[open] .custom-player-inline {
+  margin-top: 0.45rem;
+}
+
+/* PHOTOGRAPHIC SCORING ACTION CARDS (Replaces flat text boxes!) */
+.scoring-buttons-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.7rem;
+  margin-bottom: 0.75rem;
+}
+
+.score-action-btn {
+  position: relative;
+  overflow: hidden;
+  min-height: 98px;
+  border-radius: 22px;
+  border: none;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  text-align: left;
+  color: #ffffff !important;
+  background-color: #0b131d;
+  background-size: cover;
+  background-position: center;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 12px 28px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  transition: transform 0.18s var(--ease-spring), box-shadow 0.18s ease;
+}
+
+.score-action-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    linear-gradient(
+      125deg,
+      rgba(6, 11, 18, 0.72) 0%,
+      rgba(6, 11, 18, 0.24) 55%,
+      rgba(6, 11, 18, 0.62) 100%
+    ),
+    linear-gradient(to top, rgba(4, 8, 14, 0.88) 0%, rgba(4, 8, 14, 0.08) 70%);
+}
+
+.score-action-btn > * {
+  position: relative;
+  z-index: 1;
+}
+
+.score-action-btn.td-primary {
+  grid-column: 1 / -1;
+  min-height: 126px;
+  background-image: url('/images/td-pylon.jpg');
+  background-position: center 54%;
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--active-team-hex) 80%, #fcc934),
+    0 16px 36px rgba(0, 0, 0, 0.42);
+}
+
+.score-action-btn.td-primary::before {
+  background:
+    linear-gradient(
+      110deg,
+      color-mix(in srgb, var(--active-team-hex) 62%, rgba(6, 10, 16, 0.72)) 0%,
+      rgba(7, 12, 19, 0.18) 54%,
+      rgba(6, 10, 16, 0.54) 100%
+    ),
+    linear-gradient(to top, rgba(4, 8, 13, 0.86) 0%, rgba(4, 8, 13, 0.05) 70%);
+}
+
+.score-action-btn.photo-kick {
+  background-image: url('/images/fg-uprights.jpg');
+  background-position: center 42%;
+}
+
+.score-action-btn.photo-turf {
+  background-image: url('/images/helmet-turf.jpg');
+  background-position: center 52%;
+}
+
+.score-action-btn.photo-leather {
+  background-image: url('/images/football-macro.jpg');
+  background-position: center 50%;
+}
+
+.score-action-btn .score-pts-badge {
+  font-family: var(--font-display);
+  font-size: 2.35rem;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+  color: #fcc934;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.75);
+}
+
+.score-action-btn.td-primary .score-pts-badge {
+  font-size: 3.05rem;
+  color: #ffffff;
+}
+
+.score-action-btn .score-action-name {
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+
+.score-action-btn.td-primary .score-action-name {
+  font-size: 1.55rem;
+  color: #fcc934;
+}
+
+/* Clean Single-Row Turf Snap Bar + Progressive Drawer */
+.yard-primary-dock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+  align-items: center;
+}
+
+.field-more-drawer {
+  margin-top: 0.55rem;
+}
+
+.field-more-summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.32rem 0.78rem;
+  border-radius: 999px;
+  background: var(--a18-glass-tile);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--m3-on-surface-variant);
+  cursor: pointer;
+}
+
+.field-more-summary::-webkit-details-marker {
+  display: none;
+}
+
+.field-more-grid {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+/* 4-Tab Broadcast Telemetry Switcher */
+.telemetry-dock-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.telemetry-tabs-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.32rem;
+  padding: 0.3rem;
+  border-radius: 999px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+}
+
+.telemetry-tab-btn {
+  min-height: 36px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  font-size: 0.76rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.telemetry-tab-btn.active {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+}
+
+.telemetry-count-pill {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  padding: 0.06rem 0.38rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* 3 Photographic Quick-Launch Mini Cards under Box Score */
+.telemetry-quick-tools {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.55rem;
+  margin-top: 0.9rem;
+}
+
+.photo-mini-card,
+.photo-feature-card {
+  position: relative;
+  overflow: hidden;
+  border: none;
+  border-radius: 18px;
+  min-height: 82px;
+  padding: 0.75rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  text-align: left;
+  color: #ffffff;
+  background-color: #0b121b;
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 10px 22px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  transition: transform 0.16s var(--ease-standard);
+}
+
+.photo-mini-card::before,
+.photo-feature-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(4, 8, 14, 0.88) 4%, rgba(6, 11, 18, 0.20) 75%);
+  z-index: 0;
+}
+
+.photo-mini-card > *,
+.photo-feature-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.photo-mini-card:hover,
+.photo-feature-card:hover {
+  transform: translateY(-2px);
+}
+
+.photo-mini-card--helmet {
+  background-image: url('/images/helmet-turf.jpg');
+}
+
+.photo-mini-card--aerial {
+  background-image: url('/images/stadium-aerial.jpg');
+}
+
+.photo-mini-card--uprights,
+.photo-feature-card--uprights {
+  background-image: url('/images/fg-uprights.jpg');
+}
+
+.photo-feature-card--pylon {
+  background-image: url('/images/td-pylon.jpg');
+}
+
+.photo-feature-card--football {
+  background-image: url('/images/football-macro.jpg');
+}
+
+.photo-mini-kicker {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #fcc934;
+}
+
+.photo-mini-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.05;
+}
+
+.photo-feature-trio {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+}
+
+.photo-feature-card {
+  min-height: 112px;
+  padding: 1rem 1.15rem;
+  border-radius: 22px;
+}
+
+.photo-feature-title {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.02;
+}
+
+/* Collapsible Add-Athlete Bar & Photographic Roster / Saved Game / Rulebook Cards */
+.pro-add-drawer {
+  margin-bottom: 1rem;
+}
+
+.pro-add-summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.52rem 1.05rem;
+  border-radius: 999px;
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.pro-add-summary::-webkit-details-marker {
+  display: none;
+}
+
+.roster-form--clean {
+  margin-top: 0.8rem;
+  display: grid;
+  grid-template-columns: 1.4fr 0.6fr 0.9fr 0.8fr 1.1fr auto;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.photo-roster-grid,
+.photo-saved-games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 0.8rem;
+}
+
+.photo-athlete-card,
+.photo-matchup-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 1.1rem 1.2rem;
+  color: #ffffff;
+  background-color: #0b131c;
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 14px 30px rgba(0, 0, 0, 0.34);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.7rem;
+}
+
+.photo-athlete-card {
+  background-image: url('/images/helmet-turf.jpg');
+}
+
+.photo-matchup-card {
+  background-image: url('/images/stadium-hero.jpg');
+}
+
+.photo-athlete-card::before,
+.photo-matchup-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(6, 11, 18, 0.80) 0%, rgba(7, 13, 21, 0.38) 55%, rgba(6, 10, 16, 0.86) 100%);
+  z-index: 0;
+}
+
+.photo-athlete-card > *,
+.photo-matchup-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.photo-jersey-num {
+  font-family: var(--font-display);
+  font-size: 2.3rem;
+  font-weight: 800;
+  line-height: 0.9;
+  color: #fcc934;
+}
+
+/* Photographic Header Strip on Every Rulebook Division Card */
+.rule-photo-banner {
+  position: relative;
+  overflow: hidden;
+  height: 82px;
+  margin: -1.15rem -1.25rem 0.75rem;
+  padding: 0.75rem 1.1rem;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: #ffffff;
+}
+
+.rule-photo-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(5, 9, 15, 0.88) 4%, rgba(5, 9, 15, 0.16) 76%);
+  z-index: 0;
+}
+
+.rule-photo-banner > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Photographic Pixel Installer Cards */
+.pixel-option-box--photo-helmet,
+.pixel-option-box--photo-aerial {
+  position: relative;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.pixel-option-box--photo-helmet {
+  background-image:
+    linear-gradient(120deg, rgba(6, 11, 18, 0.82) 0%, rgba(6, 11, 18, 0.34) 100%),
+    url('/images/helmet-turf.jpg');
+}
+
+.pixel-option-box--photo-aerial {
+  background-image:
+    linear-gradient(120deg, rgba(6, 11, 18, 0.82) 0%, rgba(6, 11, 18, 0.34) 100%),
+    url('/images/stadium-aerial.jpg');
+}
+
+@media (max-width: 760px) {
+  .photo-feature-trio {
+    grid-template-columns: 1fr;
+  }
+  .roster-form--clean {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 

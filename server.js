@@ -790,7 +790,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
-    sendJson(res, 200, { status: 'ok', version: '4.1.0', timestamp: new Date().toISOString() });
+    sendJson(res, 200, { status: 'ok', version: '4.2.0', timestamp: new Date().toISOString() });
     return;
   }
 

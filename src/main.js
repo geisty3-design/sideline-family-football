@@ -2091,7 +2091,8 @@ function renderLevelPills() {
       const toggleBtn = $('btn-toggle-level-drawer');
       if (toggleBtn) {
         toggleBtn.setAttribute('aria-expanded', 'false');
-        toggleBtn.textContent = 'Rulebook (19) ▾';
+        const caret = toggleBtn.querySelector('.pro-caret');
+        if (caret) caret.textContent = '▾';
       }
       if (lvl.id === game.levelId) return;
       switchFootballLevel(lvl.id);
@@ -2101,7 +2102,7 @@ function renderLevelPills() {
 
   const activeLvl = getLevelById(game.levelId);
   if ($('active-level-badge-name')) {
-    $('active-level-badge-name').textContent = `🏈 ${activeLvl.shortName}`;
+    $('active-level-badge-name').textContent = activeLvl.shortName;
   }
   const fdNote =
     activeLvl.firstDownMode === 'midfield'
@@ -2545,15 +2546,25 @@ function renderScoringPad() {
 
   const grid = $('scoring-buttons-grid');
   grid.innerHTML = '';
-  for (const play of lvl.scoringPlays) {
+  for (let i = 0; i < lvl.scoringPlays.length; i += 1) {
+    const play = lvl.scoringPlays[i];
+    const lblLow = String(play.label || '').toLowerCase();
+    let photoClass = 'photo-leather';
+    if (play.isTD) {
+      photoClass = 'td-primary';
+    } else if (lblLow.includes('field goal') || lblLow.includes('kick') || lblLow.includes('pat') || lblLow.includes('extra')) {
+      photoClass = 'photo-kick';
+    } else if (lblLow.includes('safety') || lblLow.includes('stop') || i % 2 === 1) {
+      photoClass = 'photo-turf';
+    }
+
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.disabled = isSpectatorReadOnly;
-    btn.className = `score-action-btn ${play.isTD ? 'td-primary' : ''}`;
+    btn.className = `score-action-btn ${photoClass}`;
     btn.innerHTML = `
       <span class="score-pts-badge">+${play.points}</span>
-      <span class="score-action-name">${play.label}</span>
-      <span class="score-action-note">${play.note}</span>
+      <span class="score-action-name">${escapeXml(play.label)}</span>
     `;
     btn.addEventListener('click', () => {
       recordPlay({
@@ -2585,8 +2596,9 @@ function renderScoringPad() {
     hlRow.appendChild(btn);
   }
 
-  const rushNote = lvl.noRunZones ? ' • Orange dashed line = 7-yd Rusher Blitz Marker' : '';
-  $('field-dimension-note').textContent = `${game.fieldLength}-yard ${lvl.shortName} Field • Tap turf to spot ball${rushNote}`;
+  if ($('field-dimension-note')) {
+    $('field-dimension-note').textContent = `${game.fieldLength} YDS`;
+  }
   $('no-run-zone-badge').classList.toggle('hidden', !isInFlagNoRunZone());
 }
 
@@ -3050,13 +3062,13 @@ function renderBoxScoreAndFeed() {
 
   const drives = buildWebDriveChart(game, lvl.defaultStartYard || 20);
   if ($('drive-count-label')) {
-    $('drive-count-label').textContent = `${drives.length} ${drives.length === 1 ? 'drive' : 'drives'}`;
+    $('drive-count-label').textContent = String(drives.length);
   }
   const dcSvgWrap = $('drive-chart-svg-wrap');
   const dcList = $('drive-chart-list');
   if (dcSvgWrap && dcList) {
     if (drives.length === 0) {
-      dcSvgWrap.innerHTML = `<div class="panel-caption">Team-colored drive arrows &amp; outcomes appear automatically as plays unfold.</div>`;
+      dcSvgWrap.innerHTML = `<div class="panel-caption">No drives recorded yet.</div>`;
       dcList.innerHTML = '';
     } else {
       dcSvgWrap.innerHTML = renderDriveChartSvgMarkup(game, drives);
@@ -3065,8 +3077,8 @@ function renderBoxScoreAndFeed() {
         .reverse()
         .map(
           (d) => `
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;gap:8px;padding:4px 8px;border-radius:10px;background:rgba(255,255,255,0.04);">
-            <span><span style="display:inline-block;width:8px;height:8px;border-radius:99px;background:${escapeXml(d.color)};margin-right:6px;"></span><strong>#${d.driveNumber} ${escapeXml(d.teamName)}</strong> <span style="opacity:0.75;">(${escapeXml(d.startPeriod)} ${escapeXml(d.startTime)})</span></span>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;gap:8px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,0.05);">
+            <span><span style="display:inline-block;width:8px;height:8px;border-radius:99px;background:${escapeXml(d.color)};margin-right:6px;"></span><strong>#${d.driveNumber} ${escapeXml(d.teamName)}</strong> <span style="opacity:0.7;">(${escapeXml(d.startPeriod)} ${escapeXml(d.startTime)})</span></span>
             <span>${d.plays}p • ${d.netYards >= 0 ? `+${d.netYards}` : d.netYards}y • <strong>${escapeXml(d.outcome)}</strong></span>
           </div>`
         )
@@ -3081,11 +3093,11 @@ function renderBoxScoreAndFeed() {
     game.homePeriodScores.length
   );
 
-  let ths = '<th>Team</th>';
+  let ths = '<th>TEAM</th>';
   for (let i = 0; i < colCount; i += 1) {
     ths += `<th>${getPeriodShortLabel(i + 1, game.totalPeriods)}</th>`;
   }
-  ths += '<th>Total</th>';
+  ths += '<th>TOT</th>';
   $('boxscore-thead').innerHTML = `<tr>${ths}</tr>`;
 
   const makeRow = (name, color, logoUrl, scores, total) => {
@@ -3102,11 +3114,11 @@ function renderBoxScoreAndFeed() {
     makeRow(game.awayName, game.awayColor, game.awayLogoUrl || '', game.awayPeriodScores, game.awayScore) +
     makeRow(game.homeName, game.homeColor, game.homeLogoUrl || '', game.homePeriodScores, game.homeScore);
 
-  $('play-count-label').textContent = `${game.plays.length} ${game.plays.length === 1 ? 'play' : 'plays'}`;
+  $('play-count-label').textContent = String(game.plays.length);
 
   const list = $('play-log-list');
   if (game.plays.length === 0) {
-    list.innerHTML = `<li class="empty-state">No plays logged yet—tap Touchdown, Throw Penalty Flag, or any highlight button when the action starts!</li>`;
+    list.innerHTML = `<li class="empty-state">Awaiting opening snap.</li>`;
     return;
   }
 
@@ -3133,13 +3145,8 @@ function renderRosterView() {
   $('roster-count-badge').textContent = String(familyRoster.length);
   const container = $('roster-list-container');
 
-  if (!currentUser) {
-    container.innerHTML = `<div class="empty-state">Add your first family athlete above—you'll be prompted to sign in with Google so their highlights stay saved across games. (Or tap <strong>✨ Foil Trading Cards</strong> above right now!)</div>`;
-    return;
-  }
-
-  if (familyRoster.length === 0) {
-    container.innerHTML = `<div class="empty-state">No family athletes added yet. Add a name and jersey number above for 1-tap touchdown tagging &amp; Holographic Foil Cards!</div>`;
+  if (!currentUser || familyRoster.length === 0) {
+    container.innerHTML = `<div class="empty-state">Tap <strong>+ Add Athlete to Roster</strong> or import any <strong>NFL &amp; NCAA</strong> team above.</div>`;
     return;
   }
 
@@ -3152,19 +3159,20 @@ function renderRosterView() {
     const activeHighlights = game.plays.filter((pl) => pl.player === tagLabel).length;
 
     const card = document.createElement('div');
-    card.className = 'saved-item-card';
+    card.className = 'photo-athlete-card';
     card.innerHTML = `
-      <div class="saved-card-top">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
         <div>
-          <h3 class="saved-card-title">${escapeXml(tagLabel)}</h3>
-          <p class="saved-card-sub">${escapeXml(player.position)} • ${escapeXml(getLevelById(player.levelId).shortName)} (${player.defaultSide === 'away' ? 'Away' : 'Home'})</p>
+          <span class="photo-hero-kicker">${escapeXml(player.position)} • ${player.defaultSide === 'away' ? 'AWAY' : 'HOME'}</span>
+          <h3 style="margin:0;font-family:var(--font-display);font-size:1.55rem;text-transform:uppercase;">${escapeXml(player.name)}</h3>
         </div>
+        <span class="photo-jersey-num">${player.jersey ? `#${escapeXml(player.jersey)}` : 'ATH'}</span>
       </div>
-      <div class="saved-card-sub">Current Game: <strong>${activePts} pts</strong> • ${activeHighlights} tagged ${activeHighlights === 1 ? 'play' : 'plays'}</div>
-      <div class="saved-card-actions">
-        <button type="button" class="primary-btn btn-open-foil-card">✨ Foil Card</button>
-        <button type="button" class="secondary-btn btn-tag-now">Tag on Scoreboard</button>
-        <button type="button" class="danger-text-btn btn-remove-player">Remove</button>
+      <div style="font-family:var(--font-mono);font-size:0.74rem;opacity:0.86;">${activePts} PTS • ${activeHighlights} PLAYS</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="photo-glass-btn photo-glass-btn--gold btn-open-foil-card">Foil Card</button>
+        <button type="button" class="photo-glass-btn btn-tag-now">Tag</button>
+        <button type="button" class="photo-glass-btn btn-remove-player" style="margin-left:auto;">✕</button>
       </div>
     `;
 
@@ -3207,40 +3215,41 @@ function renderSeasonHubCard() {
 
   const standingsRows = teamStandings
     .slice(0, 8)
-    .map((t, idx) => {
+    .map((t) => {
       const bayflPts = t.wins * 2 + t.ties;
       const diff = t.pf - t.pa;
       return `
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,0.04);">
-          <span><strong>${idx + 1}. ${escapeXml(t.teamName)}</strong></span>
-          <span><strong>${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ''}</strong> • ${bayflPts} BAYFL pts • PF ${t.pf} / PA ${t.pa} (${diff >= 0 ? `+${diff}` : diff})</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;padding:7px 11px;border-radius:12px;background:rgba(255,255,255,0.05);">
+          <strong>${escapeXml(t.teamName)}</strong>
+          <span style="font-family:var(--font-mono);font-size:0.78rem;"><strong>${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ''}</strong> • ${bayflPts} PTS (${diff >= 0 ? `+${diff}` : diff})</span>
         </div>`;
     })
     .join('');
 
-  const leaderRows =
-    athleteLeaders.length === 0
-      ? `<div class="panel-caption">Tag athletes on touchdowns or highlights to build Career Stat Leaders automatically!</div>`
-      : athleteLeaders
-          .slice(0, 8)
-          .map(
-            (a, idx) => `
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,0.04);">
-              <span><strong>🏅 ${idx + 1}. ${escapeXml(a.playerTag)}</strong></span>
-              <span><strong>${a.pts} pts</strong> (${a.tds} TD) • ${a.highlights} highlights${a.snaps ? ` • ${a.snaps} snaps` : ''}</span>
-            </div>`
-          )
-          .join('');
+  const leaderRows = athleteLeaders
+    .slice(0, 8)
+    .map(
+      (a) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;padding:7px 11px;border-radius:12px;background:rgba(255,255,255,0.05);">
+        <strong>${escapeXml(a.playerTag)}</strong>
+        <span style="font-family:var(--font-mono);font-size:0.78rem;"><strong>${a.tds} TD</strong> • ${a.pts} PTS${a.snaps ? ` • ${a.snaps} SNAPS` : ''}</span>
+      </div>`
+    )
+    .join('');
 
   hubEl.innerHTML = `
     <div class="saved-item-card">
       <div class="saved-card-top">
-        <h3 class="saved-card-title">🏆 Season Standings (W-L-T &amp; BAYFL 2/1/0 Pts)</h3>
-        <button type="button" id="btn-season-share-active-png" class="secondary-btn">🖼 Share Active Score Card PNG</button>
+        <span class="pro-command-kicker" style="margin:0;">STANDINGS • W-L-T &amp; PTS</span>
+        <button type="button" id="btn-season-share-active-png" class="inline-action-btn">Score Card PNG</button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${standingsRows}</div>
-      <h4 class="panel-title" style="margin-top:12px;">⭐ Career &amp; Season Athlete Leaders</h4>
-      <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${leaderRows}</div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">${standingsRows}</div>
+      ${
+        leaderRows
+          ? `<div class="pro-command-kicker" style="margin-top:14px;">STAT LEADERS</div>
+             <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${leaderRows}</div>`
+          : ''
+      }
     </div>
   `;
   hubEl.querySelector('#btn-season-share-active-png')?.addEventListener('click', () => {
@@ -3253,35 +3262,29 @@ function renderSavedGamesView() {
   renderSeasonHubCard();
   const container = $('saved-games-container');
 
-  if (!currentUser) {
-    container.innerHTML = `<div class="empty-state">Sign in with Google or tap <strong>Save Game</strong> on the scoreboard to keep a season archive of your family games.</div>`;
-    return;
-  }
-
-  if (savedGames.length === 0) {
-    container.innerHTML = `<div class="empty-state">No saved games yet. Tap <strong>Save Game</strong> on the Live Scoreboard to save your first game!</div>`;
+  if (!currentUser || savedGames.length === 0) {
+    container.innerHTML = `<div class="empty-state">Tap <strong>Save</strong> on the Scoreboard to archive matchups.</div>`;
     return;
   }
 
   container.innerHTML = '';
   for (const g of savedGames) {
     const statusText =
-      g.status === 'final' ? 'FINAL' : g.status === 'halftime' ? 'HALFTIME' : `LIVE (P${g.period})`;
+      g.status === 'final' ? 'FINAL' : g.status === 'halftime' ? 'HALFTIME' : `P${g.period} LIVE`;
     const card = document.createElement('div');
-    card.className = 'saved-item-card';
+    card.className = 'photo-matchup-card';
     card.innerHTML = `
-      <div>
-        <div class="saved-card-top">
-          <h3 class="saved-card-title">${escapeXml(g.title)}</h3>
-          <span class="sync-chip ${g.status === 'final' ? 'unsaved' : 'synced'}">${statusText}</span>
-        </div>
-        <p class="saved-card-sub">${escapeXml(g.levelLabel)}${g.isSharedWithFamily ? ' • Shared with Family' : ''}</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <span class="photo-hero-kicker" style="margin:0;">${escapeXml(g.levelLabel || '')}</span>
+        <span class="sync-chip ${g.status === 'final' ? 'unsaved' : 'synced'}">${statusText}</span>
       </div>
-      <div class="saved-score-line">${escapeXml(g.awayName)} ${g.awayScore} — ${g.homeScore} ${escapeXml(g.homeName)}</div>
-      <div class="saved-card-actions">
-        <button type="button" class="primary-btn btn-open-game">Open Scoreboard</button>
-        <button type="button" class="secondary-btn btn-export-saved-png">🖼 PNG Card</button>
-        <button type="button" class="danger-text-btn btn-delete-game">Delete</button>
+      <div style="font-family:var(--font-display);font-size:1.75rem;font-weight:800;letter-spacing:0.02em;text-transform:uppercase;">
+        ${escapeXml(g.awayName)} ${g.awayScore} <span style="opacity:0.55;">—</span> ${g.homeScore} ${escapeXml(g.homeName)}
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="photo-glass-btn photo-glass-btn--gold btn-open-game">Open</button>
+        <button type="button" class="photo-glass-btn btn-export-saved-png">PNG Card</button>
+        <button type="button" class="photo-glass-btn btn-delete-game" style="margin-left:auto;">✕</button>
       </div>
     `;
 
@@ -3326,22 +3329,38 @@ function renderSavedGamesView() {
 function renderRulesGuide() {
   const grid = $('rules-guide-grid');
   grid.innerHTML = '';
-  for (const lvl of FOOTBALL_LEVELS) {
+  const rulePhotos = [
+    '/images/td-pylon.jpg',
+    '/images/helmet-turf.jpg',
+    '/images/fg-uprights.jpg',
+    '/images/football-macro.jpg',
+    '/images/stadium-aerial.jpg',
+    '/images/stadium-hero.jpg',
+  ];
+  for (let idx = 0; idx < FOOTBALL_LEVELS.length; idx += 1) {
+    const lvl = FOOTBALL_LEVELS[idx];
     const isActive = lvl.id === game.levelId;
+    const photoUrl = lvl.id.includes('flag')
+      ? '/images/td-pylon.jpg'
+      : lvl.id.startsWith('bayfl_')
+        ? '/images/helmet-turf.jpg'
+        : lvl.id === 'pro_nfl' || lvl.id === 'college'
+          ? '/images/stadium-hero.jpg'
+          : rulePhotos[idx % rulePhotos.length];
     const card = document.createElement('article');
     card.className = `rule-guide-card ${isActive ? 'highlighted' : ''}`;
     const pcLabel = lvl.playClockPresets?.[0]?.label || '40s';
     const tags = (lvl.familyNotes || [])
-      .slice(0, 3)
-      .map((n) => `<span class="rule-tag-pill">${escapeXml(n.split('—')[0].split('.')[0].slice(0, 44))}</span>`)
+      .slice(0, 2)
+      .map((n) => `<span class="rule-tag-pill">${escapeXml(n.split('—')[0].split('.')[0].slice(0, 38))}</span>`)
       .join('');
     card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <h3 class="rule-guide-title" style="margin:0;">${escapeXml(lvl.fullName)}</h3>
+      <div class="rule-photo-banner" style="background-image:url('${photoUrl}');">
+        <h3 class="rule-guide-title" style="margin:0;color:#fff;font-family:var(--font-display);font-size:1.35rem;text-transform:uppercase;">${escapeXml(lvl.fullName)}</h3>
         ${
           isActive
             ? `<span class="sync-chip synced">ACTIVE</span>`
-            : `<button type="button" class="inline-action-btn btn-activate-rulebook">Use</button>`
+            : `<button type="button" class="photo-glass-btn photo-glass-btn--gold btn-activate-rulebook" style="padding:0.3rem 0.75rem;font-size:0.74rem;">Activate</button>`
         }
       </div>
       <div class="rule-spec-metrics">
@@ -3509,28 +3528,28 @@ function initEventListeners() {
   });
 
   const applyThemeState = (mode) => {
-    const isNight = mode === 'night';
+    const isNight = mode !== 'daylight';
     document.documentElement.setAttribute('data-theme', isNight ? 'night' : 'daylight');
-    $('theme-label').textContent = isNight ? 'Daylight' : 'Night';
+    if ($('theme-label')) {
+      $('theme-label').textContent = isNight ? 'Daylight' : 'Night';
+    }
     $('btn-theme-toggle').classList.toggle('is-active', isNight);
     const metaTheme = document.getElementById('meta-theme-color');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isNight ? '#0F1317' : '#F5F8F3');
+      metaTheme.setAttribute('content', isNight ? '#0A0E14' : '#F5F8F3');
     }
     applyHighlightedTeamPalette();
   };
 
   try {
-    const savedTheme = localStorage.getItem('sideline_m3_theme');
-    if (savedTheme === 'night' || savedTheme === 'daylight') {
+    const savedTheme = localStorage.getItem('sideline_pro_theme_v42');
+    if (savedTheme === 'daylight' || savedTheme === 'night') {
       applyThemeState(savedTheme);
-    } else if (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches) {
-      applyThemeState('night');
     } else {
-      applyHighlightedTeamPalette();
+      applyThemeState('night');
     }
   } catch {
-    applyHighlightedTeamPalette();
+    applyThemeState('night');
   }
 
   $('btn-theme-toggle').addEventListener('click', () => {
@@ -3538,7 +3557,7 @@ function initEventListeners() {
     const next = isNight ? 'daylight' : 'night';
     applyThemeState(next);
     try {
-      localStorage.setItem('sideline_m3_theme', next);
+      localStorage.setItem('sideline_pro_theme_v42', next);
     } catch {
       // Ignore storage restriction
     }
@@ -3551,7 +3570,26 @@ function initEventListeners() {
     if (!pills || !toggleBtn) return;
     const isCollapsed = pills.classList.toggle('is-collapsed');
     toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
-    toggleBtn.textContent = isCollapsed ? 'Rulebook (19) ▾' : 'Hide Rulebooks ▴';
+    const caret = toggleBtn.querySelector('.pro-caret');
+    if (caret) caret.textContent = isCollapsed ? '▾' : '▴';
+  });
+
+  // 4-Tab Broadcast Telemetry Switcher (Box Score | Plays | Win AI | Drives)
+  document.querySelectorAll('.telemetry-tab-btn').forEach((tabBtn) => {
+    tabBtn.addEventListener('click', () => {
+      const target = tabBtn.getAttribute('data-telemetry-tab') || 'box';
+      document.querySelectorAll('.telemetry-tab-btn').forEach((b) => {
+        b.classList.toggle('active', b === tabBtn);
+      });
+      $('telemetry-pane-box')?.classList.toggle('hidden', target !== 'box');
+      $('telemetry-pane-plays')?.classList.toggle('hidden', target !== 'plays');
+      $('win-prob-card')?.classList.toggle('hidden', target !== 'win');
+      $('drive-chart-card')?.classList.toggle('hidden', target !== 'drives');
+    });
+  });
+
+  $('btn-games-open-bracket-card')?.addEventListener('click', () => {
+    $('btn-open-bracket')?.click();
   });
 
   // Categorized Sideline Toolbox Bottom Sheet

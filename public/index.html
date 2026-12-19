@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="daylight">
+<html lang="en" data-theme="night">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Sideline Family — American Football Scorekeeper &amp; Official Rulebook</title>
   <meta
     name="description"
-    content="Keep score with official rules, penalty enforcement, play/throw clocks, and step-by-step overtime for 12 levels of American Football—from Youth &amp; Olympic Flag to Pee Wee, 7v7, 6-Man, 8-Man, High School, Arena, College, Backyard, and Pro NFL."
+    content="Broadcast American Football scorekeeper, 19 official rulebooks from BAYFL Youth Flag to NFL, and standalone Android 18 Google Pixel &amp; Pixel Watch 4 apps."
   />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -19,7 +19,7 @@
     type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cellipse cx='32' cy='32' rx='26' ry='16' transform='rotate(-32 32 32)' fill='%23c1491d' stroke='%2323140c' stroke-width='3'/%3E%3Cpath d='M23 38 L41 26 M26 31 L30 37 M30 28 L34 34 M34 25 L38 31' stroke='%23fff8ee' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"
   />
-  <meta id="meta-theme-color" name="theme-color" content="#F5F8F3" />
+  <meta id="meta-theme-color" name="theme-color" content="#0A0E14" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -35,12 +35,10 @@
   </script>
 </head>
 <body>
-  <!-- Android 18 Team-Reactive Ambient Mesh Shader & Progressive Directional Blur Veils -->
   <div class="a18-ambient-mesh" aria-hidden="true"></div>
   <div class="a18-progressive-top-blur" aria-hidden="true"></div>
   <div class="a18-progressive-bottom-blur" aria-hidden="true"></div>
 
-  <!-- Android 18 Floating Translucent Top Bar + Live Updates Capsule -->
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand-lockup">
@@ -53,11 +51,10 @@
         </span>
         <div class="brand-copy">
           <h1 class="brand-title">Sideline Family</h1>
-          <p class="brand-subtitle">GAMEDAY BROADCAST</p>
+          <p class="brand-subtitle">GRIDIRON STUDIO</p>
         </div>
       </div>
 
-      <!-- Android 18 Live Updates Status Chip (reveals live score & clock when scrolled or on other tabs) -->
       <button id="a18-live-pill" type="button" class="a18-live-pill hidden" title="Return to live scoreboard">
         <span id="a18-live-dot" class="a18-live-dot"></span>
         <span id="a18-live-score" class="a18-live-score">0 – 0</span>
@@ -65,63 +62,60 @@
       </button>
 
       <div class="topbar-actions">
-        <button id="btn-open-jumbotron" type="button" class="m3-icon-chip" title="Open Full-Screen Stadium Jumbotron TV Display">
+        <button id="btn-open-jumbotron" type="button" class="m3-icon-only-btn" title="Jumbotron TV Display" aria-label="Jumbotron TV Display">
           <svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="2" y="4" width="20" height="13" rx="2.5" />
             <path d="M8 21h8M12 17v4" />
           </svg>
-          <span class="chip-text hide-xs">Jumbotron</span>
         </button>
 
-        <button id="btn-open-pixel-app" type="button" class="m3-tonal-pill accent-pill" title="Download &amp; install native Android app for your Google Pixel">
-          <svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button id="btn-open-pixel-app" type="button" class="m3-tonal-pill accent-pill" title="Install Native Pixel &amp; Watch 4 Apps">
+          <svg class="m3-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="6" y="2" width="12" height="20" rx="3" />
             <circle cx="12" cy="18" r="1" fill="currentColor" />
           </svg>
-          <span>Pixel App</span>
+          <span>Pixel</span>
         </button>
 
-        <button id="btn-wakelock-toggle" type="button" class="m3-icon-chip" title="Keep Pixel screen awake on the sideline" aria-pressed="false">
+        <button id="btn-wakelock-toggle" type="button" class="m3-icon-only-btn" title="Keep Screen Awake" aria-label="Keep Screen Awake" aria-pressed="false">
           <svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
           </svg>
-          <span id="wakelock-label" class="chip-text hide-xs">Keep Awake</span>
+          <span id="wakelock-label" class="sr-only">Keep Awake</span>
         </button>
 
-        <button id="btn-sound-toggle" type="button" class="m3-icon-chip is-active" title="Toggle game whistle, horn &amp; Pixel haptics" aria-pressed="true">
+        <button id="btn-sound-toggle" type="button" class="m3-icon-only-btn is-active" title="Whistle &amp; Haptics" aria-label="Whistle and Haptics" aria-pressed="true">
           <span id="sound-icon" class="icon-slot" aria-hidden="true">
             <svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
               <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
             </svg>
           </span>
-          <span class="chip-text hide-xs">Whistle</span>
         </button>
 
-        <button id="btn-theme-toggle" type="button" class="m3-icon-chip" title="Switch Daylight Turf or Night Lights">
+        <button id="btn-theme-toggle" type="button" class="m3-icon-only-btn is-active" title="Toggle Stadium Night / Daylight" aria-label="Toggle Theme">
           <svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
           </svg>
-          <span id="theme-label" class="chip-text hide-xs">Night</span>
+          <span id="theme-label" class="sr-only">Daylight</span>
         </button>
 
         <div id="auth-area" class="auth-area">
           <button id="btn-google-signin" type="button" class="signin-btn">
-            Sign in with Google
+            Sign In
           </button>
         </div>
       </div>
     </div>
   </header>
 
-  <!-- Material 3 Floating Frosted Snackbar / Alert Banner with Inline UNDO -->
   <div id="alert-banner" class="alert-banner hidden" role="alert">
     <div id="alert-message" class="alert-message"></div>
     <div class="alert-actions">
       <button id="btn-alert-undo" type="button" class="alert-undo-btn hidden">UNDO</button>
       <a id="open-standalone-link" class="standalone-link hidden" href="#" target="_blank" rel="noopener noreferrer">
-        Open in Browser to Sign In
+        Open in Browser
       </a>
       <button id="btn-dismiss-alert" type="button" class="alert-close" aria-label="Dismiss notification">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -132,74 +126,55 @@
   </div>
 
   <main class="app-shell">
-    <!-- Division / Level Filter Capsule & Collapsible 19-Rulebook Picker -->
-    <section class="level-strip-section" aria-label="Football Division and Ruleset">
-      <div class="level-strip-header">
-        <div class="level-active-summary">
+    <!-- Single Unified Broadcast Control Ribbon (Replaces stacked rule sentence + raw text input header) -->
+    <section class="pro-gameday-ribbon" aria-label="Broadcast Controls">
+      <div class="pro-ribbon-left">
+        <button id="btn-toggle-level-drawer" type="button" class="pro-division-pill" aria-expanded="false" aria-controls="level-pills" title="Switch Football Division Rulebook">
           <span class="level-active-badge" id="active-level-badge-name">Youth Flag (5v5)</span>
-          <span id="active-rule-summary" class="rule-summary-text"></span>
-        </div>
-        <button id="btn-toggle-level-drawer" type="button" class="secondary-btn level-drawer-toggle-btn" aria-expanded="false" aria-controls="level-pills">
-          Rulebook (19) ▾
+          <span class="pro-caret">▾</span>
         </button>
+        <span id="active-rule-summary" class="sr-only"></span>
+        <span id="sync-status-chip" class="sync-chip unsaved hidden">Draft</span>
       </div>
-      <div id="level-pills" class="level-pills is-collapsed" role="tablist" aria-label="Football levels from BAYFL Youth Flag to NFL"></div>
+
+      <div class="pro-ribbon-right">
+        <button id="btn-voice-play" type="button" class="pro-action-pill pro-action-pill--gold" title="Hands-Free Voice Play Caller">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="2.5" width="6" height="11" rx="3" />
+            <path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7" />
+          </svg>
+          <span>Voice</span>
+        </button>
+        <button id="btn-open-highlight-cam" type="button" class="pro-action-pill" title="Telestrator &amp; Highlight Cam">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="6.5" width="13" height="11" rx="2.5" />
+            <polygon points="15.5 10 21.5 7 21.5 17 15.5 14" />
+          </svg>
+          <span>Cam</span>
+        </button>
+        <button id="btn-open-toolbox" type="button" class="pro-action-pill" title="Open Broadcast Command Center">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.8" />
+            <rect x="14" y="3" width="7" height="7" rx="1.8" />
+            <rect x="3" y="14" width="7" height="7" rx="1.8" />
+            <rect x="14" y="14" width="7" height="7" rx="1.8" />
+          </svg>
+          <span>Studio</span>
+        </button>
+        <button id="btn-setup-teams" type="button" class="pro-icon-pill" title="Teams, Jersey Colors &amp; Clock Format" aria-label="Teams and Clock Setup">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+        <button id="btn-share-family" type="button" class="pro-action-pill hidden">Share</button>
+        <button id="btn-save-cloud" type="button" class="pro-action-pill pro-action-pill--primary">Save</button>
+      </div>
     </section>
+    <div id="level-pills" class="level-pills is-collapsed" role="tablist" aria-label="Football levels from BAYFL Youth Flag to NFL"></div>
 
     <!-- VIEW 1: LIVE SCOREBOARD & FIELD -->
     <section id="view-scoreboard" class="view-panel">
-      <!-- Expressive Game Header & Clean Pro-Studio Vector Gameday Bar -->
-      <div class="game-meta-bar">
-        <div class="game-title-group">
-          <label for="input-game-title" class="sr-only">Game Title</label>
-          <input
-            id="input-game-title"
-            type="text"
-            maxlength="100"
-            class="game-title-input"
-            value="Saturday Morning Family Game"
-            placeholder="Name this game (e.g., U10 Tigers vs Eagles)"
-          />
-          <span id="sync-status-chip" class="sync-chip unsaved">Draft</span>
-        </div>
-
-        <div class="game-meta-controls">
-          <button id="btn-voice-play" type="button" class="primary-btn btn-with-icon" title="Call plays hands-free by voice">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="9" y="2.5" width="6" height="11" rx="3" />
-              <path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7" />
-            </svg>
-            <span>Voice Play</span>
-          </button>
-          <button id="btn-open-highlight-cam" type="button" class="secondary-btn btn-with-icon" title="Record live camera video clip with burned-in ESPN scorebug">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="2.5" y="6.5" width="13" height="11" rx="2.5" />
-              <polygon points="15.5 10 21.5 7 21.5 17 15.5 14" />
-            </svg>
-            <span>Highlight Cam</span>
-          </button>
-          <button id="btn-open-toolbox" type="button" class="secondary-btn toolbox-trigger-btn btn-with-icon" title="All gameday, broadcast, PA, Watch, weather, bracket &amp; roster tools">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
-              <line x1="4" y1="7" x2="20" y2="7" />
-              <line x1="4" y1="12" x2="20" y2="12" />
-              <line x1="4" y1="17" x2="20" y2="17" />
-              <circle cx="9" cy="7" r="2" fill="currentColor" />
-              <circle cx="15.5" cy="12" r="2" fill="currentColor" />
-              <circle cx="10.5" cy="17" r="2" fill="currentColor" />
-            </svg>
-            <span>Sideline Tools</span>
-          </button>
-          <button id="btn-setup-teams" type="button" class="secondary-btn">
-            Teams &amp; Clock
-          </button>
-          <button id="btn-share-family" type="button" class="secondary-btn hidden">
-            Share Live
-          </button>
-          <button id="btn-save-cloud" type="button" class="primary-btn">
-            Save Game
-          </button>
-        </div>
-      </div>
 
       <div id="lightning-delay-banner" class="viewer-notice hidden" style="border-color:#ff5c6c;">
         <div>
@@ -254,9 +229,8 @@
         <button id="btn-exit-spectator" type="button" class="inline-action-btn">Start My Scoreboard</button>
       </div>
 
-      <!-- Android 18 Pro-Studio Broadcast Scorebug -->
+      <!-- Photographic Broadcast Stadium Scorebug -->
       <div class="scorebug" aria-label="Game Scoreboard">
-        <!-- Kinetic ESPN/FOX-style TOUCHDOWN! Diagonal Slash Overlay -->
         <div id="td-broadcast-banner" class="td-broadcast-banner hidden" aria-live="assertive">
           <span id="td-banner-crest" class="td-banner-crest"></span>
           <div class="td-banner-copy">
@@ -265,13 +239,13 @@
           </div>
         </div>
 
-        <!-- Away Team -->
+        <!-- Away Wing -->
         <div id="score-card-away" class="team-column away-column">
           <div class="team-swatch-bar" id="away-swatch"></div>
           <div class="team-header-row">
             <span id="away-team-crest" class="team-crest-badge" aria-hidden="true"></span>
             <button id="btn-poss-away" type="button" class="poss-toggle" title="Give ball possession to Away team">
-              <svg viewBox="0 0 24 16" width="18" height="12" fill="currentColor" aria-hidden="true">
+              <svg viewBox="0 0 24 16" width="16" height="11" fill="currentColor" aria-hidden="true">
                 <ellipse cx="12" cy="8" rx="10.5" ry="6.2" />
               </svg>
               <span class="sr-only">Away Possession</span>
@@ -282,53 +256,56 @@
             </div>
           </div>
           <div id="away-score-display" class="score-numeral" aria-live="polite">0</div>
-          <div class="timeout-row">
+          <button id="btn-use-to-away" type="button" class="timeout-pill-btn" title="Tap to call or restore Away timeout">
             <span class="timeout-label">TO</span>
-            <div id="away-timeouts-dots" class="timeout-dots"></div>
-            <button id="btn-use-to-away" type="button" class="mini-to-btn" title="Call or restore Away timeout">Timeout</button>
-          </div>
+            <span id="away-timeouts-dots" class="timeout-dots"></span>
+          </button>
         </div>
 
-        <!-- Center Game Clock, Play/Throw Clock & Situation -->
+        <!-- Center Broadcast Clock Tower (Clean hero display + progressive Clock Drawer) -->
         <div class="clock-column">
           <div class="period-status-row">
             <span id="game-status-label" class="status-tag">1ST HALF</span>
-            <span id="mercy-alert-tag" class="mercy-tag hidden">RUNNING CLOCK</span>
+            <span id="mercy-alert-tag" class="mercy-tag hidden">RUNNING</span>
           </div>
 
           <div class="clocks-dual-row">
-            <div id="clock-readout" class="clock-readout" tabindex="0" role="timer" aria-label="Game Clock">
+            <div id="clock-readout" class="clock-readout" tabindex="0" role="timer" aria-label="Game Clock" title="Tap Start/Pause below">
               20:00
             </div>
-            <div class="playclock-box" title="Play Clock / QB Throw / Rush Countdown">
+            <div class="playclock-box" title="Play / Pass Countdown">
               <span id="playclock-caption" class="playclock-caption">PASS</span>
               <span id="playclock-readout" class="playclock-readout">7.0s</span>
             </div>
           </div>
 
-          <div class="clock-btn-row">
-            <button id="btn-clock-minus" type="button" class="clock-step-btn" title="Subtract 15 seconds">−15s</button>
-            <button id="btn-clock-toggle" type="button" class="clock-play-btn">Start Clock</button>
-            <button id="btn-clock-plus" type="button" class="clock-step-btn" title="Add 15 seconds">+15s</button>
-          </div>
-
-          <!-- Dynamic Play / Pass / 5-Mississippi Clock Buttons -->
-          <div id="playclock-controls-row" class="playclock-controls-row"></div>
-
-          <div class="period-controls-row">
-            <button id="btn-prev-period" type="button" class="period-nav-btn" title="Previous period" aria-label="Previous period">‹</button>
-            <button id="btn-next-period" type="button" class="period-nav-btn">Next Period ›</button>
-            <button id="btn-start-ot" type="button" class="period-nav-btn ot-btn" title="Start or advance Overtime with official division rules">Overtime</button>
-            <button id="btn-toggle-halftime" type="button" class="period-nav-btn">Halftime</button>
-            <button id="btn-mark-final" type="button" class="period-nav-btn">Final</button>
-          </div>
-
           <div id="down-distance-pill" class="down-distance-display">
             1st &amp; Midfield • Own 5
           </div>
+
+          <div class="clock-primary-strip">
+            <button id="btn-clock-toggle" type="button" class="clock-play-btn">Start Clock</button>
+            <details class="clock-admin-drawer">
+              <summary class="clock-gear-summary" title="Adjust clock, play timers, quarters &amp; overtime">Clock &amp; Qtr ▾</summary>
+              <div class="clock-admin-popover">
+                <div class="clock-step-row">
+                  <button id="btn-clock-minus" type="button" class="clock-step-btn">−15s</button>
+                  <button id="btn-clock-plus" type="button" class="clock-step-btn">+15s</button>
+                </div>
+                <div id="playclock-controls-row" class="playclock-controls-row"></div>
+                <div class="period-controls-row">
+                  <button id="btn-prev-period" type="button" class="period-nav-btn" aria-label="Previous period">‹</button>
+                  <button id="btn-next-period" type="button" class="period-nav-btn">Next ›</button>
+                  <button id="btn-start-ot" type="button" class="period-nav-btn ot-btn">OT</button>
+                  <button id="btn-toggle-halftime" type="button" class="period-nav-btn">Half</button>
+                  <button id="btn-mark-final" type="button" class="period-nav-btn">Final</button>
+                </div>
+              </div>
+            </details>
+          </div>
         </div>
 
-        <!-- Home Team -->
+        <!-- Home Wing -->
         <div id="score-card-home" class="team-column home-column">
           <div class="team-swatch-bar" id="home-swatch"></div>
           <div class="team-header-row">
@@ -337,7 +314,7 @@
               <h2 id="home-team-name" class="team-name-display">Eagles</h2>
             </div>
             <button id="btn-poss-home" type="button" class="poss-toggle" title="Give ball possession to Home team">
-              <svg viewBox="0 0 24 16" width="18" height="12" fill="currentColor" aria-hidden="true">
+              <svg viewBox="0 0 24 16" width="16" height="11" fill="currentColor" aria-hidden="true">
                 <ellipse cx="12" cy="8" rx="10.5" ry="6.2" />
               </svg>
               <span class="sr-only">Home Possession</span>
@@ -345,11 +322,10 @@
             <span id="home-team-crest" class="team-crest-badge" aria-hidden="true"></span>
           </div>
           <div id="home-score-display" class="score-numeral" aria-live="polite">0</div>
-          <div class="timeout-row justify-end">
-            <button id="btn-use-to-home" type="button" class="mini-to-btn" title="Call or restore Home timeout">Timeout</button>
-            <div id="home-timeouts-dots" class="timeout-dots"></div>
+          <button id="btn-use-to-home" type="button" class="timeout-pill-btn timeout-pill-btn--right" title="Tap to call or restore Home timeout">
+            <span id="home-timeouts-dots" class="timeout-dots"></span>
             <span class="timeout-label">TO</span>
-          </div>
+          </button>
         </div>
       </div>
 
@@ -358,36 +334,46 @@
         <div class="ot-engine-info">
           <div class="ot-engine-header">
             <span id="ot-round-badge" class="ot-badge">OVERTIME</span>
-            <strong id="ot-rule-title">Overtime Rules Active</strong>
+            <strong id="ot-rule-title">Overtime</strong>
           </div>
-          <p id="ot-rule-summary" class="ot-summary-copy"></p>
+          <p id="ot-rule-summary" class="ot-summary-copy sr-only"></p>
           <p id="ot-live-state" class="ot-live-state"></p>
         </div>
         <div class="ot-engine-actions">
           <button id="btn-ot-spot-away" type="button" class="secondary-btn"></button>
           <button id="btn-ot-spot-home" type="button" class="secondary-btn"></button>
-          <button id="btn-ot-next-round" type="button" class="primary-btn">Next OT Round ›</button>
+          <button id="btn-ot-next-round" type="button" class="primary-btn">Next OT ›</button>
         </div>
       </div>
 
-      <!-- Post-Touchdown Extra Point Prompt Sheet Card -->
+      <!-- Post-Touchdown Extra Point Prompt -->
       <div id="pat-prompt-bar" class="pat-prompt-bar hidden" aria-live="polite">
         <div class="pat-prompt-text">
-          <strong>Touchdown!</strong> Select conversion try for <span id="pat-team-label">Tigers</span>
+          <strong>CONVERSION TRY</strong> • <span id="pat-team-label">Tigers</span>
         </div>
         <div id="pat-buttons-container" class="pat-buttons-container"></div>
       </div>
 
-      <!-- Main Workspace Grid: Left = Scoring & Field, Right = Box Score & Play Log -->
+      <!-- Main Broadcast Studio Grid: Left = Photographic Scoring & Interactive Turf, Right = 4-Tab Telemetry Dock -->
       <div class="workspace-grid">
         <div class="controls-stack">
-          <!-- Expressive Play & Highlight Pad -->
+          <!-- Photographic Play & Score Controller -->
           <div class="panel-card" id="scoring-panel">
             <div class="panel-header">
-              <h3 class="panel-title">Score &amp; Highlights</h3>
+              <div class="scoring-team-switch scoring-team-switch--compact" role="group" aria-label="Active team">
+                <button id="btn-target-away" type="button" class="target-team-btn active">
+                  <span class="dot" id="dot-target-away"></span>
+                  <span id="label-target-away">Tigers</span>
+                </button>
+                <button id="btn-target-home" type="button" class="target-team-btn">
+                  <span class="dot" id="dot-target-home"></span>
+                  <span id="label-target-home">Eagles</span>
+                </button>
+              </div>
+
               <div class="panel-header-btns">
                 <button id="btn-open-penalty" type="button" class="penalty-flag-btn">
-                  <svg class="m3-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                  <svg class="m3-icon" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
                     <path d="M5 3v18h2v-7h12l-2.5-4L19 6H7V3H5z" />
                   </svg>
                   <span>Flag</span>
@@ -398,149 +384,153 @@
               </div>
             </div>
 
-            <!-- Material 3 Segmented Team Selector -->
-            <div class="scoring-team-switch" role="group" aria-label="Team credited with play">
-              <button id="btn-target-away" type="button" class="target-team-btn active">
-                <span class="dot" id="dot-target-away"></span>
-                <span id="label-target-away">Tigers</span>
-              </button>
-              <button id="btn-target-home" type="button" class="target-team-btn">
-                <span class="dot" id="dot-target-home"></span>
-                <span id="label-target-home">Eagles</span>
-              </button>
-            </div>
-
-            <!-- Optional Family Player Tagging Strip -->
+            <!-- Compact Jersey Tag Strip (Tucks raw text input behind + Tag pill) -->
             <div class="player-tag-bar">
               <div class="player-chips-row" id="quick-player-chips"></div>
-              <div class="custom-player-inline">
-                <label for="input-quick-player" class="sr-only">Tag player name or number</label>
-                <input
-                  id="input-quick-player"
-                  type="text"
-                  maxlength="45"
-                  class="quick-player-input"
-                  placeholder="Tag athlete (Leo #12)"
-                />
-                <button id="btn-clear-player" type="button" class="clear-inline-btn hidden" title="Clear player tag" aria-label="Clear player tag">✕</button>
-              </div>
+              <details class="quick-tag-drawer">
+                <summary class="quick-tag-summary">+ Jersey #</summary>
+                <div class="custom-player-inline">
+                  <label for="input-quick-player" class="sr-only">Tag athlete</label>
+                  <input
+                    id="input-quick-player"
+                    type="text"
+                    maxlength="45"
+                    class="quick-player-input"
+                    placeholder="#12 Leo"
+                  />
+                  <button id="btn-clear-player" type="button" class="clear-inline-btn hidden" aria-label="Clear">✕</button>
+                </div>
+              </details>
             </div>
 
-            <!-- Active Pulled Pro / College (D1–D3) Team Roster Picker -->
+            <!-- Active Pulled Pro / College Roster Picker -->
             <div id="active-team-roster-box" class="active-team-roster-box hidden">
               <div class="active-roster-top">
-                <span id="active-roster-title" class="active-roster-title">Loaded Team Roster</span>
+                <span id="active-roster-title" class="active-roster-title">Roster</span>
                 <div class="active-roster-filters">
                   <button type="button" class="mini-unit-btn active" data-roster-unit="skill">Skill</button>
-                  <button type="button" class="mini-unit-btn" data-roster-unit="Offense">Offense</button>
-                  <button type="button" class="mini-unit-btn" data-roster-unit="Defense">Defense</button>
-                  <button type="button" class="mini-unit-btn" data-roster-unit="Special Teams">K / ST</button>
+                  <button type="button" class="mini-unit-btn" data-roster-unit="Offense">Off</button>
+                  <button type="button" class="mini-unit-btn" data-roster-unit="Defense">Def</button>
+                  <button type="button" class="mini-unit-btn" data-roster-unit="Special Teams">ST</button>
                   <button type="button" class="mini-unit-btn" data-roster-unit="all">All</button>
                 </div>
                 <input
                   id="input-active-roster-filter"
                   type="text"
                   class="active-roster-search"
-                  placeholder="Search # or name..."
+                  placeholder="Filter #..."
                 />
               </div>
               <div id="active-roster-chips" class="active-roster-chips"></div>
             </div>
 
-            <!-- Dynamic Ruleset Scoring Tiles -->
+            <!-- Photographic Scoring Cards Grid -->
             <div id="scoring-buttons-grid" class="scoring-buttons-grid"></div>
 
-            <!-- Non-Scoring Family Highlights -->
+            <!-- Horizontal Highlight Pills -->
             <div class="highlights-strip">
-              <span class="highlights-label">Highlights</span>
               <div id="highlight-buttons-row" class="highlight-buttons-row"></div>
             </div>
           </div>
 
-          <!-- Interactive Gridiron Field & Down/Distance -->
+          <!-- Interactive Broadcast Turf & Single-Row Snap Bar -->
           <div class="panel-card">
             <div class="panel-header">
-              <div>
-                <h3 class="panel-title">Field &amp; Chains</h3>
-                <p id="field-dimension-note" class="panel-caption">50-yard Flag Field</p>
-              </div>
+              <h3 class="panel-title">LIVE TURF</h3>
+              <span id="field-dimension-note" class="sr-only"></span>
               <span id="no-run-zone-badge" class="no-run-badge hidden">NO-RUN ZONE</span>
             </div>
 
             <div class="field-svg-wrapper">
-              <svg id="gridiron-svg" viewBox="0 0 680 210" role="img" aria-label="Interactive American Football Field">
-                <!-- Rendered dynamically by src/main.js -->
-              </svg>
+              <svg id="gridiron-svg" viewBox="0 0 680 210" role="img" aria-label="Interactive American Football Field"></svg>
             </div>
 
+            <!-- Single Clean Tactile Snap Bar + Expandable Situational Tray -->
             <div class="yard-controls-bar">
-              <div class="yard-btn-group">
+              <div class="yard-primary-dock">
                 <button type="button" class="yard-btn penalty" id="btn-quick-flag">Flag</button>
-                <button type="button" class="yard-btn" data-yard-delta="-5">−5 yd</button>
-                <button type="button" class="yard-btn" data-yard-delta="-1">−1 yd</button>
-                <button type="button" class="yard-btn" data-yard-delta="3">+3 yd</button>
-                <button type="button" class="yard-btn" data-yard-delta="5">+5 yd</button>
-                <button type="button" class="yard-btn gain" data-yard-delta="10">+10 yd</button>
-                <button type="button" class="yard-btn gain" data-yard-delta="15">+15 yd</button>
-                <button type="button" class="yard-btn gain" data-yard-delta="25">+25 yd</button>
-              </div>
-              <div class="yard-btn-group" aria-label="1-Tap Auto-Chained Quick Plays">
-                <button id="btn-qp-incomplete" type="button" class="yard-btn">Incomplete</button>
-                <button id="btn-qp-oob" type="button" class="yard-btn">Out (+4)</button>
-                <button id="btn-qp-sack" type="button" class="yard-btn">Sack (−5)</button>
-                <button id="btn-qp-punt" type="button" class="yard-btn gain">Punt</button>
-                <button id="btn-qp-walkoff20" type="button" class="yard-btn gain hidden">Walk-Off (+20)</button>
-                <button id="btn-qp-turnover" type="button" class="yard-btn penalty">Turnover ⇄</button>
-              </div>
-              <div class="situation-btn-group">
-                <button id="btn-advance-down" type="button" class="sit-btn">Next Down</button>
+                <button type="button" class="yard-btn" data-yard-delta="-5">−5</button>
+                <button type="button" class="yard-btn" data-yard-delta="3">+3</button>
+                <button type="button" class="yard-btn" data-yard-delta="5">+5</button>
+                <button type="button" class="yard-btn gain" data-yard-delta="10">+10</button>
+                <button id="btn-qp-incomplete" type="button" class="yard-btn">Inc</button>
                 <button id="btn-first-down" type="button" class="sit-btn accent">1st Down</button>
-                <button id="btn-turnover" type="button" class="sit-btn">Flip Ball ⇄</button>
+                <button id="btn-turnover" type="button" class="sit-btn">Flip ⇄</button>
               </div>
+
+              <details class="field-more-drawer">
+                <summary class="field-more-summary">Situational &amp; Special Teams ▾</summary>
+                <div class="field-more-grid">
+                  <button type="button" class="yard-btn" data-yard-delta="-1">−1 yd</button>
+                  <button type="button" class="yard-btn gain" data-yard-delta="15">+15 yd</button>
+                  <button type="button" class="yard-btn gain" data-yard-delta="25">+25 yd</button>
+                  <button id="btn-qp-oob" type="button" class="yard-btn">Out (+4)</button>
+                  <button id="btn-qp-sack" type="button" class="yard-btn">Sack (−5)</button>
+                  <button id="btn-qp-punt" type="button" class="yard-btn gain">Punt</button>
+                  <button id="btn-qp-walkoff20" type="button" class="yard-btn gain hidden">Walk-Off (+20)</button>
+                  <button id="btn-qp-turnover" type="button" class="yard-btn penalty">INT / Fumble ⇄</button>
+                  <button id="btn-advance-down" type="button" class="sit-btn">Next Down</button>
+                </div>
+              </details>
             </div>
           </div>
         </div>
 
-        <!-- Right Column: Live Win-Prob & 4th-Down Coach, Visual Drive Chart, Box Score & Play-by-Play Feed -->
+        <!-- Right Column: Unified 4-Tab Broadcast Telemetry Switcher (Replaces 4 endless stacked text cards!) -->
         <aside class="feed-stack">
-          <div id="win-prob-card" class="panel-card">
-            <div class="panel-header">
-              <h3 id="win-prob-card-title" class="panel-title">Win Probability</h3>
-              <div style="display:flex;gap:6px;align-items:center;">
-                <button id="btn-open-depth-inline" type="button" class="inline-action-btn">Lineup</button>
-                <button id="btn-open-spray-radar" type="button" class="inline-action-btn">Radar</button>
-                <button id="btn-open-winprob-coach" type="button" class="inline-action-btn">4th Down AI</button>
+          <div class="panel-card telemetry-dock-card">
+            <div class="telemetry-tabs-bar" role="tablist" aria-label="Broadcast Telemetry">
+              <button type="button" class="telemetry-tab-btn active" data-telemetry-tab="box">Box Score</button>
+              <button type="button" class="telemetry-tab-btn" data-telemetry-tab="plays">
+                Plays <span id="play-count-label" class="telemetry-count-pill">0</span>
+              </button>
+              <button type="button" class="telemetry-tab-btn" data-telemetry-tab="win">Win AI</button>
+              <button type="button" class="telemetry-tab-btn" data-telemetry-tab="drives">
+                Drives <span id="drive-count-label" class="telemetry-count-pill">0</span>
+              </button>
+            </div>
+
+            <!-- Telemetry Pane 1: Box Score + Recent Plays Preview -->
+            <div id="telemetry-pane-box" class="telemetry-pane">
+              <div class="boxscore-scroll">
+                <table class="boxscore-table" aria-label="Period by period box score">
+                  <thead id="boxscore-thead"></thead>
+                  <tbody id="boxscore-tbody"></tbody>
+                </table>
+              </div>
+              <div class="telemetry-quick-tools">
+                <button id="btn-open-depth-inline" type="button" class="photo-mini-card photo-mini-card--helmet">
+                  <span class="photo-mini-kicker">TURF</span>
+                  <span class="photo-mini-title">Lineup</span>
+                </button>
+                <button id="btn-open-spray-radar" type="button" class="photo-mini-card photo-mini-card--aerial">
+                  <span class="photo-mini-kicker">9-ZONE</span>
+                  <span class="photo-mini-title">Radar</span>
+                </button>
+                <button id="btn-open-winprob-coach" type="button" class="photo-mini-card photo-mini-card--uprights">
+                  <span class="photo-mini-kicker">ANALYTICS</span>
+                  <span class="photo-mini-title">4th AI</span>
+                </button>
               </div>
             </div>
-            <div id="win-prob-svg-wrap"></div>
-            <div id="fourth-down-advice-box" style="margin-top:8px;"></div>
-          </div>
 
-          <div id="drive-chart-card" class="panel-card">
-            <div class="panel-header">
-              <h3 class="panel-title">Drive Chart</h3>
-              <span id="drive-count-label" class="play-count-tag">0 drives</span>
+            <!-- Telemetry Pane 2: Play-by-Play Feed -->
+            <div id="telemetry-pane-plays" class="telemetry-pane hidden">
+              <ul id="play-log-list" class="play-log-list"></ul>
             </div>
-            <div id="drive-chart-svg-wrap"></div>
-            <div id="drive-chart-list" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
-          </div>
 
-          <div class="panel-card">
-            <h3 class="panel-title">Box Score</h3>
-            <div class="boxscore-scroll">
-              <table class="boxscore-table" aria-label="Period by period box score">
-                <thead id="boxscore-thead"></thead>
-                <tbody id="boxscore-tbody"></tbody>
-              </table>
+            <!-- Telemetry Pane 3: Win Probability & 4th Down AI -->
+            <div id="win-prob-card" class="telemetry-pane hidden">
+              <h3 id="win-prob-card-title" class="sr-only">Win Probability</h3>
+              <div id="win-prob-svg-wrap"></div>
+              <div id="fourth-down-advice-box" style="margin-top:8px;"></div>
             </div>
-          </div>
 
-          <div class="panel-card play-feed-card">
-            <div class="panel-header">
-              <h3 class="panel-title">Play Feed</h3>
-              <span id="play-count-label" class="play-count-tag">0 plays</span>
+            <!-- Telemetry Pane 4: Visual Drive Chart -->
+            <div id="drive-chart-card" class="telemetry-pane hidden">
+              <div id="drive-chart-svg-wrap"></div>
+              <div id="drive-chart-list" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
             </div>
-            <ul id="play-log-list" class="play-log-list"></ul>
           </div>
         </aside>
       </div>
@@ -548,7 +538,7 @@
 
     <!-- VIEW 2: FAMILY PLAYERS, COMBINE LAB & DEPTH CHART -->
     <section id="view-roster" class="view-panel hidden">
-      <div class="photo-hero-card photo-hero-card--football">
+      <div class="photo-hero-card photo-hero-card--helmet">
         <div class="photo-hero-inner">
           <div>
             <span class="photo-hero-kicker">ROSTER • COMBINE • LINEUPS</span>
@@ -565,36 +555,22 @@
       </div>
 
       <div class="panel-card">
-        <form id="form-add-player" class="roster-form">
-          <div class="form-field">
-            <label for="roster-name">Athlete</label>
-            <input id="roster-name" type="text" maxlength="50" required placeholder="Leo" />
-          </div>
-          <div class="form-field small">
-            <label for="roster-jersey">#</label>
-            <input id="roster-jersey" type="text" maxlength="6" placeholder="12" />
-          </div>
-          <div class="form-field">
-            <label for="roster-position">Pos</label>
-            <input id="roster-position" type="text" maxlength="30" required placeholder="QB / WR" />
-          </div>
-          <div class="form-field small">
-            <label for="roster-side">Side</label>
-            <select id="roster-side">
+        <details class="pro-add-drawer">
+          <summary class="pro-add-summary">+ Add Athlete to Roster</summary>
+          <form id="form-add-player" class="roster-form roster-form--clean">
+            <input id="roster-name" type="text" maxlength="50" required placeholder="Athlete Name" aria-label="Athlete Name" />
+            <input id="roster-jersey" type="text" maxlength="6" placeholder="Jersey #" aria-label="Jersey Number" />
+            <input id="roster-position" type="text" maxlength="30" required placeholder="Pos (QB / WR)" aria-label="Position" />
+            <select id="roster-side" aria-label="Team Side">
               <option value="home">Home</option>
               <option value="away">Away</option>
             </select>
-          </div>
-          <div class="form-field">
-            <label for="roster-level">Division</label>
-            <select id="roster-level"></select>
-          </div>
-          <div class="form-submit-wrap">
-            <button id="btn-save-player" type="submit" class="primary-btn">Add</button>
-          </div>
-        </form>
+            <select id="roster-level" aria-label="Division"></select>
+            <button id="btn-save-player" type="submit" class="primary-btn">Save</button>
+          </form>
+        </details>
 
-        <div id="roster-list-container" class="cards-list"></div>
+        <div id="roster-list-container" class="photo-roster-grid"></div>
       </div>
     </section>
 
@@ -607,16 +583,30 @@
             <h2 class="photo-hero-title">Season Hub</h2>
           </div>
           <div class="photo-hero-actions">
-            <button id="btn-games-open-schedule" type="button" class="photo-glass-btn photo-glass-btn--gold">Schedule .ics</button>
-            <button id="btn-games-open-story" type="button" class="photo-glass-btn">9:16 Story Reel</button>
             <button id="btn-games-open-vault" type="button" class="photo-glass-btn">Backup Vault</button>
           </div>
         </div>
       </div>
 
+      <!-- 3-Card Photographic Studio Feature Strip -->
+      <div class="photo-feature-trio">
+        <button id="btn-games-open-story" type="button" class="photo-feature-card photo-feature-card--pylon">
+          <span class="photo-hero-kicker">REELS &amp; SHORTS</span>
+          <span class="photo-feature-title">9:16 Game Story</span>
+        </button>
+        <button id="btn-games-open-schedule" type="button" class="photo-feature-card photo-feature-card--football">
+          <span class="photo-hero-kicker">GCAL &amp; DUTIES</span>
+          <span class="photo-feature-title">Schedule &amp; .ics</span>
+        </button>
+        <button id="btn-games-open-bracket-card" type="button" class="photo-feature-card photo-feature-card--uprights">
+          <span class="photo-hero-kicker">POSTSEASON</span>
+          <span class="photo-feature-title">Playoff Bracket</span>
+        </button>
+      </div>
+
       <div class="panel-card">
         <div id="season-hub-container" class="cards-list" style="margin-bottom:14px;"></div>
-        <div id="saved-games-container" class="cards-list"></div>
+        <div id="saved-games-container" class="photo-saved-games-grid"></div>
       </div>
     </section>
 
@@ -817,13 +807,24 @@
     <div class="modal-card">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <h2 id="modal-setup-title">Teams &amp; Game Clock</h2>
+        <h2 id="modal-setup-title">Matchup &amp; Clock</h2>
         <button id="btn-close-setup" type="button" class="modal-close" aria-label="Close setup">✕</button>
       </div>
       <form id="form-game-setup" class="setup-form">
+        <div class="form-field">
+          <label for="input-game-title">Matchup Title</label>
+          <input
+            id="input-game-title"
+            type="text"
+            maxlength="100"
+            value="Saturday Morning Game"
+            placeholder="Matchup Title"
+          />
+        </div>
+
         <div class="setup-two-col">
           <div class="form-field">
-            <label for="setup-away-name">Away Team Name</label>
+            <label for="setup-away-name">Away Team</label>
             <input id="setup-away-name" type="text" maxlength="40" required />
           </div>
           <div class="form-field small">
@@ -834,7 +835,7 @@
 
         <div class="setup-two-col">
           <div class="form-field">
-            <label for="setup-home-name">Home Team Name</label>
+            <label for="setup-home-name">Home Team</label>
             <input id="setup-home-name" type="text" maxlength="40" required />
           </div>
           <div class="form-field small">
@@ -845,36 +846,35 @@
 
         <div class="setup-three-col">
           <div class="form-field">
-            <label for="setup-periods">Format</label>
+            <label for="setup-periods">Periods</label>
             <select id="setup-periods">
               <option value="2">2 Halves</option>
               <option value="4">4 Quarters</option>
             </select>
           </div>
           <div class="form-field">
-            <label for="setup-minutes">Min / Period</label>
+            <label for="setup-minutes">Minutes</label>
             <input id="setup-minutes" type="number" min="1" max="30" required />
           </div>
           <div class="form-field">
-            <label for="setup-field-length">Field Length</label>
+            <label for="setup-field-length">Turf</label>
             <select id="setup-field-length">
-              <option value="40">40 Yards (7v7)</option>
-              <option value="50">50 Yards (Flag / Arena)</option>
-              <option value="80">80 Yards (6-Man / 8-Man)</option>
-              <option value="100">100 Yards (Standard)</option>
+              <option value="40">40 Yards</option>
+              <option value="50">50 Yards</option>
+              <option value="80">80 Yards</option>
+              <option value="100">100 Yards</option>
             </select>
           </div>
         </div>
 
         <div class="modal-actions">
           <button id="btn-cancel-setup" type="button" class="secondary-btn">Cancel</button>
-          <button type="submit" class="primary-btn">Save Changes</button>
+          <button type="submit" class="primary-btn">Apply</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Android 17 Bottom Sheet: Family Share Link -->
   <div id="modal-share" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-share-title">
     <div class="modal-card">
       <div class="sheet-handle" aria-hidden="true"></div>
@@ -885,82 +885,70 @@
       <div class="share-body">
         <label class="share-toggle-row" for="toggle-family-shared">
           <input id="toggle-family-shared" type="checkbox" />
-          <span>Allow signed-in family members with this link to watch live updates</span>
+          <span>Enable live spectator link</span>
         </label>
         <div class="share-url-row">
           <input id="input-share-url" type="text" readonly class="share-url-input" />
-          <button id="btn-copy-share-url" type="button" class="primary-btn">Copy Link</button>
+          <button id="btn-copy-share-url" type="button" class="primary-btn">Copy</button>
         </div>
-        <p class="panel-caption">
-          Need a quick text message update right now? Tap <strong>Copy Recap</strong> on the scoreboard for an instant box-score summary.
-        </p>
       </div>
     </div>
   </div>
 
-  <!-- Android 18 Bottom Sheet: Google Pixel Native App Installer -->
   <div id="modal-pixel" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-pixel-title">
     <div class="modal-card modal-wide">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <div>
-          <h2 id="modal-pixel-title">Google Pixel &amp; Pixel Watch 4</h2>
-          <p class="panel-caption">Compiled Native Android 18 &amp; Wear OS 6 Packages • Automatic GitHub OTA</p>
-        </div>
+        <h2 id="modal-pixel-title">Google Pixel &amp; Watch 4</h2>
         <button id="btn-close-pixel" type="button" class="modal-close" aria-label="Close Pixel install dialog">✕</button>
       </div>
 
-      <div class="photo-hero-card photo-hero-card--stadium" style="min-height:132px;margin-bottom:1rem;">
+      <div class="photo-hero-card photo-hero-card--stadium" style="min-height:128px;margin-bottom:1rem;">
         <div class="photo-hero-inner">
           <div>
-            <span class="photo-hero-kicker">RELEASE v4.1 • NATIVE DEX + ACTUA AMOLED</span>
-            <h3 class="photo-hero-title">Pixel Phone &amp; Watch 4 Suite</h3>
+            <span class="photo-hero-kicker">RELEASE v4.2 • ANDROID 18 &amp; WEAR OS 6</span>
+            <h3 class="photo-hero-title">Native Pixel Suite</h3>
           </div>
         </div>
       </div>
 
       <div class="pixel-install-grid">
         <div class="pixel-options-col">
-          <div class="pixel-option-box">
-            <span class="pixel-badge">PIXEL PHONE • NATIVE APK v4.1</span>
-            <h3 class="pixel-opt-heading"><code>SidelineFamily-Pixel.apk</code></h3>
-            <p class="panel-caption">
-              Photographic Broadcast Scorebug, Landscape Jumbotron TV Arena, 40-Yd Combine Stopwatch, Push-to-Talk Coach Headset, Depth Chart Board, 9-Zone Spray Radar, Telestrator MP4, Foil Cards &amp; OTA Updater.
-            </p>
+          <div class="pixel-option-box pixel-option-box--photo-helmet">
+            <span class="photo-hero-kicker">GOOGLE PIXEL PHONE • v4.2</span>
+            <h3 class="pixel-opt-heading" style="color:#fff;">SidelineFamily-Pixel.apk</h3>
             <a
               id="link-download-pixel-apk"
-              href="/downloads/SidelineFamily-Pixel.apk?v=4.1"
+              href="/downloads/SidelineFamily-Pixel.apk?v=4.2"
               download="SidelineFamily-Pixel.apk"
-              class="primary-btn pixel-download-link"
+              class="photo-glass-btn photo-glass-btn--gold"
+              style="margin-top:0.55rem;"
             >
-              Download Pixel Phone APK (v4.1)
+              Download Phone APK (v4.2)
             </a>
           </div>
 
-          <div class="pixel-option-box">
-            <span class="pixel-badge">PIXEL WATCH 4 • STANDALONE WEAR OS APK v4.1</span>
-            <h3 class="pixel-opt-heading"><code>SidelineFamily-PixelWatch4.apk</code></h3>
-            <p class="panel-caption">
-              5 circular Actua AMOLED faces — Dual-Clock Chronograph Bezel, Wrist 40-Yd Combine Stopwatch, Sub/Hydration Buzzer, 6-Play MPR Checkoff, Wireframe AOD, Crown Control &amp; 6-Digit PIN Live Sync.
-            </p>
+          <div class="pixel-option-box pixel-option-box--photo-aerial">
+            <span class="photo-hero-kicker">PIXEL WATCH 4 • STANDALONE WEAR OS v4.2</span>
+            <h3 class="pixel-opt-heading" style="color:#fff;">SidelineFamily-PixelWatch4.apk</h3>
             <a
               id="link-download-watch-apk"
-              href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.1"
+              href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.2"
               download="SidelineFamily-PixelWatch4.apk"
-              class="primary-btn pixel-download-link"
+              class="photo-glass-btn"
+              style="margin-top:0.55rem;"
             >
-              Download Pixel Watch 4 APK (v4.1)
+              Download Watch 4 APK (v4.2)
             </a>
           </div>
 
           <div class="pixel-option-box">
-            <span class="pixel-badge alt">INSTANT WEB APP</span>
-            <h3 class="pixel-opt-heading">Pixel Chrome Home-Screen Install</h3>
+            <span class="pixel-badge alt">WEB APP</span>
             <button id="btn-pwa-direct-install" type="button" class="secondary-btn hidden">
-              Install App Now
+              Install Web App
             </button>
-            <p id="pwa-manual-hint" class="panel-caption">
-              Chrome menu <strong>⋮</strong> → <strong>Add to Home screen</strong>.
+            <p id="pwa-manual-hint" class="panel-caption" style="margin:0.3rem 0 0;">
+              Chrome <strong>⋮</strong> → <strong>Add to Home screen</strong>
             </p>
           </div>
         </div>

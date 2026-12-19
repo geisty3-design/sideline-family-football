@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sideline-family-pixel-v4.1';
+const CACHE_NAME = 'sideline-family-pixel-v4.2';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -9,6 +9,9 @@ const APP_SHELL = [
   '/images/stadium-hero.jpg',
   '/images/football-macro.jpg',
   '/images/stadium-aerial.jpg',
+  '/images/td-pylon.jpg',
+  '/images/fg-uprights.jpg',
+  '/images/helmet-turf.jpg',
   '/src/main.js',
   '/src/presets.js',
   '/src/bayfl.js',
