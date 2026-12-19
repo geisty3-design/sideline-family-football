@@ -40,7 +40,7 @@ public final class WatchRingOverlayView extends View {
     private boolean underTwoMinutes = false;
     private boolean playClockUrgent = false;
     private int activePage = 0;
-    private int totalPages = 4;
+    private int totalPages = 5;
 
     // Burn-in-safe Wireframe Ambient Always-On Display (AOD) mode
     private boolean ambientMode = false;

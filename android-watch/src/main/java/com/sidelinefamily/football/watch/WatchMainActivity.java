@@ -57,8 +57,9 @@ public final class WatchMainActivity extends Activity {
     private static final int PAGE_SCOREBUG = 0;
     private static final int PAGE_SCORE = 1;
     private static final int PAGE_CHAINS = 2;
-    private static final int PAGE_SYNC = 3;
-    private static final int TOTAL_PAGES = 4;
+    private static final int PAGE_SUBS_MPR = 3;
+    private static final int PAGE_SYNC = 4;
+    private static final int TOTAL_PAGES = 5;
     private static final int REQ_WATCH_NOTIF = 501;
 
     private static final long AOD_INACTIVITY_MS = 22000L;
@@ -86,6 +87,13 @@ public final class WatchMainActivity extends Activity {
     private String latestReleaseNote = "";
     private float crownAccumulator = 0f;
 
+    // Wave 5 Pillar 3: Wrist Sub-Rotation / Hydration Break Timer & 6-Play MPR Checkoff
+    private boolean subTimerRunning = false;
+    private int subTimerSeconds = 180;
+    private int subTimerPresetSeconds = 180;
+    private String subTimerLabel = "SUB";
+    private TextView tvLiveSubTimer;
+
     // Burn-In-Safe Wireframe Ambient Always-On Display (AOD) state
     private boolean ambientAodActive = false;
     private int aodOrbitStep = 0;
@@ -104,6 +112,34 @@ public final class WatchMainActivity extends Activity {
     private TextView tvLiveGameClock;
     private TextView tvLivePlayClock;
     private GestureDetector swipeDetector;
+
+    private final Runnable subTimerTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!subTimerRunning || isFinishing()) return;
+            if (subTimerSeconds > 0) {
+                subTimerSeconds--;
+                if (tvLiveSubTimer != null) {
+                    tvLiveSubTimer.setText(subTimerLabel + " " + GameState.formatClock(subTimerSeconds));
+                }
+                if (subTimerSeconds == 0) {
+                    subTimerRunning = false;
+                    if (ambientAodActive) {
+                        wakeFromWireframeAmbientAod();
+                    }
+                    haptics.twoMinuteWarningAlert();
+                    toast("🔄 " + subTimerLabel + " ROTATION NOW!");
+                    if (activePage == PAGE_SUBS_MPR) {
+                        renderCurrentFace();
+                    }
+                    return;
+                }
+                clockHandler.postDelayed(this, 1000L);
+            } else {
+                subTimerRunning = false;
+            }
+        }
+    };
 
     private final Runnable enterAmbientAodTick = new Runnable() {
         @Override
@@ -538,6 +574,7 @@ public final class WatchMainActivity extends Activity {
         refreshHighlightedTheme();
         tvLiveGameClock = null;
         tvLivePlayClock = null;
+        tvLiveSubTimer = null;
         tvAodScoreLine = null;
         tvAodClock = null;
         tvAodSituation = null;
@@ -555,6 +592,8 @@ public final class WatchMainActivity extends Activity {
                 pageHost.addView(buildScoringFace());
             } else if (activePage == PAGE_CHAINS) {
                 pageHost.addView(buildChainsAndCrownFace());
+            } else if (activePage == PAGE_SUBS_MPR) {
+                pageHost.addView(buildSubsAndMprFace());
             } else if (activePage == PAGE_SYNC) {
                 pageHost.addView(buildSyncAndRulesFace());
             } else {
@@ -2161,6 +2200,272 @@ public final class WatchMainActivity extends Activity {
                 }
             }
         }, 2100L);
+    }
+
+    // =========================================================================
+    // FACE 4 (v4.0.0): WRIST SUB-ROTATION / HYDRATION TIMER & 6-PLAY MPR CHECKOFF
+    // =========================================================================
+    private View buildSubsAndMprFace() {
+        LinearLayout col = makeCircularScrollColumn();
+
+        TextView hdr = makeWatchText("SUBS & 6-PLAY MPR", 10.5f, GOLD_BG, true);
+        ProStudioUi.applyMicroLabel(hdr);
+        hdr.setGravity(Gravity.CENTER);
+        col.addView(hdr);
+        col.addView(spaceV(4));
+
+        // 1. Live Sub-Rotation / Hydration Countdown Pill
+        tvLiveSubTimer = makeWatchPill(
+                (subTimerRunning ? "⏸ " : "▶ ") + subTimerLabel + " " + GameState.formatClock(subTimerSeconds),
+                subTimerRunning ? 0xFF1F6E43 : theme.primary,
+                subTimerRunning ? Color.WHITE : theme.onPrimary,
+                13.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        subTimerRunning = !subTimerRunning;
+                        clockHandler.removeCallbacks(subTimerTick);
+                        if (subTimerRunning) {
+                            if (subTimerSeconds <= 0) {
+                                subTimerSeconds = subTimerPresetSeconds;
+                            }
+                            clockHandler.postDelayed(subTimerTick, 1000L);
+                        }
+                        haptics.buttonClick();
+                        renderCurrentFace();
+                    }
+                });
+        ProStudioUi.applyTabularDisplay(tvLiveSubTimer, 0.02f);
+        col.addView(tvLiveSubTimer);
+        col.addView(spaceV(4));
+
+        // Preset Row: 3:00 Sub | 4:00 Water | 5:00 Rot
+        LinearLayout presetRow = new LinearLayout(this);
+        presetRow.setOrientation(LinearLayout.HORIZONTAL);
+        final int[] pSecs = {180, 240, 300};
+        final String[] pNames = {"3m Sub", "4m H2O", "5m Rot"};
+        final String[] pTags = {"SUB", "WATER", "ROTATE"};
+        for (int i = 0; i < 3; i++) {
+            final int sec = pSecs[i];
+            final String tag = pTags[i];
+            boolean sel = (subTimerPresetSeconds == sec);
+            if (i > 0) presetRow.addView(spaceH(4));
+            TextView pBtn = makeWatchPill(
+                    pNames[i],
+                    sel ? theme.secondaryContainer : 0xCC1A222A,
+                    sel ? theme.onSecondaryContainer : 0xFFD6E0E8,
+                    9.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            subTimerRunning = false;
+                            clockHandler.removeCallbacks(subTimerTick);
+                            subTimerPresetSeconds = sec;
+                            subTimerSeconds = sec;
+                            subTimerLabel = tag;
+                            haptics.crownTick();
+                            renderCurrentFace();
+                        }
+                    });
+            presetRow.addView(pBtn, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        col.addView(presetRow);
+        col.addView(spaceV(6));
+
+        // 2. BAYFL 6-Play Minimum-Play (MPR) Wrist Snap Checkoff
+        int totalTracked = game.playerSnaps.size();
+        int clearedCount = 0;
+        for (Integer sn : game.playerSnaps.values()) {
+            if (sn != null && sn >= 6) clearedCount++;
+        }
+
+        String mprSummary = totalTracked == 0
+                ? "6-PLAY MPR • ADD KIDS BELOW"
+                : ("6-PLAY MPR: " + clearedCount + "/" + totalTracked + " CLEARED");
+        TextView mprLbl = makeWatchText(
+                mprSummary,
+                10f,
+                (totalTracked > 0 && clearedCount == totalTracked) ? 0xFF5CE085 : 0xFFD6E0E8,
+                true);
+        ProStudioUi.applyTabularDisplay(mprLbl, 0.02f);
+        mprLbl.setGravity(Gravity.CENTER);
+        col.addView(mprLbl);
+        col.addView(spaceV(4));
+
+        // Top Actions: [+ Kid #] and [+1 All Active]
+        LinearLayout addRow = new LinearLayout(this);
+        addRow.setOrientation(LinearLayout.HORIZONTAL);
+        addRow.addView(makeWatchPill(
+                "+ Kid #",
+                GOLD_BG,
+                GOLD_FG,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showCircularAddKidJerseyDialog();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (totalTracked > 0) {
+            addRow.addView(spaceH(4));
+            addRow.addView(makeWatchPill(
+                    "Reset 0",
+                    0xCC2A1A20,
+                    0xFFFFD9DC,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            pushWatchUndo();
+                            for (String k : new java.util.ArrayList<>(game.playerSnaps.keySet())) {
+                                game.playerSnaps.put(k, 0);
+                            }
+                            haptics.buttonClick();
+                            persistAndSync();
+                            renderCurrentFace();
+                        }
+                    }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.85f));
+        }
+        col.addView(addRow);
+        col.addView(spaceV(5));
+
+        if (totalTracked == 0) {
+            TextView hint = makeWatchText(
+                    "Tap '+ Kid #' to track youth jersey numbers right on your wrist (tap = +1 snap, hold = -1).",
+                    9.5f,
+                    0xFF9FB0BF,
+                    false);
+            hint.setGravity(Gravity.CENTER);
+            col.addView(hint);
+        } else {
+            for (final String kidKey : new java.util.ArrayList<>(game.playerSnaps.keySet())) {
+                Integer rawVal = game.playerSnaps.get(kidKey);
+                final int snaps = rawVal != null ? rawVal : 0;
+                boolean cleared = snaps >= 6;
+                String prefix = cleared ? "✓ " : "⚠ ";
+                TextView kidPill = makeWatchPill(
+                        prefix + kidKey + "  •  " + snaps + "/6",
+                        cleared ? 0xCC164A2E : 0xCC262214,
+                        cleared ? 0xFF86F7AA : GOLD_BG,
+                        11f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                pushWatchUndo();
+                                int next = snaps + 1;
+                                game.playerSnaps.put(kidKey, next);
+                                if (next == 6) {
+                                    haptics.touchdownCelebration();
+                                    toast("✓ " + kidKey + " reached 6 plays!");
+                                } else {
+                                    haptics.crownTick();
+                                }
+                                persistAndSync();
+                                renderCurrentFace();
+                            }
+                        });
+                kidPill.setOnLongClickListener(new View.OnLongClickListener() {
+                    @Override
+                    public boolean onLongClick(View v) {
+                        pushWatchUndo();
+                        if (snaps > 0) {
+                            game.playerSnaps.put(kidKey, snaps - 1);
+                        } else {
+                            game.playerSnaps.remove(kidKey);
+                        }
+                        haptics.buttonClick();
+                        persistAndSync();
+                        renderCurrentFace();
+                        return true;
+                    }
+                });
+                ProStudioUi.applyTabularDisplay(kidPill, 0.01f);
+                col.addView(kidPill);
+                col.addView(spaceV(4));
+            }
+        }
+
+        return wrapInCircularScroll(col);
+    }
+
+    private void showCircularAddKidJerseyDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        int pad = computeCircularSafePad();
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(pad, pad, pad, pad);
+
+        final StringBuilder digits = new StringBuilder();
+        final TextView readout = makeWatchText("JERSEY #__", 15f, GOLD_BG, true);
+        ProStudioUi.applyTabularDisplay(readout, 0.03f);
+        readout.setGravity(Gravity.CENTER);
+        box.addView(readout);
+        box.addView(spaceV(4));
+
+        String[][] rows = {
+            {"1", "2", "3"},
+            {"4", "5", "6"},
+            {"7", "8", "9"},
+            {"⌫", "0", "+ Add"}
+        };
+        for (int r = 0; r < rows.length; r++) {
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER);
+            for (int c = 0; c < 3; c++) {
+                final String key = rows[r][c];
+                if (c > 0) line.addView(spaceH(4));
+                int bg = "+ Add".equals(key) ? 0xFF1F6E43 : ("⌫".equals(key) ? 0xCC3B1820 : 0xCC1E2730);
+                TextView kBtn = makeWatchPill(key, bg, Color.WHITE, 12f, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        if ("⌫".equals(key)) {
+                            if (digits.length() > 0) {
+                                digits.deleteCharAt(digits.length() - 1);
+                                readout.setText("JERSEY #" + (digits.length() == 0 ? "__" : digits.toString()));
+                            } else {
+                                dlg.dismiss();
+                            }
+                        } else if ("+ Add".equals(key)) {
+                            if (digits.length() > 0) {
+                                pushWatchUndo();
+                                String teamShort = abbreviateTeam(
+                                        "home".equals(highlightedSide) ? game.homeName : game.awayName);
+                                String tag = teamShort + " #" + digits.toString();
+                                if (!game.playerSnaps.containsKey(tag)) {
+                                    game.playerSnaps.put(tag, 1);
+                                }
+                                persistAndSync();
+                                dlg.dismiss();
+                                renderCurrentFace();
+                            } else {
+                                toast("Tap jersey digits first");
+                            }
+                        } else if (digits.length() < 2) {
+                            digits.append(key);
+                            readout.setText("JERSEY #" + digits.toString());
+                        }
+                    }
+                });
+                line.addView(kBtn, new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            }
+            box.addView(line);
+            if (r < rows.length - 1) box.addView(spaceV(3));
+        }
+
+        root.addView(box, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        dlg.setContentView(root);
+        dlg.show();
     }
 
     private View spaceV(int dpVal) {

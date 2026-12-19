@@ -135,6 +135,7 @@ public final class ApkFileProvider extends ContentProvider {
             String lower = last.toLowerCase(java.util.Locale.US);
             if (lower.endsWith(".png")) return MIME_PNG;
             if (lower.endsWith(".mp4")) return MIME_MP4;
+            if (lower.endsWith(".ics")) return "text/calendar";
         }
         return MIME_APK;
     }

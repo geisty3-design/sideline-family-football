@@ -316,6 +316,9 @@ public class MainActivity extends Activity {
         if (safetyCastMgr.isWatchSyncEnabled()) {
             clockHandler.postDelayed(watch4SyncPollTick, 1500L);
         }
+        if (safetyCastMgr.isCrewCoOpEnabled()) {
+            clockHandler.postDelayed(crewCoOpPollTick, 1800L);
+        }
         safetyCastMgr.fetchWeatherAsync(null, new SidelineSafetyAndCastManager.WeatherCallback() {
             @Override
             public void onWeatherLoaded(
@@ -1716,6 +1719,74 @@ public class MainActivity extends Activity {
                 });
 
         body.addView(sec4);
+        body.addView(spaceV(14));
+
+        // Category 5: Broadcast Truck & Season Commissioner (v4.0 Wave 5)
+        boolean crewOn = safetyCastMgr != null && safetyCastMgr.isCrewCoOpEnabled();
+        LinearLayout sec5 = makeGlassCard(theme.glassTileBg);
+        sec5.addView(makeText(
+                "5. Broadcast Truck & Season Commissioner (v4.0)",
+                13.5f,
+                GOLD_BANNER_BG,
+                true));
+        sec5.addView(spaceV(10));
+
+        addToolboxPair(
+                sec5,
+                crewOn
+                        ? ("👥 Crew Co-Op: " + safetyCastMgr.getCrewCode())
+                        : "👥 2-Parent Crew Co-Op",
+                crewOn
+                        ? ("LIVE • " + safetyCastMgr.getCrewMemberName())
+                        : "Pair 2 phones (Spotter + Clocks)",
+                crewOn ? theme.primary : theme.primaryContainer,
+                crewOn ? theme.onPrimary : theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showTwoParentCrewCoOpSheet();
+                    }
+                },
+                "🎯 Pass/Rush Spray Radar",
+                "9-zone heat map & scouting PNG",
+                theme.secondaryContainer,
+                theme.onSecondaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showSprayTendencyRadarSheet();
+                    }
+                });
+        sec5.addView(spaceV(10));
+
+        addToolboxPair(
+                sec5,
+                "🎬 9:16 Game Story MP4",
+                "Auto-recap video for Reels/Shorts",
+                GOLD_BANNER_BG,
+                GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showGameStoryReelGeneratorSheet();
+                    }
+                },
+                "📅 Schedule & Snack .ics",
+                "Weekly opponents, duties & GCal",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showSeasonScheduleAndDutiesSheet();
+                    }
+                });
+
+        body.addView(sec5);
         dlg.show();
     }
 
@@ -3080,6 +3151,22 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(View v) {
                         showGazetteAndAwardsSheet();
+                    }
+                }));
+        hubBtns.addView(spaceH(8));
+        hubBtns.addView(makePillButton("📅 Season Schedule & .ics", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showSeasonScheduleAndDutiesSheet();
+                    }
+                }));
+        hubBtns.addView(spaceH(8));
+        hubBtns.addView(makePillButton("🎬 9:16 Game Story MP4", theme.glassTileBg, theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showGameStoryReelGeneratorSheet();
                     }
                 }));
         hubBtnScroll.addView(hubBtns);
@@ -6511,6 +6598,68 @@ public class MainActivity extends Activity {
         }
     };
 
+    private boolean applyingRemoteCrewState = false;
+
+    private final Runnable crewCoOpPollTick = new Runnable() {
+        @Override
+        public void run() {
+            if (safetyCastMgr == null || !safetyCastMgr.isCrewCoOpEnabled() || isFinishing()) {
+                return;
+            }
+            safetyCastMgr.pollCrewCoOpOnceAsync(
+                    new SidelineSafetyAndCastManager.CrewRemoteUpdateListener() {
+                        @Override
+                        public void onRemoteCrewState(
+                                GameState mergedGame,
+                                boolean remoteClockRunning,
+                                String lastRole,
+                                String crewRosterLabel) {
+                            if (mergedGame == null || isFinishing()) return;
+                            int prevAway = game.awayScore;
+                            int prevHome = game.homeScore;
+                            long keepSqliteId = game.sqliteId;
+
+                            applyingRemoteCrewState = true;
+                            try {
+                                mergedGame.sqliteId = keepSqliteId;
+                                // If this phone is the dedicated Clock Operator and partner is Spotter,
+                                // preserve our sub-second local gameClockSeconds while taking partner's plays/scores
+                                String myRole = safetyCastMgr.getCrewRole();
+                                if ("clock".equals(myRole) && "spotter".equals(lastRole) && gameClockRunning) {
+                                    mergedGame.clockSeconds = game.clockSeconds;
+                                }
+                                game = mergedGame;
+                                scoringTargetSide = game.possession;
+
+                                if (!"spotter".equals(lastRole)) {
+                                    if (remoteClockRunning && !gameClockRunning && game.clockSeconds > 0
+                                            && !"final".equals(game.status)) {
+                                        toggleMainClock();
+                                    } else if (!remoteClockRunning && gameClockRunning) {
+                                        toggleMainClock();
+                                    }
+                                }
+                                dbHelper.saveActiveDraft(game);
+
+                                if (game.awayScore > prevAway || game.homeScore > prevHome) {
+                                    boolean awayScored = game.awayScore > prevAway;
+                                    int delta = awayScored
+                                            ? (game.awayScore - prevAway)
+                                            : (game.homeScore - prevHome);
+                                    String team = awayScored ? game.awayName : game.homeName;
+                                    soundEngine.playEvent(delta >= 6 ? "td" : "whistle");
+                                    toast("👥 Sideline Crew: +" + delta + " " + team + "!");
+                                }
+                                renderAllChromeAndContent();
+                            } finally {
+                                applyingRemoteCrewState = false;
+                            }
+                        }
+                    });
+            clockHandler.postDelayed(this, 2200L);
+        }
+    };
+
     private void syncLockScreenAndBleacherCast() {
         if (safetyCastMgr == null || game == null) return;
         SidelineHomeWidgetProvider.refreshAllWidgets(this, game);
@@ -6525,6 +6674,9 @@ public class MainActivity extends Activity {
         }
         if (!applyingRemoteWatchState && safetyCastMgr.isWatchSyncEnabled()) {
             safetyCastMgr.pushWatchSyncStateAsync(game, gameClockRunning);
+        }
+        if (!applyingRemoteCrewState && safetyCastMgr.isCrewCoOpEnabled()) {
+            safetyCastMgr.pushCrewCoOpStateAsync(game, gameClockRunning);
         }
     }
 
@@ -8671,6 +8823,14 @@ public class MainActivity extends Activity {
         hdr.addView(tvTitle, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        hdr.addView(makeTopChip("🎯 Radar", theme.primaryContainer, theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showSprayTendencyRadarSheet();
+                    }
+                }));
+        hdr.addView(spaceH(6));
         hdr.addView(makeTopChip("Coach AI", theme.secondaryContainer, theme.onSecondaryContainer,
                 new View.OnClickListener() {
                     @Override
@@ -9077,5 +9237,901 @@ public class MainActivity extends Activity {
         renderStudio[0].run();
         dlg.show();
     }
+
+    // =========================================================================
+    // WAVE 5 ESPN BROADCAST TRUCK & LEAGUE COMMISSIONER SUITE (v4.0.0):
+    // 1. Multi-Phone "2-Parent Sideline Crew" Co-Op Sync
+    // 2. Interactive 9-Zone Pass & Rush Heat-Map Spray Chart Radar + 1200x900 PNG
+    // 3. Postgame Vertical 9:16 "Game Story" Auto-Recap MP4 Generator
+    // 4. Season Schedule, Snack & Chain-Gang Family Duty Roster + .ics Calendar Export
+    // =========================================================================
+
+    private void showTwoParentCrewCoOpSheet() {
+        final LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        final Runnable[] renderCrew = new Runnable[1];
+        renderCrew[0] = new Runnable() {
+            @Override
+            public void run() {
+                body.removeAllViews();
+                final boolean enabled = safetyCastMgr != null && safetyCastMgr.isCrewCoOpEnabled();
+                final String code = safetyCastMgr != null ? safetyCastMgr.getCrewCode() : "CREW26";
+                final String role = safetyCastMgr != null ? safetyCastMgr.getCrewRole() : "spotter";
+                final String myName = safetyCastMgr != null ? safetyCastMgr.getCrewMemberName() : "Dad";
+                final String rosterSummary = safetyCastMgr != null
+                        ? safetyCastMgr.getLatestCrewRosterSummary()
+                        : "";
+
+                LinearLayout top = new LinearLayout(MainActivity.this);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                top.addView(makeText("👥 2-Parent Sideline Crew Co-Op", 17.5f, theme.textPrimary, true),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                top.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                    }
+                }));
+                body.addView(top);
+                body.addView(spaceV(4));
+                body.addView(makeText(
+                        "Pair two phones to the same live game with conflict-free Role Split: one parent spots Touchdowns, Yardage & Kids while the other runs Clocks, Quarters & Timeouts!",
+                        11.5f, theme.textSecondary, false));
+                body.addView(spaceV(10));
+
+                LinearLayout codeCard = makeGlassCard(enabled ? theme.primaryContainer : theme.glassTileBg);
+                TextView codeBadge = makeText("CREW CODE:  " + code, 22f, GOLD_BANNER_BG, true);
+                codeBadge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                codeBadge.setGravity(Gravity.CENTER);
+                codeBadge.setPadding(dp(14), dp(10), dp(14), dp(10));
+                codeBadge.setBackground(UiTheme.roundedShape(
+                        MainActivity.this, 0xCC101720, 16f, GOLD_BANNER_BG, 1.5f));
+                codeCard.addView(codeBadge);
+                codeCard.addView(spaceV(8));
+
+                String crewStatus = enabled
+                        ? (rosterSummary.isEmpty()
+                                ? ("🟢 Co-Op Live as " + myName + " — waiting for partner phone to join " + code)
+                                : ("🟢 Connected Crew: " + rosterSummary))
+                        : "⚪ Co-Op Paused — pick your role below and tap Enable Co-Op.";
+                codeCard.addView(makeText(
+                        crewStatus,
+                        12f,
+                        enabled ? theme.onPrimaryContainer : theme.textSecondary,
+                        true));
+                codeCard.addView(spaceV(10));
+
+                LinearLayout toggleRow = new LinearLayout(MainActivity.this);
+                toggleRow.setOrientation(LinearLayout.HORIZONTAL);
+                toggleRow.addView(makePillButton(
+                        enabled ? "✓ Crew Co-Op: ON" : "Enable 2-Parent Co-Op",
+                        enabled ? theme.primary : GOLD_BANNER_BG,
+                        enabled ? theme.onPrimary : GOLD_BANNER_FG,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (safetyCastMgr == null) return;
+                                boolean next = !safetyCastMgr.isCrewCoOpEnabled();
+                                safetyCastMgr.setCrewCoOpEnabled(next, game, gameClockRunning);
+                                clockHandler.removeCallbacks(crewCoOpPollTick);
+                                if (next) {
+                                    clockHandler.postDelayed(crewCoOpPollTick, 1200L);
+                                    toast("👥 2-Parent Crew Co-Op ON — Code " + safetyCastMgr.getCrewCode());
+                                } else {
+                                    toast("2-Parent Crew Co-Op paused.");
+                                }
+                                soundEngine.triggerTick();
+                                renderCurrentTab();
+                                renderCrew[0].run();
+                            }
+                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                toggleRow.addView(spaceH(8));
+                toggleRow.addView(makePillButton("📤 Invite", theme.secondaryContainer, theme.onSecondaryContainer,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                Intent send = new Intent(Intent.ACTION_SEND);
+                                send.setType("text/plain");
+                                send.putExtra(
+                                        Intent.EXTRA_TEXT,
+                                        "🏈 Join my Sideline Family 2-Parent Co-Op Crew!\n"
+                                                + "Matchup: " + game.awayName + " vs " + game.homeName + "\n"
+                                                + "Crew Code: " + code + "\n"
+                                                + "Open Sideline Family → Toolbox → 2-Parent Crew Co-Op (or https://sideline-family.cloud.run ) and enter "
+                                                + code + "!");
+                                startActivity(Intent.createChooser(send, "Text Crew Code to Co-Parent"));
+                            }
+                        }));
+                toggleRow.addView(spaceH(6));
+                toggleRow.addView(makePillButton("New", theme.glassCardBg, theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (safetyCastMgr != null) {
+                                    safetyCastMgr.regenerateCrewCode();
+                                    if (safetyCastMgr.isCrewCoOpEnabled()) {
+                                        safetyCastMgr.pushCrewCoOpStateAsync(game, gameClockRunning);
+                                    }
+                                    soundEngine.triggerTick();
+                                    renderCrew[0].run();
+                                }
+                            }
+                        }));
+                codeCard.addView(toggleRow);
+                body.addView(codeCard);
+                body.addView(spaceV(10));
+
+                // Role Split Selector Card
+                LinearLayout roleCard = makeGlassCard(theme.glassTileBg);
+                roleCard.addView(makeText("1. Choose Your Sideline Role", 13.5f, theme.textPrimary, true));
+                roleCard.addView(spaceV(6));
+
+                final String[][] roles = {
+                    {"spotter", "🎯 Play & Score Spotter", "Owns Touchdowns, PATs, Yardage, Downs & Athlete Snaps"},
+                    {"clock", "⏱ Clock & Period Operator", "Owns Game Clock, Quarters/Halves & Team Timeouts"},
+                    {"all", "⚡ Full Co-Captain", "Syncs both Plays & Clocks together"}
+                };
+                for (final String[] r : roles) {
+                    boolean active = r[0].equals(role);
+                    LinearLayout rBox = new LinearLayout(MainActivity.this);
+                    rBox.setOrientation(LinearLayout.VERTICAL);
+                    rBox.setPadding(dp(12), dp(9), dp(12), dp(9));
+                    rBox.setBackground(UiTheme.roundedShape(
+                            MainActivity.this,
+                            active ? theme.secondaryContainer : theme.glassCardBg,
+                            16f,
+                            active ? GOLD_BANNER_BG : theme.glassRimStroke,
+                            active ? 1.8f : 1f));
+                    rBox.addView(makeText(
+                            (active ? "✓ " : "") + r[1],
+                            13.5f,
+                            active ? theme.onSecondaryContainer : theme.textPrimary,
+                            true));
+                    rBox.addView(makeText(
+                            r[2],
+                            11f,
+                            active ? theme.onSecondaryContainer : theme.textSecondary,
+                            false));
+                    rBox.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            if (safetyCastMgr != null) {
+                                safetyCastMgr.setCrewRole(r[0]);
+                                if (safetyCastMgr.isCrewCoOpEnabled()) {
+                                    safetyCastMgr.pushCrewCoOpStateAsync(game, gameClockRunning);
+                                }
+                                soundEngine.triggerTick();
+                                renderCrew[0].run();
+                            }
+                        }
+                    });
+                    roleCard.addView(rBox);
+                    roleCard.addView(spaceV(6));
+                }
+
+                // Your Name + Join Partner Crew Code
+                final EditText etName = makeInput("Your Sideline Name (e.g. Dad, Mom, Coach Mike)");
+                etName.setText(myName);
+                LinearLayout nameRow = new LinearLayout(MainActivity.this);
+                nameRow.setOrientation(LinearLayout.HORIZONTAL);
+                nameRow.addView(etName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                nameRow.addView(spaceH(8));
+                nameRow.addView(makePillButton("Save Name", theme.primaryContainer, theme.onPrimaryContainer,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (safetyCastMgr != null) {
+                                    safetyCastMgr.setCrewMemberName(etName.getText().toString());
+                                    if (safetyCastMgr.isCrewCoOpEnabled()) {
+                                        safetyCastMgr.pushCrewCoOpStateAsync(game, gameClockRunning);
+                                    }
+                                    soundEngine.triggerTick();
+                                    toast("Saved crew label: " + safetyCastMgr.getCrewMemberName());
+                                    renderCrew[0].run();
+                                }
+                            }
+                        }));
+                roleCard.addView(spaceV(4));
+                roleCard.addView(nameRow);
+                roleCard.addView(spaceV(8));
+
+                final EditText etJoin = makeInput("Join Partner's 6-Char Crew Code");
+                LinearLayout joinRow = new LinearLayout(MainActivity.this);
+                joinRow.setOrientation(LinearLayout.HORIZONTAL);
+                joinRow.addView(etJoin, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                joinRow.addView(spaceH(8));
+                joinRow.addView(makePillButton("Join Crew", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (safetyCastMgr != null
+                                        && safetyCastMgr.setCrewCode(etJoin.getText().toString())) {
+                                    safetyCastMgr.setCrewCoOpEnabled(true, null, gameClockRunning);
+                                    clockHandler.removeCallbacks(crewCoOpPollTick);
+                                    clockHandler.post(crewCoOpPollTick);
+                                    soundEngine.triggerTick();
+                                    toast("👥 Joined Sideline Crew " + safetyCastMgr.getCrewCode() + "!");
+                                    renderCurrentTab();
+                                    renderCrew[0].run();
+                                } else {
+                                    toast("Enter a valid 4–10 character Crew Code.");
+                                }
+                            }
+                        }));
+                roleCard.addView(joinRow);
+                body.addView(roleCard);
+            }
+        };
+        renderCrew[0].run();
+        dlg.show();
+    }
+
+    private void showSprayTendencyRadarSheet() {
+        final LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        final String[] targetSide = {scoringTargetSide};
+        final String[] filterMode = {"all"}; // "all" | "pass" | "rush"
+        final String[] tapKind = {"pass_comp"}; // "pass_comp" | "pass_td" | "pass_inc" | "rush" | "rush_td"
+        final boolean[] syncToScoreboard = {false};
+
+        final Runnable[] renderRadar = new Runnable[1];
+        renderRadar[0] = new Runnable() {
+            @Override
+            public void run() {
+                body.removeAllViews();
+                final String side = targetSide[0];
+                final String teamName = "home".equals(side) ? game.homeName : game.awayName;
+                final int teamColor = "home".equals(side) ? game.parseHomeColor() : game.parseAwayColor();
+                final Wave5BroadcastSuite.ZoneSummary sum =
+                        Wave5BroadcastSuite.computeSpraySummary(MainActivity.this, game, side, filterMode[0]);
+
+                LinearLayout top = new LinearLayout(MainActivity.this);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                top.addView(makeText("🎯 Pass & Rush Tendency Radar", 17.5f, theme.textPrimary, true),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                top.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                    }
+                }));
+                body.addView(top);
+                body.addView(spaceV(4));
+                body.addView(makeText(
+                        "Tap any of the 9 Next-Gen turf zones to chart pass completions, incompletions, runs & TDs — or share a 1200×900 Halftime Scouting PNG!",
+                        11.5f, theme.textSecondary, false));
+                body.addView(spaceV(8));
+
+                // Team + Filter Row
+                HorizontalScrollView filterScroll = new HorizontalScrollView(MainActivity.this);
+                filterScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout fRow = new LinearLayout(MainActivity.this);
+                fRow.setOrientation(LinearLayout.HORIZONTAL);
+                fRow.addView(makeTopChip(
+                        game.awayName,
+                        "away".equals(side) ? theme.primary : theme.glassTileBg,
+                        "away".equals(side) ? theme.onPrimary : theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                targetSide[0] = "away";
+                                soundEngine.triggerTick();
+                                renderRadar[0].run();
+                            }
+                        }));
+                fRow.addView(spaceH(6));
+                fRow.addView(makeTopChip(
+                        game.homeName,
+                        "home".equals(side) ? theme.primary : theme.glassTileBg,
+                        "home".equals(side) ? theme.onPrimary : theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                targetSide[0] = "home";
+                                soundEngine.triggerTick();
+                                renderRadar[0].run();
+                            }
+                        }));
+                fRow.addView(spaceH(10));
+
+                final String[][] filters = {{"all", "All Plays"}, {"pass", "Pass Only"}, {"rush", "Rush Only"}};
+                for (final String[] fl : filters) {
+                    boolean fAct = fl[0].equals(filterMode[0]);
+                    fRow.addView(makeTopChip(
+                            fl[1],
+                            fAct ? theme.secondaryContainer : theme.glassTileBg,
+                            fAct ? theme.onSecondaryContainer : theme.textSecondary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    filterMode[0] = fl[0];
+                                    soundEngine.triggerTick();
+                                    renderRadar[0].run();
+                                }
+                            }));
+                    fRow.addView(spaceH(6));
+                }
+                filterScroll.addView(fRow);
+                body.addView(filterScroll);
+                body.addView(spaceV(8));
+
+                // Tap-to-Chart Play Type Selector
+                HorizontalScrollView kindScroll = new HorizontalScrollView(MainActivity.this);
+                kindScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout kRow = new LinearLayout(MainActivity.this);
+                kRow.setOrientation(LinearLayout.HORIZONTAL);
+                final String[][] kinds = {
+                    {"pass_comp", "✓ Pass Comp"},
+                    {"rush", "🏃 Rush Gain"},
+                    {"pass_inc", "✕ Incomplete"},
+                    {"pass_td", "🏈 Pass TD"},
+                    {"rush_td", "🏈 Rush TD"}
+                };
+                for (final String[] kd : kinds) {
+                    boolean kAct = kd[0].equals(tapKind[0]);
+                    kRow.addView(makeTopChip(
+                            kd[1],
+                            kAct ? GOLD_BANNER_BG : theme.glassTileBg,
+                            kAct ? GOLD_BANNER_FG : theme.textPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    tapKind[0] = kd[0];
+                                    soundEngine.triggerTick();
+                                    renderRadar[0].run();
+                                }
+                            }));
+                    kRow.addView(spaceH(6));
+                }
+                kindScroll.addView(kRow);
+                body.addView(kindScroll);
+                body.addView(spaceV(6));
+
+                CheckBox cbSync = new CheckBox(MainActivity.this);
+                cbSync.setText("Also log tapped zone play to live Scoreboard & Field");
+                cbSync.setTextColor(theme.textSecondary);
+                cbSync.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+                cbSync.setChecked(syncToScoreboard[0]);
+                cbSync.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        syncToScoreboard[0] = ((CheckBox) v).isChecked();
+                    }
+                });
+                body.addView(cbSync);
+                body.addView(spaceV(6));
+
+                // 9-Zone Interactive Turf Radar View
+                Wave5BroadcastSuite.SprayRadarTurfView radarView =
+                        new Wave5BroadcastSuite.SprayRadarTurfView(MainActivity.this);
+                radarView.bindSummary(sum, teamName, teamColor);
+                radarView.setOnZoneTappedListener(new Wave5BroadcastSuite.SprayRadarTurfView.OnZoneTappedListener() {
+                    @Override
+                    public void onZoneTapped(int zoneIndex) {
+                        String k = tapKind[0];
+                        int yds = Wave5BroadcastSuite.defaultYardsForZone(zoneIndex, k);
+                        Wave5BroadcastSuite.appendSprayEvent(
+                                MainActivity.this,
+                                new Wave5BroadcastSuite.SprayEvent(side, zoneIndex, k, yds));
+                        String zTitle = Wave5BroadcastSuite.zoneTitle(zoneIndex);
+
+                        if (syncToScoreboard[0]) {
+                            scoringTargetSide = side;
+                            if ("pass_td".equals(k)) {
+                                recordScoringOrHighlightPlay(side, 6, "Pass TD (" + zTitle + ")", true);
+                            } else if ("rush_td".equals(k)) {
+                                recordScoringOrHighlightPlay(side, 6, "Rush TD (" + zTitle + ")", true);
+                            } else if ("pass_inc".equals(k)) {
+                                recordScoringOrHighlightPlay(side, 0, "Incomplete Pass (" + zTitle + ")", false);
+                            } else {
+                                game.possession = side;
+                                String pLbl = ("rush".equals(k) ? "Run +" : "Pass +") + yds + "y (" + zTitle + ")";
+                                adjustBallYards(yds, false, pLbl);
+                            }
+                        } else {
+                            soundEngine.triggerTick();
+                            toast("Charted " + zTitle + " for " + teamName);
+                        }
+                        renderRadar[0].run();
+                    }
+                });
+                body.addView(radarView, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(296)));
+                body.addView(spaceV(8));
+
+                // Scouting Tip Card
+                LinearLayout tipBox = makeGlassCard(theme.glassTileBg);
+                tipBox.addView(makeText(sum.scoutingInsight, 12.5f, theme.textPrimary, true));
+                body.addView(tipBox);
+                body.addView(spaceV(10));
+
+                LinearLayout actRow = new LinearLayout(MainActivity.this);
+                actRow.setOrientation(LinearLayout.HORIZONTAL);
+                actRow.addView(makePillButton(
+                        "🖼 Share 1200×900 Scouting PNG",
+                        GOLD_BANNER_BG,
+                        GOLD_BANNER_FG,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                try {
+                                    soundEngine.triggerTick();
+                                    Wave5BroadcastSuite.exportAndShareSprayRadarPng(
+                                            MainActivity.this, game, sum, side);
+                                } catch (Exception e) {
+                                    toast("Could not export Tendency Radar PNG: " + e.getMessage());
+                                }
+                            }
+                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                actRow.addView(spaceH(8));
+                actRow.addView(makePillButton(
+                        "Clear",
+                        theme.errorContainer,
+                        theme.onErrorContainer,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                Wave5BroadcastSuite.clearSprayEventsForSide(MainActivity.this, side);
+                                soundEngine.triggerTick();
+                                toast("Cleared manual chart for " + teamName);
+                                renderRadar[0].run();
+                            }
+                        }));
+                body.addView(actRow);
+            }
+        };
+        renderRadar[0].run();
+        dlg.show();
+    }
+
+    private void showGameStoryReelGeneratorSheet() {
+        final LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        final boolean[] encoding = {false};
+        final int[] progressPct = {0};
+        final File[] readyMp4 = {null};
+        final String[] statusMsg = {
+            "Ready to render a 720×1280 vertical 9:16 H.264 MP4 stitching your Matchup Score Count-Up, Animated Win-Probability Curve & Top Drives, and Shimmering Foil MVP Card!"
+        };
+
+        final Runnable[] renderStory = new Runnable[1];
+        renderStory[0] = new Runnable() {
+            @Override
+            public void run() {
+                body.removeAllViews();
+
+                LinearLayout top = new LinearLayout(MainActivity.this);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                top.addView(makeText("🎬 9:16 Game Story Auto-Recap MP4", 17.5f, theme.textPrimary, true),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                top.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                    }
+                }));
+                body.addView(top);
+                body.addView(spaceV(4));
+                body.addView(makeText(
+                        "One tap renders an ESPN/SportsCenter-style vertical 9:16 video ready for Family Group Texts, Instagram Reels, YouTube Shorts, or Google Photos!",
+                        11.5f, theme.textSecondary, false));
+                body.addView(spaceV(10));
+
+                LinearLayout scenesCard = makeGlassCard(theme.glassTileBg);
+                scenesCard.addView(makeText("Included 3-Act Broadcast Storyboard (8.0s • 720×1280 HD)", 13f, GOLD_BANNER_BG, true));
+                scenesCard.addView(spaceV(6));
+                scenesCard.addView(makeText(
+                        "• Scene 1 (0–2.6s): Kinetic Team Shield Crests & Animated Score Count-Up ("
+                                + game.awayName + " " + game.awayScore + " – " + game.homeScore + " " + game.homeName + ")\n"
+                                + "• Scene 2 (2.6–5.3s): Live Animated Win-Probability Curve & Top 3 Scoring Drives\n"
+                                + "• Scene 3 (5.3–8.0s): Shimmering 3D Holographic Foil Player-of-the-Game Trading Card\n"
+                                + "• Persistent Lower-Third: Official Broadcast Scorebug across all frames",
+                        12f, theme.textPrimary, false));
+                body.addView(scenesCard);
+                body.addView(spaceV(10));
+
+                LinearLayout statusCard = makeGlassCard(readyMp4[0] != null ? theme.primaryContainer : theme.glassCardBg);
+                statusCard.addView(makeText(
+                        encoding[0]
+                                ? ("⏳ Rendering Hardware H.264 9:16 MP4... " + progressPct[0] + "%")
+                                : statusMsg[0],
+                        12.5f,
+                        readyMp4[0] != null ? theme.onPrimaryContainer : theme.textPrimary,
+                        true));
+                body.addView(statusCard);
+                body.addView(spaceV(10));
+
+                TextView btnGen = makePillButton(
+                        encoding[0]
+                                ? ("Rendering " + progressPct[0] + "%...")
+                                : "🎬 Generate 8s Vertical 9:16 Game Story MP4",
+                        GOLD_BANNER_BG,
+                        GOLD_BANNER_FG,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (encoding[0]) return;
+                                encoding[0] = true;
+                                progressPct[0] = 0;
+                                readyMp4[0] = null;
+                                soundEngine.triggerTick();
+                                renderStory[0].run();
+
+                                final GameState snap = GameState.fromJsonString(game.toJsonString());
+                                final List<SidelineDatabaseHelper.SavedGameSummary> saved = dbHelper.listSavedGames();
+                                final List<GameState.RosterPlayer> roster = dbHelper.listFamilyPlayers();
+
+                                Wave5BroadcastSuite.encodeGameStoryReelMp4Async(
+                                        MainActivity.this,
+                                        snap,
+                                        saved,
+                                        roster,
+                                        new Wave5BroadcastSuite.StoryReelCallback() {
+                                            @Override
+                                            public void onProgress(int percent) {
+                                                progressPct[0] = percent;
+                                                if (dlg.isShowing()) renderStory[0].run();
+                                            }
+
+                                            @Override
+                                            public void onFinished(File mp4File) {
+                                                encoding[0] = false;
+                                                readyMp4[0] = mp4File;
+                                                statusMsg[0] = "✅ 9:16 Game Story MP4 Ready ("
+                                                        + (mp4File.length() / 1024) + " KB) — tap Share below!";
+                                                soundEngine.playEvent("td");
+                                                if (dlg.isShowing()) renderStory[0].run();
+                                            }
+
+                                            @Override
+                                            public void onError(String message) {
+                                                encoding[0] = false;
+                                                statusMsg[0] = "⚠ " + message;
+                                                if (dlg.isShowing()) renderStory[0].run();
+                                            }
+                                        });
+                            }
+                        });
+                btnGen.setAlpha(encoding[0] ? 0.55f : 1f);
+                body.addView(btnGen);
+
+                if (readyMp4[0] != null) {
+                    body.addView(spaceV(8));
+                    body.addView(makePillButton(
+                            "📤 Share Reels / Shorts / Family SMS MP4",
+                            theme.primary,
+                            theme.onPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    shareSharedMediaFile(
+                                            readyMp4[0],
+                                            "video/mp4",
+                                            "🏈 " + game.awayName + " " + game.awayScore + " – "
+                                                    + game.homeScore + " " + game.homeName + " (Game Story)");
+                                }
+                            }));
+                }
+            }
+        };
+        renderStory[0].run();
+        dlg.show();
+    }
+
+    private void showSeasonScheduleAndDutiesSheet() {
+        final LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        final List<Wave5BroadcastSuite.ScheduleWeekEntry> schedule =
+                new ArrayList<>(Wave5BroadcastSuite.loadSeasonSchedule(this, game));
+        final List<BayflLeagueManager.BayflClub> bayflClubs = BayflLeagueManager.loadClubs(this);
+        final boolean[] showAddForm = {false};
+        final boolean[] formIsHome = {true};
+        final String[] formColorHex = {"#0E4D92"};
+
+        final Runnable[] renderSched = new Runnable[1];
+        renderSched[0] = new Runnable() {
+            @Override
+            public void run() {
+                body.removeAllViews();
+                final String myTeam = game.homeName != null && !game.homeName.isEmpty()
+                        ? game.homeName
+                        : "Home Team";
+                final FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+
+                LinearLayout top = new LinearLayout(MainActivity.this);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                top.addView(makeText("📅 Season Schedule & Family Duties", 17.5f, theme.textPrimary, true),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                top.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                    }
+                }));
+                body.addView(top);
+                body.addView(spaceV(4));
+                body.addView(makeText(
+                        "Manage weekly opponents, kickoff times, 🍊 Halftime Snack Families & ⛓ Chain-Gang Volunteers — load any week onto the Scoreboard in 1 tap or export an official .ics to Google Calendar!",
+                        11.5f, theme.textSecondary, false));
+                body.addView(spaceV(10));
+
+                // Top Action Strip: Export .ics + Group Chat Text + Add Week
+                LinearLayout topActions = new LinearLayout(MainActivity.this);
+                topActions.setOrientation(LinearLayout.HORIZONTAL);
+                topActions.addView(makePillButton(
+                        "📅 Export .ics Calendar",
+                        GOLD_BANNER_BG,
+                        GOLD_BANNER_FG,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                try {
+                                    soundEngine.triggerTick();
+                                    Wave5BroadcastSuite.exportSeasonScheduleIcsAndShare(
+                                            MainActivity.this, myTeam, lvl.fullName, schedule);
+                                } catch (Exception e) {
+                                    toast("Could not export .ics file: " + e.getMessage());
+                                }
+                            }
+                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                topActions.addView(spaceH(8));
+                topActions.addView(makePillButton(
+                        "📋 Share Duty Text",
+                        theme.secondaryContainer,
+                        theme.onSecondaryContainer,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                String text = Wave5BroadcastSuite.buildGroupChatDutyRosterText(myTeam, schedule);
+                                Intent send = new Intent(Intent.ACTION_SEND);
+                                send.setType("text/plain");
+                                send.putExtra(Intent.EXTRA_TEXT, text);
+                                startActivity(Intent.createChooser(send, "Share Parent Group-Chat Duty Roster"));
+                            }
+                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                body.addView(topActions);
+                body.addView(spaceV(8));
+
+                body.addView(makePillButton(
+                        showAddForm[0] ? "▴ Hide Add Week Form" : "+ Add Game Week & Family Duties",
+                        theme.primaryContainer,
+                        theme.onPrimaryContainer,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                showAddForm[0] = !showAddForm[0];
+                                soundEngine.triggerTick();
+                                renderSched[0].run();
+                            }
+                        }));
+                body.addView(spaceV(10));
+
+                if (showAddForm[0]) {
+                    LinearLayout addBox = makeGlassCard(theme.glassTileBg);
+                    addBox.addView(makeText("Add Scheduled Matchup & Sideline Volunteers", 13.5f, GOLD_BANNER_BG, true));
+                    addBox.addView(spaceV(6));
+
+                    final EditText etOpp = makeInput("Opponent Name (or tap a BAYFL Club below)");
+                    if (!bayflClubs.isEmpty()) {
+                        HorizontalScrollView clubScroll = new HorizontalScrollView(MainActivity.this);
+                        clubScroll.setHorizontalScrollBarEnabled(false);
+                        LinearLayout clubRow = new LinearLayout(MainActivity.this);
+                        clubRow.setOrientation(LinearLayout.HORIZONTAL);
+                        for (final BayflLeagueManager.BayflClub club : bayflClubs) {
+                            clubRow.addView(makeTopChip(
+                                    club.displayName(),
+                                    theme.glassCardBg,
+                                    theme.textPrimary,
+                                    new View.OnClickListener() {
+                                        @Override
+                                        public void onClick(View v) {
+                                            etOpp.setText(club.displayName());
+                                            formColorHex[0] = club.primaryHex;
+                                            soundEngine.triggerTick();
+                                        }
+                                    }));
+                            clubRow.addView(spaceH(6));
+                        }
+                        clubScroll.addView(clubRow);
+                        addBox.addView(clubScroll);
+                        addBox.addView(spaceV(6));
+                    }
+                    addBox.addView(etOpp);
+                    addBox.addView(spaceV(6));
+
+                    final EditText etDate = makeInput("Date YYYY-MM-DD (e.g. 2026-09-26)");
+                    etDate.setText("2026-09-26");
+                    final EditText etTime = makeInput("Kickoff HH:mm (e.g. 10:00)");
+                    etTime.setText("10:00");
+                    LinearLayout dtRow = new LinearLayout(MainActivity.this);
+                    dtRow.setOrientation(LinearLayout.HORIZONTAL);
+                    dtRow.addView(etDate, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f));
+                    dtRow.addView(spaceH(8));
+                    dtRow.addView(etTime, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f));
+                    addBox.addView(dtRow);
+                    addBox.addView(spaceV(6));
+
+                    LinearLayout haRow = new LinearLayout(MainActivity.this);
+                    haRow.setOrientation(LinearLayout.HORIZONTAL);
+                    haRow.addView(makeTopChip(
+                            formIsHome[0] ? "✓ Home Game (vs)" : "Home Game (vs)",
+                            formIsHome[0] ? theme.primary : theme.glassCardBg,
+                            formIsHome[0] ? theme.onPrimary : theme.textPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    formIsHome[0] = true;
+                                    renderSched[0].run();
+                                }
+                            }));
+                    haRow.addView(spaceH(8));
+                    haRow.addView(makeTopChip(
+                            !formIsHome[0] ? "✓ Away Game (@)" : "Away Game (@)",
+                            !formIsHome[0] ? theme.primary : theme.glassCardBg,
+                            !formIsHome[0] ? theme.onPrimary : theme.textPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    formIsHome[0] = false;
+                                    renderSched[0].run();
+                                }
+                            }));
+                    addBox.addView(haRow);
+                    addBox.addView(spaceV(6));
+
+                    final EditText etField = makeInput("Stadium / Turf Field Location");
+                    etField.setText(formIsHome[0] ? "Home Stadium Turf" : "Away Youth Turf Field");
+                    final EditText etSnacks = makeInput("🍊 Halftime Snack Family (e.g. Rivera Family)");
+                    final EditText etChains = makeInput("⛓ Chain-Gang Crew (e.g. Dad + Uncle Rob)");
+                    final EditText etNote = makeInput("🚗 Arrival / Jersey Note (e.g. Warmups 9:15 AM)");
+
+                    addBox.addView(etField);
+                    addBox.addView(spaceV(6));
+                    addBox.addView(etSnacks);
+                    addBox.addView(spaceV(6));
+                    addBox.addView(etChains);
+                    addBox.addView(spaceV(6));
+                    addBox.addView(etNote);
+                    addBox.addView(spaceV(8));
+
+                    addBox.addView(makePillButton("Save Week to Season Schedule", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    String opp = etOpp.getText().toString().trim();
+                                    if (opp.isEmpty()) {
+                                        toast("Enter an opponent team name first.");
+                                        return;
+                                    }
+                                    int nextWk = schedule.size() + 1;
+                                    schedule.add(new Wave5BroadcastSuite.ScheduleWeekEntry(
+                                            nextWk,
+                                            etDate.getText().toString(),
+                                            etTime.getText().toString(),
+                                            opp,
+                                            formColorHex[0],
+                                            formIsHome[0],
+                                            etField.getText().toString(),
+                                            etSnacks.getText().toString(),
+                                            etChains.getText().toString(),
+                                            etNote.getText().toString()));
+                                    Wave5BroadcastSuite.saveSeasonSchedule(MainActivity.this, schedule);
+                                    showAddForm[0] = false;
+                                    soundEngine.triggerTick();
+                                    toast("Added Week " + nextWk + " vs " + opp + "!");
+                                    renderSched[0].run();
+                                }
+                            }));
+                    body.addView(addBox);
+                    body.addView(spaceV(10));
+                }
+
+                // Weekly Cards List
+                for (int i = 0; i < schedule.size(); i++) {
+                    final int idx = i;
+                    final Wave5BroadcastSuite.ScheduleWeekEntry wk = schedule.get(i);
+                    LinearLayout wkCard = makeGlassCard(theme.glassTileBg);
+
+                    LinearLayout wkHdr = new LinearLayout(MainActivity.this);
+                    wkHdr.setOrientation(LinearLayout.HORIZONTAL);
+                    wkHdr.setGravity(Gravity.CENTER_VERTICAL);
+                    wkHdr.addView(makeText(
+                            "WEEK " + wk.weekNumber + "  •  " + wk.dateIso + " @ " + wk.kickoffTime,
+                            12f,
+                            GOLD_BANNER_BG,
+                            true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    wkHdr.addView(makeTopChip("✕", theme.errorContainer, theme.onErrorContainer,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    schedule.remove(idx);
+                                    for (int j = 0; j < schedule.size(); j++) {
+                                        schedule.get(j).weekNumber = j + 1;
+                                    }
+                                    Wave5BroadcastSuite.saveSeasonSchedule(MainActivity.this, schedule);
+                                    soundEngine.triggerTick();
+                                    renderSched[0].run();
+                                }
+                            }));
+                    wkCard.addView(wkHdr);
+                    wkCard.addView(spaceV(3));
+
+                    String matchupTitle = wk.isHome
+                            ? (myTeam + " vs " + wk.opponentName)
+                            : (myTeam + " @ " + wk.opponentName);
+                    wkCard.addView(makeText(matchupTitle, 16f, theme.textPrimary, true));
+                    wkCard.addView(makeText("📍 " + wk.fieldLocation, 12f, theme.textSecondary, false));
+
+                    if (!wk.snackFamily.isEmpty() || !wk.chainGangCrew.isEmpty() || !wk.carpoolNote.isEmpty()) {
+                        wkCard.addView(spaceV(6));
+                        StringBuilder duties = new StringBuilder();
+                        if (!wk.snackFamily.isEmpty()) duties.append("🍊 Snacks: ").append(wk.snackFamily);
+                        if (!wk.chainGangCrew.isEmpty()) {
+                            if (duties.length() > 0) duties.append("\n");
+                            duties.append("⛓ Chains: ").append(wk.chainGangCrew);
+                        }
+                        if (!wk.carpoolNote.isEmpty()) {
+                            if (duties.length() > 0) duties.append("\n");
+                            duties.append("🚗 Note: ").append(wk.carpoolNote);
+                        }
+                        wkCard.addView(makeText(duties.toString(), 12f, theme.textPrimary, false));
+                    }
+                    wkCard.addView(spaceV(8));
+
+                    wkCard.addView(makePillButton(
+                            "▶ Load Week " + wk.weekNumber + " Onto Live Scoreboard",
+                            theme.primary,
+                            theme.onPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    pushUndo();
+                                    stopClocks();
+                                    String keepMyTeam = myTeam;
+                                    String keepMyColor = game.homeColorHex;
+                                    if (wk.isHome) {
+                                        game.homeName = keepMyTeam;
+                                        game.homeColorHex = keepMyColor;
+                                        game.awayName = wk.opponentName;
+                                        game.awayColorHex = wk.opponentColorHex;
+                                        game.awayLogoUrl = "";
+                                    } else {
+                                        game.awayName = keepMyTeam;
+                                        game.awayColorHex = keepMyColor;
+                                        game.homeName = wk.opponentName;
+                                        game.homeColorHex = wk.opponentColorHex;
+                                        game.homeLogoUrl = "";
+                                    }
+                                    game.title = "Week " + wk.weekNumber + " • " + wk.fieldLocation;
+                                    dbHelper.saveActiveDraft(game);
+                                    syncLockScreenAndBleacherCast();
+                                    soundEngine.playEvent("whistle");
+                                    dlg.dismiss();
+                                    activeTab = "scoreboard";
+                                    renderAllChromeAndContent();
+                                    toast("Loaded Week " + wk.weekNumber + ": " + game.awayName + " at " + game.homeName + "!");
+                                }
+                            }));
+                    body.addView(wkCard);
+                    body.addView(spaceV(8));
+                }
+            }
+        };
+        renderSched[0].run();
+        dlg.show();
+    }
 }
+
 

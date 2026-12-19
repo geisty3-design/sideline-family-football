@@ -625,6 +625,241 @@ public final class SidelineSafetyAndCastManager {
         });
     }
 
+    // --- Wave 5 Pillar 1: Multi-Phone "2-Parent Sideline Crew" Co-Op Sync ---
+    private static final String KEY_CREW_CODE = "sideline_crew_coop_code";
+    private static final String KEY_CREW_ENABLED = "sideline_crew_coop_enabled";
+    private static final String KEY_CREW_ROLE = "sideline_crew_coop_role"; // "spotter" | "clock" | "all"
+    private static final String KEY_CREW_NAME = "sideline_crew_coop_name";
+    private static final String KEY_CREW_CLIENT_ID = "sideline_crew_client_id";
+
+    public interface CrewRemoteUpdateListener {
+        void onRemoteCrewState(
+                GameState mergedGame,
+                boolean remoteClockRunning,
+                String lastRole,
+                String crewRosterLabel);
+    }
+
+    private volatile int lastAppliedCrewSeq = 0;
+    private volatile boolean crewPushInFlight = false;
+    private volatile boolean crewPollInFlight = false;
+    private volatile String pendingCrewPushJson = null;
+    private volatile boolean pendingCrewClockRunning = false;
+    private volatile String latestCrewRosterSummary = "";
+
+    public String getCrewClientId() {
+        String cid = prefs.getString(KEY_CREW_CLIENT_ID, "");
+        if (cid == null || cid.length() < 8) {
+            cid = "px_" + (100000 + new Random().nextInt(900000));
+            prefs.edit().putString(KEY_CREW_CLIENT_ID, cid).apply();
+        }
+        return cid;
+    }
+
+    public String getCrewCode() {
+        String code = prefs.getString(KEY_CREW_CODE, "");
+        if (code == null || !code.matches("[A-Z0-9]{4,10}")) {
+            return regenerateCrewCode();
+        }
+        return code;
+    }
+
+    public String regenerateCrewCode() {
+        String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        Random rng = new Random();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 6; i++) {
+            sb.append(alphabet.charAt(rng.nextInt(alphabet.length())));
+        }
+        String code = sb.toString();
+        prefs.edit().putString(KEY_CREW_CODE, code).apply();
+        lastAppliedCrewSeq = 0;
+        latestCrewRosterSummary = "";
+        return code;
+    }
+
+    public boolean setCrewCode(String raw) {
+        if (raw == null) return false;
+        String clean = raw.trim().toUpperCase(Locale.US).replaceAll("[^A-Z0-9]", "");
+        if (clean.length() < 4 || clean.length() > 10) return false;
+        prefs.edit().putString(KEY_CREW_CODE, clean).apply();
+        lastAppliedCrewSeq = 0;
+        return true;
+    }
+
+    public String getCrewRole() {
+        String r = prefs.getString(KEY_CREW_ROLE, "spotter");
+        if (!"spotter".equals(r) && !"clock".equals(r) && !"all".equals(r)) {
+            return "spotter";
+        }
+        return r;
+    }
+
+    public void setCrewRole(String role) {
+        String clean = ("clock".equals(role) || "all".equals(role)) ? role : "spotter";
+        prefs.edit().putString(KEY_CREW_ROLE, clean).apply();
+    }
+
+    public String getCrewMemberName() {
+        String n = prefs.getString(KEY_CREW_NAME, "");
+        return (n == null || n.trim().isEmpty()) ? "Parent 1" : n.trim();
+    }
+
+    public void setCrewMemberName(String name) {
+        String clean = (name == null || name.trim().isEmpty()) ? "Parent 1" : name.trim();
+        if (clean.length() > 22) clean = clean.substring(0, 22);
+        prefs.edit().putString(KEY_CREW_NAME, clean).apply();
+    }
+
+    public boolean isCrewCoOpEnabled() {
+        return prefs.getBoolean(KEY_CREW_ENABLED, false);
+    }
+
+    public void setCrewCoOpEnabled(boolean enabled, GameState currentState, boolean clockRunning) {
+        prefs.edit().putBoolean(KEY_CREW_ENABLED, enabled).apply();
+        if (enabled && currentState != null) {
+            pushCrewCoOpStateAsync(currentState, clockRunning);
+        }
+    }
+
+    public String getLatestCrewRosterSummary() {
+        return latestCrewRosterSummary;
+    }
+
+    public void pushCrewCoOpStateAsync(GameState g, boolean clockRunning) {
+        if (!isCrewCoOpEnabled() || g == null) return;
+        pendingCrewPushJson = g.toJsonString();
+        pendingCrewClockRunning = clockRunning;
+        flushPendingCrewPush();
+    }
+
+    private void flushPendingCrewPush() {
+        if (!isCrewCoOpEnabled() || crewPushInFlight) return;
+        final String jsonStr = pendingCrewPushJson;
+        if (jsonStr == null || jsonStr.isEmpty()) return;
+        final boolean running = pendingCrewClockRunning;
+        pendingCrewPushJson = null;
+        crewPushInFlight = true;
+
+        final String code = getCrewCode();
+        final String cid = getCrewClientId();
+        final String memberName = getCrewMemberName();
+        final String role = getCrewRole();
+
+        ioPool.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    JSONObject body = new JSONObject();
+                    body.put("code", code);
+                    body.put("clientId", cid);
+                    body.put("memberName", memberName);
+                    body.put("role", role);
+                    body.put("clockRunning", running);
+                    body.put("gameState", new JSONObject(jsonStr));
+
+                    URL url = new URL(CLOUD_BASE_URL + "/api/crew-sync");
+                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setConnectTimeout(4500);
+                    conn.setReadTimeout(4500);
+                    conn.setDoOutput(true);
+                    conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                    byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(bytes);
+                    }
+                    int status = conn.getResponseCode();
+                    if (status >= 200 && status < 300) {
+                        StringBuilder sb = new StringBuilder();
+                        try (BufferedReader br = new BufferedReader(
+                                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = br.readLine()) != null) sb.append(line);
+                        }
+                        JSONObject resp = new JSONObject(sb.toString());
+                        int seq = resp.optInt("seq", 0);
+                        if (seq > lastAppliedCrewSeq) lastAppliedCrewSeq = seq;
+                        latestCrewRosterSummary = parseCrewMembersSummary(resp.optJSONArray("members"));
+                    }
+                    conn.disconnect();
+                } catch (Exception ignored) {
+                } finally {
+                    crewPushInFlight = false;
+                    if (pendingCrewPushJson != null) {
+                        mainHandler.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                flushPendingCrewPush();
+                            }
+                        });
+                    }
+                }
+            }
+        });
+    }
+
+    public void pollCrewCoOpOnceAsync(final CrewRemoteUpdateListener listener) {
+        if (!isCrewCoOpEnabled() || crewPollInFlight || crewPushInFlight) return;
+        crewPollInFlight = true;
+        final String code = getCrewCode();
+        final String cid = getCrewClientId();
+        final String name = getCrewMemberName();
+        final String myRole = getCrewRole();
+
+        ioPool.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String q = CLOUD_BASE_URL + "/api/crew-sync?code="
+                            + URLEncoder.encode(code, "UTF-8")
+                            + "&clientId=" + URLEncoder.encode(cid, "UTF-8")
+                            + "&memberName=" + URLEncoder.encode(name, "UTF-8")
+                            + "&role=" + URLEncoder.encode(myRole, "UTF-8");
+                    JSONObject resp = httpGetJson(q, 4500);
+                    final int seq = resp.optInt("seq", 0);
+                    final String lastCid = resp.optString("lastClientId", "");
+                    final String lastRole = resp.optString("lastRole", "all");
+                    final boolean remoteClock = resp.optBoolean("clockRunning", false);
+                    final String summary = parseCrewMembersSummary(resp.optJSONArray("members"));
+                    latestCrewRosterSummary = summary;
+                    JSONObject gsObj = resp.optJSONObject("gameState");
+                    if (gsObj != null && seq > lastAppliedCrewSeq) {
+                        lastAppliedCrewSeq = seq;
+                        if (!cid.equals(lastCid)) {
+                            final GameState parsed = GameState.fromJsonString(gsObj.toString());
+                            mainHandler.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (listener != null) {
+                                        listener.onRemoteCrewState(parsed, remoteClock, lastRole, summary);
+                                    }
+                                }
+                            });
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    crewPollInFlight = false;
+                }
+            }
+        });
+    }
+
+    private static String parseCrewMembersSummary(JSONArray arr) {
+        if (arr == null || arr.length() == 0) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject m = arr.optJSONObject(i);
+            if (m == null) continue;
+            if (sb.length() > 0) sb.append("  •  ");
+            String r = m.optString("role", "all");
+            String roleShort = "clock".equals(r) ? "Clocks" : ("spotter".equals(r) ? "Spotter" : "Co-Op");
+            sb.append(m.optString("name", "Parent")).append(" (").append(roleShort).append(")");
+        }
+        return sb.toString();
+    }
+
     private static JSONObject httpGetJson(String urlStr, int timeoutMs) throws Exception {
         URL url = new URL(urlStr);
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();

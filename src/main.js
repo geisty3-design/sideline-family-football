@@ -83,6 +83,21 @@ import {
   exportWebTradingCardPng,
   renderWebWinProbSvg,
 } from './wave4Suite.js';
+import {
+  appendWebSprayEvent,
+  buildWebGroupChatDutyText,
+  clearWebSprayEventsForSide,
+  computeWebSpraySummary,
+  defaultYardsForWebZone,
+  downloadWebSeasonIcs,
+  drawWebSprayRadarCanvas,
+  drawWebStoryReelFrame,
+  exportWebSprayRadarPng,
+  loadWebSeasonSchedule,
+  recordWebGameStoryVideo,
+  saveWebSeasonSchedule,
+  zoneTitleWeb,
+} from './wave5Suite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -3351,6 +3366,7 @@ function renderAll() {
   renderSavedGamesView();
   renderRulesGuide();
   scheduleWebWatchSyncPush();
+  scheduleWebCrewCoOpPush();
 }
 
 // --- View Switching ---
@@ -6393,8 +6409,8 @@ function openWebPaAndWatchModal() {
           ${webWatchSyncEnabled ? '✓ Watch 4 Live Sync: ON' : 'Enable Watch 4 Live Sync'}
         </button>
         <button type="button" id="btn-new-watch4-pin" class="secondary-btn">New PIN</button>
-        <a href="/downloads/SidelineFamily-PixelWatch4.apk?v=3.9" download="SidelineFamily-PixelWatch4.apk" class="primary-btn" style="text-decoration:none;">
-          ⬇ Download Watch 4 APK (v3.9)
+        <a href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.0" download="SidelineFamily-PixelWatch4.apk" class="primary-btn" style="text-decoration:none;">
+          ⬇ Download Watch 4 APK (v4.0)
         </a>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">
@@ -7029,12 +7045,730 @@ function initWave4ProSuite() {
   }
 }
 
+// ============================================================================
+// WAVE 5 ESPN BROADCAST TRUCK & LEAGUE COMMISSIONER SUITE (v4.0.0)
+// 1. Multi-Phone "2-Parent Sideline Crew" Co-Op Sync (/api/crew-sync)
+// 2. Interactive 9-Zone Pass & Rush Tendency Spray Radar + 1200×900 Scouting PNG
+// 3. Vertical 9:16 "60-Second Game Story" Auto-Recap Video Generator
+// 4. Multi-Week Season Schedule, Snack & Chain-Gang Roster + .ics Calendar Export
+// ============================================================================
+
+let webCrewEnabled = false;
+let webCrewCode = (() => {
+  try {
+    const saved = localStorage.getItem('sideline_crew_code');
+    if (saved && /^[A-Z0-9]{4,10}$/.test(saved)) return saved;
+  } catch {
+    // Ignored
+  }
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 6; i++) out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return out;
+})();
+let webCrewRole = (() => {
+  try {
+    const r = localStorage.getItem('sideline_crew_role');
+    if (r === 'spotter' || r === 'clock' || r === 'all') return r;
+  } catch {
+    // Ignored
+  }
+  return 'spotter';
+})();
+let webCrewName = (() => {
+  try {
+    return localStorage.getItem('sideline_crew_name') || 'Parent 1';
+  } catch {
+    return 'Parent 1';
+  }
+})();
+const webCrewClientId = (() => {
+  try {
+    let cid = localStorage.getItem('sideline_crew_cid');
+    if (!cid || cid.length < 8) {
+      cid = `wb_${Math.floor(100000 + Math.random() * 900000)}`;
+      localStorage.setItem('sideline_crew_cid', cid);
+    }
+    return cid;
+  } catch {
+    return `wb_${Math.floor(100000 + Math.random() * 900000)}`;
+  }
+})();
+let webCrewLastSeq = 0;
+let webCrewApplyingRemote = false;
+let webCrewPollTimer = null;
+let webCrewPushTimer = null;
+let webCrewMembersSummary = '';
+let stopActiveStoryReel = null;
+
+function formatCrewMembersList(members) {
+  if (!Array.isArray(members) || members.length === 0) return '';
+  return members
+    .map((m) => {
+      const r = m.role === 'clock' ? 'Clocks' : m.role === 'spotter' ? 'Spotter' : 'Co-Op';
+      return `${m.name || 'Parent'} (${r})`;
+    })
+    .join(' • ');
+}
+
+function scheduleWebCrewCoOpPush() {
+  if (!webCrewEnabled || webCrewApplyingRemote || isSpectatorReadOnly) return;
+  if (webCrewPushTimer) clearTimeout(webCrewPushTimer);
+  webCrewPushTimer = setTimeout(async () => {
+    try {
+      const resp = await fetch('/api/crew-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: webCrewCode,
+          clientId: webCrewClientId,
+          memberName: webCrewName,
+          role: webCrewRole,
+          clockRunning: Boolean(clockInterval),
+          gameState: game,
+        }),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.seq > webCrewLastSeq) webCrewLastSeq = data.seq;
+        webCrewMembersSummary = formatCrewMembersList(data.members);
+      }
+    } catch {
+      // Ignored offline
+    }
+  }, 200);
+}
+
+function setWebCrewCoOpState(enabled, customCode = null) {
+  if (customCode) {
+    const clean = String(customCode).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clean.length >= 4 && clean.length <= 10) {
+      webCrewCode = clean;
+      webCrewLastSeq = 0;
+      try {
+        localStorage.setItem('sideline_crew_code', webCrewCode);
+      } catch {
+        // Ignored
+      }
+    }
+  }
+  webCrewEnabled = Boolean(enabled);
+  if (webCrewPollTimer) {
+    clearInterval(webCrewPollTimer);
+    webCrewPollTimer = null;
+  }
+  if (webCrewEnabled) {
+    scheduleWebCrewCoOpPush();
+    webCrewPollTimer = setInterval(async () => {
+      try {
+        const qs = new URLSearchParams({
+          code: webCrewCode,
+          clientId: webCrewClientId,
+          memberName: webCrewName,
+          role: webCrewRole,
+        });
+        const resp = await fetch(`/api/crew-sync?${qs.toString()}`);
+        if (!resp.ok) return;
+        const data = await resp.json();
+        webCrewMembersSummary = formatCrewMembersList(data.members);
+        if (data.seq > webCrewLastSeq && data.gameState) {
+          webCrewLastSeq = data.seq;
+          if (data.lastClientId !== webCrewClientId) {
+            const prevAway = game.awayScore;
+            const prevHome = game.homeScore;
+            webCrewApplyingRemote = true;
+            try {
+              const g = data.gameState;
+              game.title = clampString(g.title || game.title, 100, game.title);
+              game.levelId = getLevelById(g.levelId || game.levelId).id;
+              game.status = g.status || 'live';
+              game.awayName = clampString(g.awayName || game.awayName, 40, 'Away');
+              game.awayColor = sanitizeHexColor(g.awayColor || g.awayColorHex, game.awayColor);
+              game.awayScore = Number(g.awayScore ?? game.awayScore);
+              game.awayTimeouts = Number(g.awayTimeouts ?? game.awayTimeouts);
+              game.homeName = clampString(g.homeName || game.homeName, 40, 'Home');
+              game.homeColor = sanitizeHexColor(g.homeColor || g.homeColorHex, game.homeColor);
+              game.homeScore = Number(g.homeScore ?? game.homeScore);
+              game.homeTimeouts = Number(g.homeTimeouts ?? game.homeTimeouts);
+              game.period = Number(g.period ?? game.period);
+              game.totalPeriods = Number(g.totalPeriods ?? game.totalPeriods);
+              game.periodMinutes = Number(g.periodMinutes ?? game.periodMinutes);
+              if (!(webCrewRole === 'clock' && data.lastRole === 'spotter' && clockInterval)) {
+                game.clockSeconds = Number(g.clockSeconds ?? game.clockSeconds);
+              }
+              game.possession = g.possession === 'home' ? 'home' : 'away';
+              scoringTargetSide = game.possession;
+              game.down = Number(g.down ?? game.down);
+              game.yardsToGo = Number(g.yardsToGo ?? game.yardsToGo);
+              game.ballOn = Number(g.ballOn ?? game.ballOn);
+              game.fieldLength = Number(g.fieldLength ?? game.fieldLength);
+              if (Array.isArray(g.awayPeriodScores || g.awayPeriods)) {
+                game.awayPeriodScores = [...(g.awayPeriodScores || g.awayPeriods)];
+              }
+              if (Array.isArray(g.homePeriodScores || g.homePeriods)) {
+                game.homePeriodScores = [...(g.homePeriodScores || g.homePeriods)];
+              }
+              if (Array.isArray(g.plays)) game.plays = g.plays;
+              if (g.playerSnaps && typeof g.playerSnaps === 'object') {
+                game.playerSnaps = { ...g.playerSnaps };
+              }
+
+              if (data.lastRole !== 'spotter') {
+                if (data.clockRunning && !clockInterval && game.clockSeconds > 0 && game.status !== 'final') {
+                  toggleClock();
+                } else if (!data.clockRunning && clockInterval) {
+                  stopClock();
+                }
+              }
+              if (game.awayScore > prevAway || game.homeScore > prevHome) {
+                playToneSequence('td');
+              }
+              renderAll();
+              scheduleCloudAutoSync();
+            } finally {
+              webCrewApplyingRemote = false;
+            }
+          }
+        }
+      } catch {
+        // Ignored
+      }
+    }, 2200);
+  }
+}
+
+function openWebCrewCoOpModal() {
+  $('modal-toolbox')?.classList.add('hidden');
+  cleanupActiveWebHighlightSession();
+  const body = openOverachieverModal(
+    '👥 2-Parent Sideline Crew Co-Op',
+    'Pair two phones to the same live game with conflict-free Role Split: one parent spots Touchdowns, Yardage & Kids while the other runs Clocks, Quarters & Timeouts!'
+  );
+  if (!body) return;
+
+  const renderCrewUi = () => {
+    const statusText = webCrewEnabled
+      ? webCrewMembersSummary
+        ? `🟢 Connected Crew: ${webCrewMembersSummary}`
+        : `🟢 Co-Op Live as ${webCrewName} — waiting for partner phone to join ${webCrewCode}`
+      : '⚪ Co-Op Paused — pick your role below and click Enable 2-Parent Co-Op.';
+
+    body.innerHTML = `
+      <div class="saved-item-card">
+        <div style="font-family:var(--font-mono);font-size:1.5rem;font-weight:800;color:#FCC934;background:#101720;padding:0.6rem 1rem;border-radius:16px;text-align:center;">
+          CREW CODE: ${escapeXml(webCrewCode)}
+        </div>
+        <p class="panel-caption" style="margin-top:8px;"><strong>${escapeXml(statusText)}</strong></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" id="btn-crew-toggle" class="${webCrewEnabled ? 'primary-btn' : 'secondary-btn'}">
+            ${webCrewEnabled ? '✓ Crew Co-Op: ON' : 'Enable 2-Parent Co-Op'}
+          </button>
+          <button type="button" id="btn-crew-copy-invite" class="secondary-btn">📋 Copy Crew Invite</button>
+          <button type="button" id="btn-crew-new-code" class="secondary-btn">New Code</button>
+        </div>
+      </div>
+
+      <div class="saved-item-card">
+        <strong>1. Choose Your Sideline Role</strong>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+          ${[
+            ['spotter', '🎯 Play & Score Spotter', 'Owns Touchdowns, PATs, Yardage, Downs & Athlete Snaps'],
+            ['clock', '⏱ Clock & Period Operator', 'Owns Game Clock, Quarters/Halves & Team Timeouts'],
+            ['all', '⚡ Full Co-Captain', 'Syncs both Plays & Clocks together'],
+          ]
+            .map(
+              ([id, title, desc]) => `
+              <button type="button" data-crew-role="${id}" class="${webCrewRole === id ? 'primary-btn' : 'secondary-btn'}" style="text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;padding:10px 14px;">
+                <strong>${webCrewRole === id ? '✓ ' : ''}${escapeXml(title)}</strong>
+                <span style="font-size:0.78rem;opacity:0.86;">${escapeXml(desc)}</span>
+              </button>`
+            )
+            .join('')}
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;">
+          <input id="inp-crew-member-name" type="text" maxlength="22" value="${escapeXml(webCrewName)}" placeholder="Your Name (e.g. Dad, Mom, Coach)" class="quick-player-input" style="flex:1;min-width:170px;" />
+          <button type="button" id="btn-crew-save-name" class="secondary-btn">Save Name</button>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">
+          <input id="inp-crew-join-code" type="text" maxlength="10" placeholder="Enter Partner's 6-Char Crew Code" class="quick-player-input" style="flex:1;min-width:170px;text-transform:uppercase;" />
+          <button type="button" id="btn-crew-join" class="primary-btn">Join Crew</button>
+        </div>
+      </div>
+    `;
+
+    body.querySelector('#btn-crew-toggle')?.addEventListener('click', () => {
+      setWebCrewCoOpState(!webCrewEnabled);
+      renderCrewUi();
+    });
+    body.querySelector('#btn-crew-new-code')?.addEventListener('click', () => {
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let next = '';
+      for (let i = 0; i < 6; i++) next += alphabet[Math.floor(Math.random() * alphabet.length)];
+      setWebCrewCoOpState(webCrewEnabled, next);
+      renderCrewUi();
+    });
+    body.querySelector('#btn-crew-copy-invite')?.addEventListener('click', async () => {
+      const txt = `🏈 Join my Sideline Family 2-Parent Co-Op Crew!\nMatchup: ${game.awayName} vs ${game.homeName}\nCrew Code: ${webCrewCode}\nOpen Sideline Family → Toolbox → 2-Parent Crew Co-Op and enter ${webCrewCode}!`;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showAlert(`Copied Crew Code ${webCrewCode} invite to clipboard!`);
+      } catch {
+        showAlert(txt);
+      }
+    });
+    body.querySelectorAll('[data-crew-role]').forEach((b) => {
+      b.addEventListener('click', () => {
+        webCrewRole = b.getAttribute('data-crew-role') || 'spotter';
+        try {
+          localStorage.setItem('sideline_crew_role', webCrewRole);
+        } catch {
+          // Ignored
+        }
+        if (webCrewEnabled) scheduleWebCrewCoOpPush();
+        renderCrewUi();
+      });
+    });
+    body.querySelector('#btn-crew-save-name')?.addEventListener('click', () => {
+      webCrewName = body.querySelector('#inp-crew-member-name').value.trim() || 'Parent 1';
+      try {
+        localStorage.setItem('sideline_crew_name', webCrewName);
+      } catch {
+        // Ignored
+      }
+      if (webCrewEnabled) scheduleWebCrewCoOpPush();
+      renderCrewUi();
+    });
+    body.querySelector('#btn-crew-join')?.addEventListener('click', () => {
+      const raw = body.querySelector('#inp-crew-join-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (raw.length < 4) {
+        showAlert('Enter a valid 4–10 character Crew Code.');
+        return;
+      }
+      setWebCrewCoOpState(true, raw);
+      showAlert(`Joined Sideline Crew ${webCrewCode}!`);
+      renderCrewUi();
+    });
+  };
+
+  renderCrewUi();
+}
+
+function openWebSprayRadarModal() {
+  $('modal-toolbox')?.classList.add('hidden');
+  cleanupActiveWebHighlightSession();
+  const body = openOverachieverModal(
+    '🎯 Pass & Rush Tendency Spray Radar',
+    'Tap any of the 9 Next-Gen turf zones to chart pass completions, incompletions, runs & TDs — or download a 1200×900 Halftime Scouting PNG!'
+  );
+  if (!body) return;
+
+  let side = scoringTargetSide;
+  let filterMode = 'all';
+  let tapKind = 'pass_comp';
+  let alsoLogScoreboard = false;
+
+  const renderRadarUi = () => {
+    const teamName = side === 'home' ? game.homeName : game.awayName;
+    const summary = computeWebSpraySummary(game, side, filterMode);
+
+    body.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button type="button" id="btn-sr-away" class="${side === 'away' ? 'primary-btn' : 'secondary-btn'}">${escapeXml(game.awayName)}</button>
+        <button type="button" id="btn-sr-home" class="${side === 'home' ? 'primary-btn' : 'secondary-btn'}">${escapeXml(game.homeName)}</button>
+        <span style="opacity:0.4;">|</span>
+        ${[
+          ['all', 'All Plays'],
+          ['pass', 'Pass Only'],
+          ['rush', 'Rush Only'],
+        ]
+          .map(
+            ([fId, fLbl]) =>
+              `<button type="button" data-sr-filter="${fId}" class="${filterMode === fId ? 'primary-btn' : 'secondary-btn'}" style="padding:5px 10px;font-size:0.8rem;">${fLbl}</button>`
+          )
+          .join('')}
+      </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+        ${[
+          ['pass_comp', '✓ Pass Comp'],
+          ['rush', '🏃 Rush Gain'],
+          ['pass_inc', '✕ Incomplete'],
+          ['pass_td', '🏈 Pass TD'],
+          ['rush_td', '🏈 Rush TD'],
+        ]
+          .map(
+            ([kId, kLbl]) =>
+              `<button type="button" data-sr-kind="${kId}" class="${tapKind === kId ? 'primary-btn' : 'secondary-btn'}" style="padding:5px 10px;font-size:0.8rem;">${kLbl}</button>`
+          )
+          .join('')}
+      </div>
+
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-top:4px;cursor:pointer;">
+        <input id="chk-sr-sync-board" type="checkbox" ${alsoLogScoreboard ? 'checked' : ''} />
+        <span>Also log tapped zone play to live Scoreboard &amp; Field</span>
+      </label>
+
+      <div class="saved-item-card" style="padding:10px;">
+        <canvas id="web-spray-radar-canvas" width="760" height="520" style="width:100%;max-width:680px;height:auto;border-radius:18px;cursor:pointer;display:block;margin:0 auto;"></canvas>
+      </div>
+
+      <div class="saved-item-card">
+        <strong>${escapeXml(summary.scoutingInsight)}</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <button type="button" id="btn-sr-export-png" class="primary-btn">🖼 Download 1200×900 Scouting Radar PNG</button>
+          <button type="button" id="btn-sr-clear" class="secondary-btn">Clear Chart</button>
+        </div>
+      </div>
+    `;
+
+    const cv = body.querySelector('#web-spray-radar-canvas');
+    drawWebSprayRadarCanvas(cv.getContext('2d'), cv.width, cv.height, summary, teamName);
+
+    cv.addEventListener('click', (ev) => {
+      const r = cv.getBoundingClientRect();
+      const x = ((ev.clientX - r.left) / r.width) * cv.width;
+      const y = ((ev.clientY - r.top) / r.height) * cv.height;
+      const padX = cv.width * 0.045;
+      const top = cv.height * 0.12;
+      const bot = cv.height * 0.86;
+      if (x < padX || x > cv.width - padX || y < top || y > bot) return;
+      const col = Math.min(2, Math.max(0, Math.floor(((x - padX) / (cv.width - 2 * padX)) * 3)));
+      const row = Math.min(2, Math.max(0, Math.floor(((y - top) / (bot - top)) * 3)));
+      const zIdx = row * 3 + col;
+      const yds = defaultYardsForWebZone(zIdx, tapKind);
+      appendWebSprayEvent({ side, zoneIndex: zIdx, kind: tapKind, yards: yds });
+      const zName = zoneTitleWeb(zIdx);
+
+      if (alsoLogScoreboard && !isSpectatorReadOnly) {
+        scoringTargetSide = side;
+        if (tapKind === 'pass_td' || tapKind === 'rush_td') {
+          recordPlay({
+            side,
+            points: 6,
+            label: `${tapKind === 'pass_td' ? 'Pass' : 'Rush'} TD (${zName})`,
+            isTD: true,
+          });
+        } else if (tapKind === 'pass_inc') {
+          recordPlay({ side, points: 0, label: `Incomplete Pass (${zName})`, isTD: false });
+        } else {
+          game.possession = side;
+          adjustBallYards(yds, false, `${tapKind === 'rush' ? 'Run' : 'Pass'} +${yds}y (${zName})`);
+        }
+      } else {
+        triggerPixelHaptics('tap');
+      }
+      renderRadarUi();
+    });
+
+    body.querySelector('#btn-sr-away')?.addEventListener('click', () => {
+      side = 'away';
+      renderRadarUi();
+    });
+    body.querySelector('#btn-sr-home')?.addEventListener('click', () => {
+      side = 'home';
+      renderRadarUi();
+    });
+    body.querySelectorAll('[data-sr-filter]').forEach((b) => {
+      b.addEventListener('click', () => {
+        filterMode = b.getAttribute('data-sr-filter') || 'all';
+        renderRadarUi();
+      });
+    });
+    body.querySelectorAll('[data-sr-kind]').forEach((b) => {
+      b.addEventListener('click', () => {
+        tapKind = b.getAttribute('data-sr-kind') || 'pass_comp';
+        renderRadarUi();
+      });
+    });
+    body.querySelector('#chk-sr-sync-board')?.addEventListener('change', (e) => {
+      alsoLogScoreboard = Boolean(e.target.checked);
+    });
+    body.querySelector('#btn-sr-export-png')?.addEventListener('click', () => {
+      exportWebSprayRadarPng(summary, teamName);
+    });
+    body.querySelector('#btn-sr-clear')?.addEventListener('click', () => {
+      clearWebSprayEventsForSide(side);
+      renderRadarUi();
+    });
+  };
+
+  renderRadarUi();
+}
+
+function openWebGameStoryReelModal() {
+  $('modal-toolbox')?.classList.add('hidden');
+  cleanupActiveWebHighlightSession();
+  if (stopActiveStoryReel) {
+    stopActiveStoryReel();
+    stopActiveStoryReel = null;
+  }
+  const body = openOverachieverModal(
+    '🎬 9:16 Game Story Auto-Recap Video',
+    'Renders an 8-second vertical 9:16 broadcast video stitching your Matchup Score Count-Up, Win-Probability Curve & Top Drives, and Shimmering Foil MVP Card!'
+  );
+  if (!body) return;
+
+  const lvl = getLevelById(game.levelId);
+  const wpSeries = computeWebWinProbSeries(game);
+  const fallbackMvp = familyRoster[0]
+    ? {
+        name: familyRoster[0].name,
+        jersey: familyRoster[0].jersey || '1',
+        position: familyRoster[0].position || 'MVP',
+        side: familyRoster[0].defaultSide === 'away' ? 'away' : 'home',
+      }
+    : { name: `${game.homeName} MVP`, jersey: '1', position: 'CAPTAIN', side: 'home' };
+  const previewCard = computeWebAthleteCardStats(game, savedGames, fallbackMvp, lvl.shortName);
+
+  body.innerHTML = `
+    <div class="saved-item-card" style="text-align:center;">
+      <canvas id="web-story-reel-canvas" width="540" height="960" style="width:234px;height:416px;border-radius:20px;box-shadow:0 16px 38px rgba(0,0,0,0.45);margin:0 auto;display:block;"></canvas>
+      <p id="web-story-status" class="panel-caption" style="margin-top:10px;">
+        3-Act Storyboard: Scene 1 Score Count-Up → Scene 2 Win-Prob &amp; Top Drives → Scene 3 Foil MVP Trading Card
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
+        <button type="button" id="btn-story-generate" class="primary-btn">🎬 Generate &amp; Download 9:16 Game Story Video</button>
+      </div>
+    </div>
+  `;
+
+  const cv = body.querySelector('#web-story-reel-canvas');
+  drawWebStoryReelFrame(
+    cv.getContext('2d'),
+    cv.width,
+    cv.height,
+    46,
+    160,
+    game,
+    lvl.shortName,
+    wpSeries,
+    previewCard,
+    formatDownAndDistance(),
+    formatClock(game.clockSeconds),
+    getPeriodShortLabel(game.period, game.totalPeriods)
+  );
+
+  const statusEl = body.querySelector('#web-story-status');
+  const btnGen = body.querySelector('#btn-story-generate');
+  btnGen?.addEventListener('click', () => {
+    btnGen.disabled = true;
+    statusEl.textContent = '⏳ Rendering 9:16 Game Story Video... 0%';
+    stopActiveStoryReel = recordWebGameStoryVideo({
+      canvas: cv,
+      game,
+      savedGames,
+      familyRoster,
+      levelName: lvl.shortName,
+      downDistStr: formatDownAndDistance(),
+      clockStr: formatClock(game.clockSeconds),
+      periodShortStr: getPeriodShortLabel(game.period, game.totalPeriods),
+      onProgress: (pct) => {
+        statusEl.textContent = `⏳ Rendering 9:16 Game Story Video... ${pct}%`;
+      },
+      onComplete: (blob, ext) => {
+        stopActiveStoryReel = null;
+        btnGen.disabled = false;
+        statusEl.textContent = `✅ 9:16 Game Story Ready (${Math.round(blob.size / 1024)} KB)!`;
+        playToneSequence('td');
+        shareOrDownloadVideoBlob(
+          blob,
+          `SidelineFamily-GameStory-9x16.${ext}`,
+          `${game.awayName} ${game.awayScore} - ${game.homeScore} ${game.homeName}`
+        );
+      },
+    });
+  });
+}
+
+function openWebSeasonScheduleModal() {
+  $('modal-toolbox')?.classList.add('hidden');
+  cleanupActiveWebHighlightSession();
+  const body = openOverachieverModal(
+    '📅 Season Schedule, Snack & Chain-Gang Roster (.ics)',
+    'Manage weekly opponents, kickoff times, 🍊 Halftime Snack Families & ⛓ Chain-Gang Volunteers — load any week onto the Scoreboard or export an official .ics to Google Calendar!'
+  );
+  if (!body) return;
+
+  let schedule = loadWebSeasonSchedule(game);
+  const bayflCfg = loadBayflSeasonConfig();
+  const clubs = bayflCfg?.clubs || DEFAULT_BAYFL_2026_CLUBS;
+  let showAdd = false;
+
+  const renderSchedUi = () => {
+    const myTeam = game.homeName || 'Home Team';
+    const lvl = getLevelById(game.levelId);
+
+    const clubChips = clubs
+      .map(
+        (c) =>
+          `<button type="button" data-sched-club="${escapeXml(`${c.organization} ${c.mascot}`.trim())}" data-sched-hex="${escapeXml(c.primaryHex || '#0E4D92')}" class="secondary-btn" style="padding:4px 9px;font-size:0.76rem;">${escapeXml(`${c.organization} ${c.mascot}`.trim())}</button>`
+      )
+      .join('');
+
+    const rowsHtml = schedule
+      .map(
+        (wk, idx) => `
+        <div class="saved-item-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="color:#FCC934;font-size:0.82rem;">WEEK ${wk.weekNumber} • ${escapeXml(wk.dateIso)} @ ${escapeXml(wk.kickoffTime)}</strong>
+            <button type="button" data-sched-del="${idx}" class="danger-text-btn">✕ Remove</button>
+          </div>
+          <h3 class="saved-card-title" style="margin-top:4px;">${escapeXml(myTeam)} ${wk.isHome ? 'vs' : '@'} ${escapeXml(wk.opponentName)}</h3>
+          <p class="panel-caption">📍 ${escapeXml(wk.fieldLocation)}</p>
+          ${wk.snackFamily ? `<div style="font-size:0.84rem;margin-top:4px;">🍊 <strong>Halftime Snacks:</strong> ${escapeXml(wk.snackFamily)}</div>` : ''}
+          ${wk.chainGangCrew ? `<div style="font-size:0.84rem;">⛓ <strong>Chain Gang:</strong> ${escapeXml(wk.chainGangCrew)}</div>` : ''}
+          ${wk.carpoolNote ? `<div style="font-size:0.84rem;">🚗 <strong>Note:</strong> ${escapeXml(wk.carpoolNote)}</div>` : ''}
+          <div style="margin-top:8px;">
+            <button type="button" data-sched-load="${idx}" class="primary-btn">▶ Load Week ${wk.weekNumber} Onto Live Scoreboard</button>
+          </div>
+        </div>`
+      )
+      .join('');
+
+    body.innerHTML = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="btn-sched-export-ics" class="primary-btn">📅 Export .ics to Google Calendar</button>
+        <button type="button" id="btn-sched-copy-text" class="secondary-btn">📋 Copy Group-Chat Duty Text</button>
+        <button type="button" id="btn-sched-toggle-add" class="secondary-btn">${showAdd ? '▴ Hide Add Week' : '+ Add Game Week'}</button>
+      </div>
+
+      ${
+        showAdd
+          ? `
+        <div class="saved-item-card">
+          <strong>Add Scheduled Matchup &amp; Sideline Volunteers</strong>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin:8px 0;">${clubChips}</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
+            <input id="inp-sw-opp" type="text" placeholder="Opponent Team Name" class="quick-player-input" />
+            <input id="inp-sw-date" type="date" value="2026-09-26" class="quick-player-input" />
+            <input id="inp-sw-time" type="time" value="10:00" class="quick-player-input" />
+            <select id="inp-sw-ha" class="quick-player-input">
+              <option value="home">Home Game (vs)</option>
+              <option value="away">Away Game (@)</option>
+            </select>
+            <input id="inp-sw-field" type="text" value="Home Stadium Turf" placeholder="Field / Stadium" class="quick-player-input" />
+            <input id="inp-sw-snacks" type="text" placeholder="🍊 Halftime Snack Family" class="quick-player-input" />
+            <input id="inp-sw-chains" type="text" placeholder="⛓ Chain-Gang Crew" class="quick-player-input" />
+            <input id="inp-sw-note" type="text" placeholder="🚗 Arrival / Jersey Note" class="quick-player-input" />
+          </div>
+          <input id="inp-sw-hex" type="hidden" value="#0E4D92" />
+          <div style="margin-top:10px;">
+            <button type="button" id="btn-sw-save" class="primary-btn">Save Week to Schedule</button>
+          </div>
+        </div>`
+          : ''
+      }
+
+      <div style="display:flex;flex-direction:column;gap:8px;">${rowsHtml}</div>
+    `;
+
+    body.querySelector('#btn-sched-export-ics')?.addEventListener('click', () => {
+      downloadWebSeasonIcs(myTeam, lvl.fullName, schedule);
+    });
+    body.querySelector('#btn-sched-copy-text')?.addEventListener('click', async () => {
+      const txt = buildWebGroupChatDutyText(myTeam, schedule);
+      try {
+        await navigator.clipboard.writeText(txt);
+        showAlert('Copied Season Schedule & Family Sideline Duty Roster to clipboard!');
+      } catch {
+        showAlert(txt);
+      }
+    });
+    body.querySelector('#btn-sched-toggle-add')?.addEventListener('click', () => {
+      showAdd = !showAdd;
+      renderSchedUi();
+    });
+    body.querySelectorAll('[data-sched-club]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const oppEl = body.querySelector('#inp-sw-opp');
+        const hexEl = body.querySelector('#inp-sw-hex');
+        if (oppEl) oppEl.value = b.getAttribute('data-sched-club') || '';
+        if (hexEl) hexEl.value = b.getAttribute('data-sched-hex') || '#0E4D92';
+      });
+    });
+    body.querySelector('#btn-sw-save')?.addEventListener('click', () => {
+      const opp = body.querySelector('#inp-sw-opp').value.trim();
+      if (!opp) {
+        showAlert('Enter an opponent team name first.');
+        return;
+      }
+      schedule.push({
+        weekNumber: schedule.length + 1,
+        dateIso: body.querySelector('#inp-sw-date').value || '2026-09-26',
+        kickoffTime: body.querySelector('#inp-sw-time').value || '10:00',
+        opponentName: opp,
+        opponentColorHex: body.querySelector('#inp-sw-hex').value || '#0E4D92',
+        isHome: body.querySelector('#inp-sw-ha').value !== 'away',
+        fieldLocation: body.querySelector('#inp-sw-field').value.trim() || 'Community Turf Field',
+        snackFamily: body.querySelector('#inp-sw-snacks').value.trim(),
+        chainGangCrew: body.querySelector('#inp-sw-chains').value.trim(),
+        carpoolNote: body.querySelector('#inp-sw-note').value.trim(),
+      });
+      saveWebSeasonSchedule(schedule);
+      showAdd = false;
+      renderSchedUi();
+    });
+    body.querySelectorAll('[data-sched-del]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const idx = Number(b.getAttribute('data-sched-del'));
+        schedule.splice(idx, 1);
+        schedule = schedule.map((w, i) => ({ ...w, weekNumber: i + 1 }));
+        saveWebSeasonSchedule(schedule);
+        renderSchedUi();
+      });
+    });
+    body.querySelectorAll('[data-sched-load]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (isSpectatorReadOnly) return;
+        const wk = schedule[Number(b.getAttribute('data-sched-load'))];
+        if (!wk) return;
+        pushUndoSnapshot();
+        stopClock();
+        const keepTeam = myTeam;
+        const keepColor = game.homeColor;
+        if (wk.isHome) {
+          game.homeName = keepTeam;
+          game.homeColor = keepColor;
+          game.awayName = wk.opponentName;
+          game.awayColor = sanitizeHexColor(wk.opponentColorHex, '#8B2635');
+        } else {
+          game.awayName = keepTeam;
+          game.awayColor = keepColor;
+          game.homeName = wk.opponentName;
+          game.homeColor = sanitizeHexColor(wk.opponentColorHex, '#0E4D92');
+        }
+        game.title = `Week ${wk.weekNumber} • ${wk.fieldLocation}`;
+        $('modal-overachiever')?.classList.add('hidden');
+        switchActiveView('scoreboard');
+        renderAll();
+        scheduleCloudAutoSync();
+      });
+    });
+  };
+
+  renderSchedUi();
+}
+
+function initWave5BroadcastSuite() {
+  $('btn-toolbox-crew-coop')?.addEventListener('click', openWebCrewCoOpModal);
+  $('btn-toolbox-spray-radar')?.addEventListener('click', openWebSprayRadarModal);
+  $('btn-open-spray-radar')?.addEventListener('click', openWebSprayRadarModal);
+  $('btn-toolbox-story-mp4')?.addEventListener('click', openWebGameStoryReelModal);
+  $('btn-games-open-story')?.addEventListener('click', openWebGameStoryReelModal);
+  $('btn-toolbox-schedule-ics')?.addEventListener('click', openWebSeasonScheduleModal);
+  $('btn-games-open-schedule')?.addEventListener('click', openWebSeasonScheduleModal);
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
 initOverachieverSuite();
 initWave2OverachieverSuite();
 initWave4ProSuite();
+initWave5BroadcastSuite();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();
+
 

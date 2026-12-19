@@ -1,13 +1,13 @@
 {
   "name": "sideline-family-football",
-  "version": "3.9.0",
-  "description": "Pro-Studio Family American Football scorekeeper from BAYFL Youth Flag & Tackle to NFL across Native Pixel Phone (Home Widget, Telestrator, Win-Prob & Foil Cards), Standalone Pixel Watch 4 & Web",
+  "version": "4.0.0",
+  "description": "ESPN Broadcast Truck & League Commissioner American Football scorekeeper across Native Pixel Phone (2-Parent Crew Co-Op, Spray Radar, 9:16 Story MP4, Schedule .ics), Standalone Pixel Watch 4 (5-Face Sub Timer & 6-Play MPR) & Web",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
+    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
     "start": "node server.js",
     "dev": "node server.js"
   }

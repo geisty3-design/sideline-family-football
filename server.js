@@ -23,6 +23,8 @@ const MIME_TYPES = {
   '.apk': 'application/vnd.android.package-archive',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.mp4': 'video/mp4',
+  '.ics': 'text/calendar; charset=utf-8',
   '.ico': 'image/x-icon',
 };
 
@@ -675,6 +677,67 @@ function pruneWatchSyncRooms() {
   }
 }
 
+// Multi-Phone "2-Parent Sideline Crew" Co-Op Sync Rooms (Spotter + Clock/Chain Operator)
+const crewSyncRooms = new Map();
+const CREW_SYNC_TTL_MS = 18 * 60 * 60 * 1000;
+
+function pruneCrewSyncRooms() {
+  const now = Date.now();
+  const cutoff = now - CREW_SYNC_TTL_MS;
+  for (const [code, room] of crewSyncRooms.entries()) {
+    if (room.updatedAt < cutoff) {
+      crewSyncRooms.delete(code);
+      continue;
+    }
+    if (room.members instanceof Map) {
+      for (const [cid, m] of room.members.entries()) {
+        if (now - m.updatedAt > 90 * 1000) {
+          room.members.delete(cid);
+        }
+      }
+    }
+  }
+  if (crewSyncRooms.size > 600) {
+    const oldest = [...crewSyncRooms.entries()].sort((a, b) => a[1].updatedAt - b[1].updatedAt);
+    for (let i = 0; i < 150; i += 1) {
+      crewSyncRooms.delete(oldest[i][0]);
+    }
+  }
+}
+
+function mergeRoleSplitCrewState(existingState, incomingState, role) {
+  if (!existingState) return incomingState;
+  if (role === 'clock') {
+    return normalizeCrossDeviceGameState({
+      ...existingState,
+      period: incomingState.period ?? existingState.period,
+      totalPeriods: incomingState.totalPeriods ?? existingState.totalPeriods,
+      periodMinutes: incomingState.periodMinutes ?? existingState.periodMinutes,
+      clockSeconds: incomingState.clockSeconds ?? existingState.clockSeconds,
+      status: incomingState.status ?? existingState.status,
+      awayTimeouts: incomingState.awayTimeouts ?? existingState.awayTimeouts,
+      homeTimeouts: incomingState.homeTimeouts ?? existingState.homeTimeouts,
+    });
+  }
+  if (role === 'spotter') {
+    return normalizeCrossDeviceGameState({
+      ...incomingState,
+      clockSeconds: existingState.clockSeconds ?? incomingState.clockSeconds,
+      period:
+        (incomingState.period || 1) > (existingState.period || 1)
+          ? incomingState.period
+          : existingState.period ?? incomingState.period,
+      awayTimeouts: existingState.awayTimeouts ?? incomingState.awayTimeouts,
+      homeTimeouts: existingState.homeTimeouts ?? incomingState.homeTimeouts,
+      status:
+        incomingState.status === 'final'
+          ? 'final'
+          : existingState.status ?? incomingState.status,
+    });
+  }
+  return incomingState;
+}
+
 function normalizeCrossDeviceGameState(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const g = { ...raw };
@@ -705,6 +768,7 @@ const server = http.createServer(async (req, res) => {
   if (
     pathname.startsWith('/api/bleacher-cast') ||
     pathname.startsWith('/api/watch-sync') ||
+    pathname.startsWith('/api/crew-sync') ||
     pathname === '/api/sideline-weather'
   ) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -723,8 +787,130 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
-    sendJson(res, 200, { status: 'ok', version: '3.9.0', timestamp: new Date().toISOString() });
+    sendJson(res, 200, { status: 'ok', version: '4.0.0', timestamp: new Date().toISOString() });
     return;
+  }
+
+  // Multi-Phone "2-Parent Sideline Crew" Co-Op Sync (Role-Split: Spotter vs Clock Operator vs All)
+  if (pathname === '/api/crew-sync') {
+    pruneCrewSyncRooms();
+    if (method === 'GET') {
+      const code = String(parsedUrl.searchParams.get('code') || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '');
+      if (!/^[A-Z0-9]{4,10}$/.test(code)) {
+        sendJson(res, 400, { error: 'Valid 4-10 character Crew Code required.' });
+        return;
+      }
+      const clientId = String(parsedUrl.searchParams.get('clientId') || '').trim().slice(0, 36);
+      const memberName = String(parsedUrl.searchParams.get('memberName') || '').trim().slice(0, 24);
+      const role = String(parsedUrl.searchParams.get('role') || '').trim().slice(0, 16);
+      const room = crewSyncRooms.get(code);
+      if (!room) {
+        sendJson(res, 404, { error: 'No active 2-Parent Crew session for this code yet.' });
+        return;
+      }
+      if (clientId && memberName) {
+        room.members.set(clientId, {
+          clientId,
+          name: memberName,
+          role: ['spotter', 'clock', 'all'].includes(role) ? role : 'all',
+          updatedAt: Date.now(),
+        });
+      }
+      const members = [...room.members.values()].map((m) => ({
+        name: m.name,
+        role: m.role,
+        updatedAt: m.updatedAt,
+      }));
+      sendJson(res, 200, {
+        ok: true,
+        code,
+        seq: room.seq,
+        lastClientId: room.lastClientId,
+        lastRole: room.lastRole,
+        clockRunning: Boolean(room.clockRunning),
+        updatedAt: room.updatedAt,
+        members,
+        gameState: room.gameState,
+      });
+      return;
+    }
+
+    if (method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 65536);
+        const code = String(body.code || '')
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '');
+        if (!/^[A-Z0-9]{4,10}$/.test(code)) {
+          sendJson(res, 400, { error: 'Valid 4-10 character Crew Code required.' });
+          return;
+        }
+        const rawGame =
+          typeof body.gameState === 'string' ? JSON.parse(body.gameState) : body.gameState;
+        const normalizedIncoming = normalizeCrossDeviceGameState(rawGame);
+        if (!normalizedIncoming) {
+          sendJson(res, 400, { error: 'Valid gameState object required.' });
+          return;
+        }
+        const clientId = String(body.clientId || 'crew_phone').trim().slice(0, 36);
+        const memberName = String(body.memberName || 'Parent').trim().slice(0, 24) || 'Parent';
+        const rawRole = String(body.role || 'all').trim().toLowerCase();
+        const role = ['spotter', 'clock', 'all'].includes(rawRole) ? rawRole : 'all';
+
+        const existing = crewSyncRooms.get(code);
+        const mergedGame = existing
+          ? mergeRoleSplitCrewState(existing.gameState, normalizedIncoming, role)
+          : normalizedIncoming;
+        const mergedClockRunning =
+          role === 'spotter' && existing
+            ? Boolean(existing.clockRunning)
+            : Boolean(body.clockRunning);
+        const seq = (existing ? existing.seq : 0) + 1;
+        const updatedAt = Date.now();
+        const membersMap = existing?.members instanceof Map ? existing.members : new Map();
+        membersMap.set(clientId, {
+          clientId,
+          name: memberName,
+          role,
+          updatedAt,
+        });
+
+        crewSyncRooms.set(code, {
+          seq,
+          lastClientId: clientId,
+          lastRole: role,
+          clockRunning: mergedClockRunning,
+          updatedAt,
+          members: membersMap,
+          gameState: mergedGame,
+        });
+
+        const members = [...membersMap.values()].map((m) => ({
+          name: m.name,
+          role: m.role,
+          updatedAt: m.updatedAt,
+        }));
+        sendJson(res, 200, {
+          ok: true,
+          code,
+          seq,
+          role,
+          clockRunning: mergedClockRunning,
+          updatedAt,
+          members,
+          gameState: mergedGame,
+        });
+      } catch (err) {
+        sendJson(res, 400, {
+          error: err instanceof Error ? err.message : 'Unable to update 2-Parent Crew Sync.',
+        });
+      }
+      return;
+    }
   }
 
   // Standalone Google Pixel Watch 4 <-> Pixel Phone <-> Web Two-Way Live Sync
