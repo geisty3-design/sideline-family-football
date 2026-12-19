@@ -799,6 +799,72 @@ public final class SidelineSafetyAndCastManager {
         });
     }
 
+    public interface CrewPttListener {
+        void onIncomingCrewPtt(String senderName, String audioBase64, String audioMime, String quickCall);
+    }
+
+    private volatile int lastAppliedCrewPttSeq = 0;
+    private volatile CrewPttListener crewPttListener;
+
+    public void setCrewPttListener(CrewPttListener l) {
+        this.crewPttListener = l;
+    }
+
+    public void sendCrewPttBurstAsync(
+            final String audioBase64,
+            final String audioMime,
+            final String quickCall,
+            final Runnable onDone) {
+        final String code = getCrewCode();
+        final String cid = getCrewClientId();
+        final String memberName = getCrewMemberName();
+        ioPool.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    JSONObject body = new JSONObject();
+                    body.put("code", code);
+                    body.put("clientId", cid);
+                    body.put("memberName", memberName);
+                    if (audioBase64 != null && !audioBase64.isEmpty()) {
+                        body.put("audioBase64", audioBase64);
+                        body.put("audioMime", audioMime != null ? audioMime : "audio/wav");
+                    }
+                    if (quickCall != null && !quickCall.isEmpty()) {
+                        body.put("quickCall", quickCall);
+                    }
+                    URL url = new URL(CLOUD_BASE_URL + "/api/crew-sync/ptt");
+                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setConnectTimeout(5000);
+                    conn.setReadTimeout(5000);
+                    conn.setDoOutput(true);
+                    conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                    byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(bytes);
+                    }
+                    int st = conn.getResponseCode();
+                    if (st >= 200 && st < 300) {
+                        StringBuilder sb = new StringBuilder();
+                        try (BufferedReader br = new BufferedReader(
+                                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = br.readLine()) != null) sb.append(line);
+                        }
+                        JSONObject resp = new JSONObject(sb.toString());
+                        int pSeq = resp.optInt("pttSeq", 0);
+                        if (pSeq > lastAppliedCrewPttSeq) lastAppliedCrewPttSeq = pSeq;
+                    }
+                    conn.disconnect();
+                } catch (Exception ignored) {
+                } finally {
+                    if (onDone != null) mainHandler.post(onDone);
+                }
+            }
+        });
+    }
+
     public void pollCrewCoOpOnceAsync(final CrewRemoteUpdateListener listener) {
         if (!isCrewCoOpEnabled() || crewPollInFlight || crewPushInFlight) return;
         crewPollInFlight = true;
@@ -823,6 +889,31 @@ public final class SidelineSafetyAndCastManager {
                     final boolean remoteClock = resp.optBoolean("clockRunning", false);
                     final String summary = parseCrewMembersSummary(resp.optJSONArray("members"));
                     latestCrewRosterSummary = summary;
+
+                    JSONObject pttObj = resp.optJSONObject("ptt");
+                    if (pttObj != null) {
+                        int pSeq = pttObj.optInt("seq", 0);
+                        String pSenderId = pttObj.optString("senderId", "");
+                        if (pSeq > lastAppliedCrewPttSeq) {
+                            lastAppliedCrewPttSeq = pSeq;
+                            if (!cid.equals(pSenderId)) {
+                                final String pSenderName = pttObj.optString("senderName", "Coach");
+                                final String pAudioB64 = pttObj.optString("audioBase64", "");
+                                final String pMime = pttObj.optString("audioMime", "audio/wav");
+                                final String pQuick = pttObj.optString("quickCall", "");
+                                mainHandler.post(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        if (crewPttListener != null) {
+                                            crewPttListener.onIncomingCrewPtt(
+                                                    pSenderName, pAudioB64, pMime, pQuick);
+                                        }
+                                    }
+                                });
+                            }
+                        }
+                    }
+
                     JSONObject gsObj = resp.optJSONObject("gameState");
                     if (gsObj != null && seq > lastAppliedCrewSeq) {
                         lastAppliedCrewSeq = seq;

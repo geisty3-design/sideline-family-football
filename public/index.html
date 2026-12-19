@@ -53,7 +53,7 @@
         </span>
         <div class="brand-copy">
           <h1 class="brand-title">Sideline Family</h1>
-          <p class="brand-subtitle">Youth Flag to NFL Scorekeeper</p>
+          <p class="brand-subtitle">GAMEDAY BROADCAST</p>
         </div>
       </div>
 
@@ -65,6 +65,14 @@
       </button>
 
       <div class="topbar-actions">
+        <button id="btn-open-jumbotron" type="button" class="m3-icon-chip" title="Open Full-Screen Stadium Jumbotron TV Display">
+          <svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="13" rx="2.5" />
+            <path d="M8 21h8M12 17v4" />
+          </svg>
+          <span class="chip-text hide-xs">Jumbotron</span>
+        </button>
+
         <button id="btn-open-pixel-app" type="button" class="m3-tonal-pill accent-pill" title="Download &amp; install native Android app for your Google Pixel">
           <svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="6" y="2" width="12" height="20" rx="3" />
@@ -376,16 +384,13 @@
           <!-- Expressive Play & Highlight Pad -->
           <div class="panel-card" id="scoring-panel">
             <div class="panel-header">
-              <div>
-                <h3 class="panel-title">Score &amp; Highlights</h3>
-                <p class="panel-caption">Select team &amp; optional athlete, then tap a play</p>
-              </div>
+              <h3 class="panel-title">Score &amp; Highlights</h3>
               <div class="panel-header-btns">
                 <button id="btn-open-penalty" type="button" class="penalty-flag-btn">
                   <svg class="m3-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
                     <path d="M5 3v18h2v-7h12l-2.5-4L19 6H7V3H5z" />
                   </svg>
-                  <span>Penalty Flag</span>
+                  <span>Flag</span>
                 </button>
                 <button id="btn-undo-play" type="button" class="undo-btn" disabled>
                   Undo
@@ -415,7 +420,7 @@
                   type="text"
                   maxlength="45"
                   class="quick-player-input"
-                  placeholder="Tag athlete (e.g. Leo #12)"
+                  placeholder="Tag athlete (Leo #12)"
                 />
                 <button id="btn-clear-player" type="button" class="clear-inline-btn hidden" title="Clear player tag" aria-label="Clear player tag">✕</button>
               </div>
@@ -447,7 +452,7 @@
 
             <!-- Non-Scoring Family Highlights -->
             <div class="highlights-strip">
-              <span class="highlights-label">0-Pt Highlight</span>
+              <span class="highlights-label">Highlights</span>
               <div id="highlight-buttons-row" class="highlight-buttons-row"></div>
             </div>
           </div>
@@ -456,10 +461,10 @@
           <div class="panel-card">
             <div class="panel-header">
               <div>
-                <h3 class="panel-title">Field &amp; Down Tracker</h3>
-                <p id="field-dimension-note" class="panel-caption">50-yard Flag Field • Tap anywhere on the turf to spot the ball</p>
+                <h3 class="panel-title">Field &amp; Chains</h3>
+                <p id="field-dimension-note" class="panel-caption">50-yard Flag Field</p>
               </div>
-              <span id="no-run-zone-badge" class="no-run-badge hidden">NO-RUN ZONE (Pass Only)</span>
+              <span id="no-run-zone-badge" class="no-run-badge hidden">NO-RUN ZONE</span>
             </div>
 
             <div class="field-svg-wrapper">
@@ -481,11 +486,11 @@
               </div>
               <div class="yard-btn-group" aria-label="1-Tap Auto-Chained Quick Plays">
                 <button id="btn-qp-incomplete" type="button" class="yard-btn">Incomplete</button>
-                <button id="btn-qp-oob" type="button" class="yard-btn">Out of Bounds (+4)</button>
+                <button id="btn-qp-oob" type="button" class="yard-btn">Out (+4)</button>
                 <button id="btn-qp-sack" type="button" class="yard-btn">Sack (−5)</button>
-                <button id="btn-qp-punt" type="button" class="yard-btn gain">Punt 🏈</button>
-                <button id="btn-qp-walkoff20" type="button" class="yard-btn gain hidden">Walk-Off Punt (+20)</button>
-                <button id="btn-qp-turnover" type="button" class="yard-btn penalty">INT / Fumble ⇄</button>
+                <button id="btn-qp-punt" type="button" class="yard-btn gain">Punt</button>
+                <button id="btn-qp-walkoff20" type="button" class="yard-btn gain hidden">Walk-Off (+20)</button>
+                <button id="btn-qp-turnover" type="button" class="yard-btn penalty">Turnover ⇄</button>
               </div>
               <div class="situation-btn-group">
                 <button id="btn-advance-down" type="button" class="sit-btn">Next Down</button>
@@ -500,10 +505,11 @@
         <aside class="feed-stack">
           <div id="win-prob-card" class="panel-card">
             <div class="panel-header">
-              <h3 id="win-prob-card-title" class="panel-title">📈 Live Win Prob &amp; 4th-Down Coach</h3>
+              <h3 id="win-prob-card-title" class="panel-title">Win Probability</h3>
               <div style="display:flex;gap:6px;align-items:center;">
-                <button id="btn-open-spray-radar" type="button" class="inline-action-btn">🎯 Radar</button>
-                <button id="btn-open-winprob-coach" type="button" class="inline-action-btn">Coach AI</button>
+                <button id="btn-open-depth-inline" type="button" class="inline-action-btn">Lineup</button>
+                <button id="btn-open-spray-radar" type="button" class="inline-action-btn">Radar</button>
+                <button id="btn-open-winprob-coach" type="button" class="inline-action-btn">4th Down AI</button>
               </div>
             </div>
             <div id="win-prob-svg-wrap"></div>
@@ -512,7 +518,7 @@
 
           <div id="drive-chart-card" class="panel-card">
             <div class="panel-header">
-              <h3 class="panel-title">📈 Visual Drive Chart</h3>
+              <h3 class="panel-title">Drive Chart</h3>
               <span id="drive-count-label" class="play-count-tag">0 drives</span>
             </div>
             <div id="drive-chart-svg-wrap"></div>
@@ -531,7 +537,7 @@
 
           <div class="panel-card play-feed-card">
             <div class="panel-header">
-              <h3 class="panel-title">Play-by-Play</h3>
+              <h3 class="panel-title">Play Feed</h3>
               <span id="play-count-label" class="play-count-tag">0 plays</span>
             </div>
             <ul id="play-log-list" class="play-log-list"></ul>
@@ -540,55 +546,51 @@
       </div>
     </section>
 
-    <!-- VIEW 2: FAMILY PLAYERS / ROSTER -->
+    <!-- VIEW 2: FAMILY PLAYERS, COMBINE LAB & DEPTH CHART -->
     <section id="view-roster" class="view-panel hidden">
-      <div class="panel-card">
-        <div class="panel-header">
+      <div class="photo-hero-card photo-hero-card--football">
+        <div class="photo-hero-inner">
           <div>
-            <h2 class="panel-heading-lg">Family Athletes &amp; Team Rosters</h2>
-            <p class="panel-caption">
-              Add family players for 1-tap play attribution, mint 3D Holographic Foil Trading Cards, pick from 12 official BAYFL Youth Member Clubs, or import live rosters across all 32 NFL franchises and 750+ NCAA D1–D3 programs.
-            </p>
+            <span class="photo-hero-kicker">ROSTER • COMBINE • LINEUPS</span>
+            <h2 class="photo-hero-title">Athletes &amp; Depth Chart</h2>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button id="btn-roster-tab-foil-cards" type="button" class="primary-btn">
-              <span>✨ Foil Trading Cards</span>
-            </button>
-            <button id="btn-roster-tab-bayfl" type="button" class="secondary-btn">
-              <span>🏈 BAYFL Clubs &amp; 2027</span>
-            </button>
-            <button id="btn-roster-tab-pull" type="button" class="directory-cta-btn">
-              <span>Pull NFL &amp; College Rosters</span>
-            </button>
+          <div class="photo-hero-actions">
+            <button id="btn-roster-open-combine" type="button" class="photo-glass-btn photo-glass-btn--gold">40-Yd Combine</button>
+            <button id="btn-roster-open-depth" type="button" class="photo-glass-btn">Depth Chart</button>
+            <button id="btn-roster-tab-foil-cards" type="button" class="photo-glass-btn">Foil Cards</button>
+            <button id="btn-roster-tab-bayfl" type="button" class="photo-glass-btn">BAYFL Clubs</button>
+            <button id="btn-roster-tab-pull" type="button" class="photo-glass-btn">NFL &amp; NCAA</button>
           </div>
         </div>
+      </div>
 
+      <div class="panel-card">
         <form id="form-add-player" class="roster-form">
           <div class="form-field">
-            <label for="roster-name">Player Name</label>
-            <input id="roster-name" type="text" maxlength="50" required placeholder="e.g. Leo or Maya" />
+            <label for="roster-name">Athlete</label>
+            <input id="roster-name" type="text" maxlength="50" required placeholder="Leo" />
           </div>
           <div class="form-field small">
-            <label for="roster-jersey">Jersey #</label>
+            <label for="roster-jersey">#</label>
             <input id="roster-jersey" type="text" maxlength="6" placeholder="12" />
           </div>
           <div class="form-field">
-            <label for="roster-position">Position / Role</label>
-            <input id="roster-position" type="text" maxlength="30" required placeholder="QB / Rusher / WR" />
+            <label for="roster-position">Pos</label>
+            <input id="roster-position" type="text" maxlength="30" required placeholder="QB / WR" />
           </div>
           <div class="form-field small">
-            <label for="roster-side">Default Team</label>
+            <label for="roster-side">Side</label>
             <select id="roster-side">
-              <option value="home">Home Team</option>
-              <option value="away">Away Team</option>
+              <option value="home">Home</option>
+              <option value="away">Away</option>
             </select>
           </div>
           <div class="form-field">
-            <label for="roster-level">Primary Level</label>
+            <label for="roster-level">Division</label>
             <select id="roster-level"></select>
           </div>
           <div class="form-submit-wrap">
-            <button id="btn-save-player" type="submit" class="primary-btn">Add Athlete</button>
+            <button id="btn-save-player" type="submit" class="primary-btn">Add</button>
           </div>
         </form>
 
@@ -596,39 +598,40 @@
       </div>
     </section>
 
-    <!-- VIEW 3: SAVED FAMILY GAMES & SEASON HUB -->
+    <!-- VIEW 3: SEASON STANDINGS, SCHEDULE & BACKUP VAULT -->
     <section id="view-games" class="view-panel hidden">
-      <div class="panel-card">
-        <div class="panel-header">
+      <div class="photo-hero-card photo-hero-card--aerial">
+        <div class="photo-hero-inner">
           <div>
-            <h2 class="panel-heading-lg">Season Standings, Career Stats &amp; Saved Scoreboards</h2>
-            <p class="panel-caption">
-              Automatic W-L-T + BAYFL 2/1/0 Standings Points, Career Athlete Stat Leaders, Season Schedule &amp; Family Duty <code>.ics</code> Calendar, and saved games.
-            </p>
+            <span class="photo-hero-kicker">STANDINGS • ARCHIVE • VAULT</span>
+            <h2 class="photo-hero-title">Season Hub</h2>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button id="btn-games-open-schedule" type="button" class="primary-btn">📅 Schedule &amp; Snack .ics</button>
-            <button id="btn-games-open-story" type="button" class="secondary-btn">🎬 9:16 Game Story Video</button>
+          <div class="photo-hero-actions">
+            <button id="btn-games-open-schedule" type="button" class="photo-glass-btn photo-glass-btn--gold">Schedule .ics</button>
+            <button id="btn-games-open-story" type="button" class="photo-glass-btn">9:16 Story Reel</button>
+            <button id="btn-games-open-vault" type="button" class="photo-glass-btn">Backup Vault</button>
           </div>
         </div>
+      </div>
+
+      <div class="panel-card">
         <div id="season-hub-container" class="cards-list" style="margin-bottom:14px;"></div>
         <div id="saved-games-container" class="cards-list"></div>
       </div>
     </section>
 
-    <!-- VIEW 4: COMPLETE FAMILY RULES & PENALTIES GUIDE -->
+    <!-- VIEW 4: VISUAL 19-DIVISION RULEBOOK ATLAS -->
     <section id="view-rules" class="view-panel hidden">
-      <div class="panel-card">
-        <div class="panel-header">
+      <div class="photo-hero-card photo-hero-card--stadium">
+        <div class="photo-hero-inner">
           <div>
-            <h2 class="panel-heading-lg">Official Rulebooks &amp; Overtime Guide</h2>
-            <p class="panel-caption">
-              Plain-English breakdowns of scoring, play clocks, overtime rules, and penalties across all 12 football divisions.
-            </p>
+            <span class="photo-hero-kicker">19 OFFICIAL DIVISIONS • YOUTH FLAG TO NFL</span>
+            <h2 class="photo-hero-title">Rulebook Atlas</h2>
           </div>
         </div>
-        <div id="rules-guide-grid" class="rules-guide-grid"></div>
       </div>
+
+      <div id="rules-guide-grid" class="rules-guide-grid"></div>
     </section>
   </main>
 
@@ -901,68 +904,63 @@
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
         <div>
-          <h2 id="modal-pixel-title">Install on Google Pixel</h2>
-          <p class="panel-caption">
-            Android 18 Progressive Blur &amp; Frosted Glass UI • Dynamic team-color mesh, themed icon, launcher shortcuts &amp; haptic whistle
-          </p>
+          <h2 id="modal-pixel-title">Google Pixel &amp; Pixel Watch 4</h2>
+          <p class="panel-caption">Compiled Native Android 18 &amp; Wear OS 6 Packages • Automatic GitHub OTA</p>
         </div>
         <button id="btn-close-pixel" type="button" class="modal-close" aria-label="Close Pixel install dialog">✕</button>
+      </div>
+
+      <div class="photo-hero-card photo-hero-card--stadium" style="min-height:132px;margin-bottom:1rem;">
+        <div class="photo-hero-inner">
+          <div>
+            <span class="photo-hero-kicker">RELEASE v4.1 • NATIVE DEX + ACTUA AMOLED</span>
+            <h3 class="photo-hero-title">Pixel Phone &amp; Watch 4 Suite</h3>
+          </div>
+        </div>
       </div>
 
       <div class="pixel-install-grid">
         <div class="pixel-options-col">
           <div class="pixel-option-box">
-            <span class="pixel-badge">OPTION 1 • 100% NATIVE PIXEL PHONE APK (v4.0 • 2-PARENT CO-OP, SPRAY RADAR, 9:16 STORY MP4 &amp; .ICS SCHEDULE)</span>
-            <h3 class="pixel-opt-heading">Standalone Native Pixel Phone App (<code>SidelineFamily-Pixel.apk</code>)</h3>
+            <span class="pixel-badge">PIXEL PHONE • NATIVE APK v4.1</span>
+            <h3 class="pixel-opt-heading"><code>SidelineFamily-Pixel.apk</code></h3>
             <p class="panel-caption">
-              100% native compiled Android 18 phone app — Multi-Phone 2-Parent Sideline Crew Co-Op (Spotter + Clocks), 9-Zone Pass &amp; Rush Tendency Spray Radar, 9:16 Game Story Auto-Recap MP4, Season Schedule &amp; Family Duty <code>.ics</code> Google Calendar Export, Pixel Launcher Home Widget, Madden/Romo Telestrator &amp; <code>0.5×</code> Slow-Mo MP4, Win-Probability Curve &amp; 4th-Down Coach, 3D Foil Athlete Trading Cards, and GitHub OTA Auto-Updater.
+              Photographic Broadcast Scorebug, Landscape Jumbotron TV Arena, 40-Yd Combine Stopwatch, Push-to-Talk Coach Headset, Depth Chart Board, 9-Zone Spray Radar, Telestrator MP4, Foil Cards &amp; OTA Updater.
             </p>
             <a
               id="link-download-pixel-apk"
-              href="/downloads/SidelineFamily-Pixel.apk?v=4.0"
+              href="/downloads/SidelineFamily-Pixel.apk?v=4.1"
               download="SidelineFamily-Pixel.apk"
               class="primary-btn pixel-download-link"
             >
-              Download SidelineFamily-Pixel.apk (v4.0 Pixel Phone)
+              Download Pixel Phone APK (v4.1)
             </a>
-            <ol class="pixel-steps-list">
-              <li>Already installed <strong>v3.1+</strong> on your Pixel? Just open the app and tap the gold <strong>Update v4.0.0 ready to install</strong> banner!</li>
-              <li>Or tap <strong>Download</strong> above once to install directly on your Pixel phone.</li>
-            </ol>
           </div>
 
           <div class="pixel-option-box">
-            <span class="pixel-badge">OPTION 2 • 100% STANDALONE NATIVE GOOGLE PIXEL WATCH 4 WEAR OS APK (v4.0 • 5 FACES: SUB/H2O TIMER &amp; 6-PLAY MPR)</span>
-            <h3 class="pixel-opt-heading">Standalone Native Pixel Watch 4 App (<code>SidelineFamily-PixelWatch4.apk</code>)</h3>
+            <span class="pixel-badge">PIXEL WATCH 4 • STANDALONE WEAR OS APK v4.1</span>
+            <h3 class="pixel-opt-heading"><code>SidelineFamily-PixelWatch4.apk</code></h3>
             <p class="panel-caption">
-              True standalone Wear OS app built for the <strong>Pixel Watch 4</strong> circular Actua AMOLED dome display — now with <strong>5 swipeable faces</strong> including a Wrist Sub-Rotation / Hydration Alert Timer (3m/4m/5m haptic buzzer) &amp; 1-Tap 6-Play BAYFL MPR Jersey Checkoff, Watch-Face Live Ongoing Score Pill, Wireframe Ambient Always-On Display (AOD), 360° dual-clock chronograph bezel, Rotating Crown control, all 19 official rulebooks, and 6-digit PIN Two-Way Live Sync!
+              5 circular Actua AMOLED faces — Dual-Clock Chronograph Bezel, Wrist 40-Yd Combine Stopwatch, Sub/Hydration Buzzer, 6-Play MPR Checkoff, Wireframe AOD, Crown Control &amp; 6-Digit PIN Live Sync.
             </p>
             <a
               id="link-download-watch-apk"
-              href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.0"
+              href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.1"
               download="SidelineFamily-PixelWatch4.apk"
               class="primary-btn pixel-download-link"
             >
-              Download SidelineFamily-PixelWatch4.apk (v4.0 Pixel Watch 4)
+              Download Pixel Watch 4 APK (v4.1)
             </a>
-            <ol class="pixel-steps-list">
-              <li>Download <code>SidelineFamily-PixelWatch4.apk</code> onto your <strong>Pixel phone</strong> above, and install the free <strong>Wear Installer 2</strong> app from Google Play on your phone.</li>
-              <li>On your <strong>Pixel Watch 4</strong>: open <strong>Settings → System → About → Versions</strong> and tap <strong>Build number</strong> 7 times, then open <strong>Settings → Developer options → Wireless debugging</strong> (turn ON while on Wi-Fi).</li>
-              <li>Open <strong>Wear Installer 2</strong> on your Pixel phone → enter your watch IP/port → tap <strong>Custom APK</strong> → select <code>SidelineFamily-PixelWatch4.apk</code> to beam it straight into your <strong>Pixel Watch 4 app launcher</strong>!</li>
-            </ol>
           </div>
 
           <div class="pixel-option-box">
-            <span class="pixel-badge alt">OPTION 3 • INSTANT PIXEL CHROME INSTALL</span>
-            <h3 class="pixel-opt-heading">1-Tap Install via Pixel Chrome</h3>
-            <p class="panel-caption">
-              Chrome on Google Pixel also builds a native home-screen package directly with zero sideload permissions.
-            </p>
+            <span class="pixel-badge alt">INSTANT WEB APP</span>
+            <h3 class="pixel-opt-heading">Pixel Chrome Home-Screen Install</h3>
             <button id="btn-pwa-direct-install" type="button" class="secondary-btn hidden">
-              Install App Now (1-Tap)
+              Install App Now
             </button>
             <p id="pwa-manual-hint" class="panel-caption">
-              In Chrome on your Pixel, tap <strong>⋮</strong> → <strong>Add to Home screen</strong> → <strong>Install</strong>.
+              Chrome menu <strong>⋮</strong> → <strong>Add to Home screen</strong>.
             </p>
           </div>
         </div>
@@ -975,124 +973,220 @@
             height="168"
             class="pixel-qr-img"
           />
-          <strong class="pixel-qr-title">Scan with Pixel Camera</strong>
-          <p class="panel-caption">
-            Point your <strong>Google Pixel Camera</strong> here to open this installer directly on your phone.
-          </p>
+          <strong class="pixel-qr-title">Scan on Pixel</strong>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Android 18 Bottom Sheet: Categorized Sideline Toolbox (keeps main scoreboard header airy & uncluttered) -->
+  <!-- Android 18 Bottom Sheet: Broadcast Command Center (Photographic Header + Vector Icon Grid, Zero Numbered Forms) -->
   <div id="modal-toolbox" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-toolbox-title">
     <div class="modal-card modal-wide">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <div>
-          <h2 id="modal-toolbox-title">🧰 Sideline Toolbox</h2>
-          <p class="panel-caption">
-            All gameday automation, broadcast booths, Bluetooth PA &amp; Watch controls, weather, brackets, and live pro/college rosters neatly organized.
-          </p>
-        </div>
-        <button id="btn-close-toolbox" type="button" class="modal-close" aria-label="Close Sideline Toolbox">✕</button>
+        <h2 id="modal-toolbox-title">Command Center</h2>
+        <button id="btn-close-toolbox" type="button" class="modal-close" aria-label="Close Command Center">✕</button>
       </div>
 
-      <div class="toolbox-sections-stack">
-        <div class="toolbox-category-card">
-          <h3 class="toolbox-category-title">1. Gameday, Clocks &amp; Playbook</h3>
-          <div class="toolbox-actions-grid">
-            <button id="btn-autopilot-toggle" type="button" class="secondary-btn" aria-pressed="true" title="Toggle Smart Sideline Autopilot">
-              ⚡ Autopilot: ON
-            </button>
-            <button id="btn-open-cointoss" type="button" class="secondary-btn" title="Guided Coin Toss &amp; 2nd-Half Defer">
-              🪙 Coin Toss
-            </button>
-            <button id="btn-open-mpr" type="button" class="secondary-btn" title="BAYFL 6-Play Minimum-Play &amp; Tweener Tracker">
-              ✓ 6-Play MPR
-            </button>
-            <button id="btn-open-wristband" type="button" class="secondary-btn" title="Design &amp; export 6-play color-coded QB wristband card">
-              📋 QB Wristband
-            </button>
-            <button id="btn-copy-recap" type="button" class="secondary-btn">
-              📋 Copy Text Recap
-            </button>
-            <button id="btn-new-game" type="button" class="secondary-btn toolbox-danger-btn" title="Start a fresh game">
-              🔄 Reset / New Game
-            </button>
+      <div class="photo-hero-card photo-hero-card--aerial" style="min-height:126px;">
+        <div class="photo-hero-inner">
+          <div>
+            <span class="photo-hero-kicker">SIDELINE STUDIO • BROADCAST &amp; ANALYTICS</span>
+            <h3 class="photo-hero-title">Gameday Operations</h3>
+          </div>
+          <div class="photo-hero-actions">
+            <button id="btn-toolbox-jumbotron" type="button" class="photo-glass-btn photo-glass-btn--gold">Launch Jumbotron TV</button>
           </div>
         </div>
+      </div>
 
-        <div class="toolbox-category-card">
-          <h3 class="toolbox-category-title">2. Broadcast, Tailgate PA &amp; Pixel Watch</h3>
-          <div class="toolbox-actions-grid">
-            <button id="btn-open-pa-watch" type="button" class="secondary-btn" title="Bluetooth Tailgate PA Stadium Announcer &amp; Pixel Watch Wrist Ref">
-              📢 PA &amp; ⌚ Watch
-            </button>
-            <button id="btn-open-bleacher-cast" type="button" class="secondary-btn" title="Broadcast live scoreboard with scannable QR code">
-              📺 Bleacher QR Cast
-            </button>
-            <button id="btn-share-png-card" type="button" class="secondary-btn" title="Generate &amp; share broadcast PNG score card">
-              🖼 Share Score Card
-            </button>
-            <button id="btn-open-gazette-awards" type="button" class="secondary-btn" title="Postgame Hometown Gazette Story &amp; Printable Youth Award Certificates">
-              📰 Gazette &amp; Awards
-            </button>
-          </div>
+      <div class="pro-command-section">
+        <h3 class="pro-command-kicker">Broadcast &amp; Live Crew</h3>
+        <div class="pro-command-grid">
+          <button id="btn-toolbox-crew-coop" type="button" class="pro-command-tile pro-command-tile--accent">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="2" y="13" width="4" height="6" rx="1.5"/><rect x="18" y="13" width="4" height="6" rx="1.5"/><path d="M18 19a4 4 0 0 1-4 3h-3"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Crew Co-Op &amp; PTT</span><span class="pro-tile-meta">2 Phones + Headset</span></span>
+          </button>
+
+          <button id="btn-open-bleacher-cast" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h7v7h-7z"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Bleacher QR Cast</span><span class="pro-tile-meta">Live Spectator Feed</span></span>
+          </button>
+
+          <button id="btn-open-pa-watch" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><path d="M9.5 3h5l.8 3.2h-6.6L9.5 3zM9.5 21h5l.8-3.2h-6.6L9.5 21z"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">PA &amp; Watch 4</span><span class="pro-tile-meta">Speaker + 6-Digit PIN</span></span>
+          </button>
+
+          <button id="btn-toolbox-story-mp4" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><polygon points="10.5 9.5 15 12 10.5 14.5" fill="currentColor"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">9:16 Game Story</span><span class="pro-tile-meta">Reels / Shorts Video</span></span>
+          </button>
+
+          <button id="btn-toolbox-telestrator" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="13" height="12" rx="2"/><polygon points="15.5 10 21.5 7 21.5 17 15.5 14"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Telestrator Cam</span><span class="pro-tile-meta">Chalk + 0.5× Replay</span></span>
+          </button>
+
+          <button id="btn-share-png-card" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Score Card PNG</span><span class="pro-tile-meta">1080×1320 Graphic</span></span>
+          </button>
         </div>
+      </div>
 
-        <div class="toolbox-category-card">
-          <h3 class="toolbox-category-title">3. League, Weather, Playoffs &amp; Rosters</h3>
-          <div class="toolbox-actions-grid">
-            <button id="btn-open-bayfl" type="button" class="directory-cta-btn" title="Berks Area Youth Football League Divisions, 12 Member Clubs &amp; 2027 Season Editor">
-              <span>🏈 BAYFL Youth Hub</span>
-            </button>
-            <button id="btn-open-bracket" type="button" class="secondary-btn" title="BAYFL Playoff Bracket, Tiebreakers &amp; Saturday Jamboree">
-              🏆 Playoff Bracket
-            </button>
-            <button id="btn-open-weather-lightning" type="button" class="secondary-btn" title="Live Stadium Weather, Wind &amp; 30-Min PIAA Lightning Delay">
-              ⚡ Weather &amp; Lightning
-            </button>
-            <button id="btn-open-directory" type="button" class="directory-cta-btn">
-              <span>🏈 NFL &amp; College Rosters</span>
-            </button>
-            <button id="btn-open-live-espn" type="button" class="secondary-btn" title="Auto-sync live ESPN NFL &amp; NCAA games every 20 seconds">
-              📡 Live ESPN Sync
-            </button>
-          </div>
+      <div class="pro-command-section">
+        <h3 class="pro-command-kicker">Analytics, Combine &amp; Playbook</h3>
+        <div class="pro-command-grid">
+          <button id="btn-toolbox-spray-radar" type="button" class="pro-command-tile pro-command-tile--accent">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M3 9.5h18M3 14.5h18"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Tendency Radar</span><span class="pro-tile-meta">9-Zone Spray Map</span></span>
+          </button>
+
+          <button id="btn-toolbox-depth" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="8" r="2.2"/><circle cx="17" cy="8" r="2.2"/><circle cx="12" cy="15" r="2.5"/><path d="M4 12h16" stroke-dasharray="2 2"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Depth Chart</span><span class="pro-tile-meta">Formation Turf Board</span></span>
+          </button>
+
+          <button id="btn-toolbox-combine" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.6 1.8M9.5 2.5h5M12 2.5v3"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">40-Yd Combine</span><span class="pro-tile-meta">Stopwatch &amp; Speed</span></span>
+          </button>
+
+          <button id="btn-toolbox-winprob" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 17 9 11 13 14 21 6"/><polyline points="16 6 21 6 21 11"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Win-Prob &amp; 4th AI</span><span class="pro-tile-meta">Go / Punt / FG Model</span></span>
+          </button>
+
+          <button id="btn-toolbox-foil-cards" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M9 7.5h6M9 16.5h6"/><circle cx="12" cy="12" r="2.2"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Foil Cards</span><span class="pro-tile-meta">3D Prism Collector</span></span>
+          </button>
+
+          <button id="btn-open-wristband" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l4-5 4 3 3-4"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">QB Wristband</span><span class="pro-tile-meta">6-Play Route Sheet</span></span>
+          </button>
         </div>
+      </div>
 
-        <div class="toolbox-category-card">
-          <h3 class="toolbox-category-title">4. Pro Flagship Studio (v3.9)</h3>
-          <div class="toolbox-actions-grid">
-            <button id="btn-toolbox-winprob" type="button" class="primary-btn" title="Live Win-Probability Curve &amp; Division-Aware 4th-Down Analytics Coach">
-              📈 Win-Prob &amp; 4th Down
-            </button>
-            <button id="btn-toolbox-foil-cards" type="button" class="primary-btn" title="3D-Tiltable Holographic Foil Athlete Trading Cards">
-              ✨ Foil Trading Cards
-            </button>
-            <button id="btn-toolbox-telestrator" type="button" class="secondary-btn" title="Madden/Romo Film-Room Telestrator &amp; 0.5× Slow-Mo Replay">
-              🎥 Telestrator &amp; 0.5×
-            </button>
-          </div>
-        </div>
+      <div class="pro-command-section">
+        <h3 class="pro-command-kicker">League, Season &amp; Field Ops</h3>
+        <div class="pro-command-grid">
+          <button id="btn-open-bayfl" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.5l8 3.2v5.8c0 5-3.4 8.8-8 10.2-4.6-1.4-8-5.2-8-10.2V5.7l8-3.2z"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">BAYFL Hub</span><span class="pro-tile-meta">7 Divisions &amp; 12 Clubs</span></span>
+          </button>
 
-        <div class="toolbox-category-card">
-          <h3 class="toolbox-category-title">5. Broadcast Truck &amp; Season Commissioner (v4.0)</h3>
-          <div class="toolbox-actions-grid">
-            <button id="btn-toolbox-crew-coop" type="button" class="primary-btn" title="Multi-Phone 2-Parent Sideline Crew Co-Op (Spotter + Clocks)">
-              👥 2-Parent Crew Co-Op
-            </button>
-            <button id="btn-toolbox-spray-radar" type="button" class="primary-btn" title="9-Zone Pass &amp; Rush Tendency Spray Radar + 1200×900 Scouting PNG">
-              🎯 Pass/Rush Spray Radar
-            </button>
-            <button id="btn-toolbox-story-mp4" type="button" class="primary-btn" title="Vertical 9:16 Game Story Auto-Recap Video Generator">
-              🎬 9:16 Game Story Video
-            </button>
-            <button id="btn-toolbox-schedule-ics" type="button" class="secondary-btn" title="Multi-Week Season Schedule, Halftime Snack &amp; Chain-Gang Roster + .ics Calendar Export">
-              📅 Schedule &amp; Snack .ics
-            </button>
-          </div>
+          <button id="btn-open-directory" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="7" r="3.5"/><path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3A4.5 4.5 0 0 1 15 18.5V20M17 8h4M19 6v4"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">NFL &amp; NCAA</span><span class="pro-tile-meta">800+ Live Rosters</span></span>
+          </button>
+
+          <button id="btn-toolbox-schedule-ics" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Schedule &amp; .ics</span><span class="pro-tile-meta">Calendar &amp; Crew</span></span>
+          </button>
+
+          <button id="btn-open-bracket" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM12 12v5M8 21h8"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Playoff Bracket</span><span class="pro-tile-meta">Seeds &amp; Jamboree</span></span>
+          </button>
+
+          <button id="btn-open-live-espn" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">ESPN Live Sync</span><span class="pro-tile-meta">20s Score Mirror</span></span>
+          </button>
+
+          <button id="btn-open-weather-lightning" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="13 2 4 14 12 14 11 22 20 10 12 10 13 2"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Turf Weather</span><span class="pro-tile-meta">Wind &amp; 30m Delay</span></span>
+          </button>
+
+          <button id="btn-open-mpr" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">6-Play MPR</span><span class="pro-tile-meta">Snap Compliance</span></span>
+          </button>
+
+          <button id="btn-open-cointoss" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Coin Toss</span><span class="pro-tile-meta">Flip &amp; 2H Defer</span></span>
+          </button>
+
+          <button id="btn-open-gazette-awards" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Gazette &amp; Awards</span><span class="pro-tile-meta">Press &amp; Certificates</span></span>
+          </button>
+
+          <button id="btn-toolbox-vault" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Backup Vault</span><span class="pro-tile-meta">.sideline.json</span></span>
+          </button>
+
+          <button id="btn-autopilot-toggle" type="button" class="pro-command-tile" aria-pressed="true">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Autopilot: ON</span><span class="pro-tile-meta">Auto Clocks &amp; Chains</span></span>
+          </button>
+
+          <button id="btn-copy-recap" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Copy Box Score</span><span class="pro-tile-meta">SMS Text Summary</span></span>
+          </button>
+
+          <button id="btn-new-game" type="button" class="pro-command-tile pro-command-tile--danger">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Reset Matchup</span><span class="pro-tile-meta">Fresh Kickoff</span></span>
+          </button>
         </div>
       </div>
     </div>
@@ -1103,20 +1197,15 @@
     <div class="modal-card modal-wide">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <div>
-          <h2 id="modal-live-espn-title">📡 Live ESPN Game Auto-Sync</h2>
-          <p class="panel-caption">
-            Attach any NFL or NCAA College matchup to automatically pull live score, quarter, clock, possession, ball spot, down &amp; distance, and play-by-play every 20 seconds.
-          </p>
-        </div>
+        <h2 id="modal-live-espn-title">ESPN Live Scoreboard Mirror</h2>
         <button id="btn-close-live-espn" type="button" class="modal-close" aria-label="Close Live ESPN Auto-Sync dialog">✕</button>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <button type="button" class="secondary-btn" data-espn-league="all">All Games</button>
-        <button type="button" class="secondary-btn" data-espn-league="nfl">Pro (NFL)</button>
-        <button type="button" class="secondary-btn" data-espn-league="college-football">College (NCAA)</button>
+        <button type="button" class="secondary-btn" data-espn-league="all">All</button>
+        <button type="button" class="secondary-btn" data-espn-league="nfl">NFL</button>
+        <button type="button" class="secondary-btn" data-espn-league="college-football">NCAA</button>
       </div>
-      <p id="live-espn-modal-status" class="panel-caption" style="margin-bottom:10px;">Fetching live ESPN scoreboard...</p>
+      <p id="live-espn-modal-status" class="panel-caption" style="margin-bottom:10px;">Loading scoreboard...</p>
       <div id="live-espn-games-list" style="display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto;"></div>
     </div>
   </div>
@@ -1126,35 +1215,84 @@
     <div class="modal-card modal-wide">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <div>
-          <h2 id="modal-bayfl-title">🏈 BAYFL Youth Hub (2026 Bylaws &amp; 2027 Editor)</h2>
-          <p class="panel-caption">
-            Berks Area Youth Football League • 7 Official Divisions, 12 Member Organizations, Bylaws Digest &amp; 2026→2027 Season Editor
-          </p>
-        </div>
+        <h2 id="modal-bayfl-title">BAYFL League Hub (2026–2027)</h2>
         <button id="btn-close-bayfl" type="button" class="modal-close" aria-label="Close BAYFL Youth Hub">✕</button>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
         <button type="button" class="primary-btn" data-bayfl-tab="divisions">Divisions &amp; 12 Clubs</button>
-        <button type="button" class="secondary-btn" data-bayfl-tab="bylaws">2026 Bylaws Digest</button>
-        <button type="button" class="secondary-btn" data-bayfl-tab="editor">2027 Season Editor</button>
+        <button type="button" class="secondary-btn" data-bayfl-tab="bylaws">2026 Bylaws</button>
+        <button type="button" class="secondary-btn" data-bayfl-tab="editor">2027 Editor</button>
       </div>
       <div id="bayfl-hub-body" style="display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow-y:auto;padding-right:4px;"></div>
     </div>
   </div>
 
-  <!-- Android 18 Bottom Sheet: Overachiever Sideline Tools (Coin Toss, Bleacher QR Cast, Weather/Lightning, 6-Play MPR, QB Wristband Designer) -->
+  <!-- Android 18 Bottom Sheet: Modular Studio Drawer -->
   <div id="modal-overachiever" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="overachiever-modal-title">
     <div class="modal-card modal-wide">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
         <div>
-          <h2 id="overachiever-modal-title">Sideline Tool</h2>
+          <h2 id="overachiever-modal-title">Studio</h2>
           <p id="overachiever-modal-sub" class="panel-caption"></p>
         </div>
         <button id="btn-close-overachiever" type="button" class="modal-close" aria-label="Close dialog">✕</button>
       </div>
       <div id="overachiever-modal-body" style="display:flex;flex-direction:column;gap:10px;max-height:64vh;overflow-y:auto;padding-right:4px;"></div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Landscape Tailgate Tablet / TV Jumbotron Arena Overlay (Wave 6 Pillar 1) -->
+  <div id="jumbotron-overlay" class="jumbotron-overlay hidden" role="dialog" aria-modal="true" aria-label="Stadium Jumbotron Arena Display">
+    <canvas id="jumbotron-fireworks-canvas" class="jumbotron-fireworks-canvas"></canvas>
+    <div class="jumbotron-topbar">
+      <div>
+        <span class="photo-hero-kicker" id="jumbo-level-kicker">STADIUM ARENA DISPLAY</span>
+        <div style="font-family:var(--font-display);font-size:1.35rem;font-weight:800;letter-spacing:0.04em;" id="jumbo-match-title">GAMEDAY</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" id="btn-jumbo-fireworks" class="photo-glass-btn">Pyro Burst</button>
+        <button type="button" id="btn-jumbo-fullscreen" class="photo-glass-btn">Fullscreen</button>
+        <button type="button" id="btn-jumbo-close" class="photo-glass-btn photo-glass-btn--gold">Exit Arena</button>
+      </div>
+    </div>
+
+    <div class="jumbotron-arena-grid">
+      <div class="jumbotron-team-wing" id="jumbo-wing-away">
+        <div id="jumbo-crest-away"></div>
+        <div class="jumbotron-team-name" id="jumbo-name-away">AWAY</div>
+        <div class="jumbotron-score-num" id="jumbo-score-away">0</div>
+        <div style="display:flex;gap:8px;margin-top:0.75rem;">
+          <button type="button" id="btn-jumbo-td-away" class="photo-glass-btn photo-glass-btn--gold">+6 TD</button>
+          <span id="jumbo-to-away" class="photo-glass-btn" style="cursor:default;">3 TO</span>
+        </div>
+      </div>
+
+      <div class="jumbotron-center-tower">
+        <span class="photo-hero-kicker" id="jumbo-period-label">1ST QUARTER</span>
+        <div class="jumbotron-led-clock" id="jumbo-clock-readout">12:00</div>
+        <div class="jumbotron-led-playclock" id="jumbo-playclock-readout">40s</div>
+        <div class="jumbotron-down-banner" id="jumbo-down-dist">1ST &amp; 10 • OWN 25</div>
+        <div style="display:flex;gap:8px;margin-top:0.35rem;">
+          <button type="button" id="btn-jumbo-clock-toggle" class="photo-glass-btn photo-glass-btn--gold">Start Clock</button>
+          <button type="button" id="btn-jumbo-next-down" class="photo-glass-btn">Next Down</button>
+        </div>
+      </div>
+
+      <div class="jumbotron-team-wing" id="jumbo-wing-home">
+        <div id="jumbo-crest-home"></div>
+        <div class="jumbotron-team-name" id="jumbo-name-home">HOME</div>
+        <div class="jumbotron-score-num" id="jumbo-score-home">0</div>
+        <div style="display:flex;gap:8px;margin-top:0.75rem;">
+          <button type="button" id="btn-jumbo-td-home" class="photo-glass-btn photo-glass-btn--gold">+6 TD</button>
+          <span id="jumbo-to-home" class="photo-glass-btn" style="cursor:default;">3 TO</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="jumbotron-footer" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+      <span id="jumbo-last-play" style="font-size:0.95rem;font-weight:700;opacity:0.88;">Kickoff Ready</span>
+      <span style="font-size:0.72rem;font-weight:800;letter-spacing:0.14em;color:#fcc934;">SIDELINE FAMILY BROADCAST</span>
     </div>
   </div>
 

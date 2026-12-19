@@ -1,13 +1,13 @@
 {
   "name": "sideline-family-football",
-  "version": "4.0.0",
-  "description": "ESPN Broadcast Truck & League Commissioner American Football scorekeeper across Native Pixel Phone (2-Parent Crew Co-Op, Spray Radar, 9:16 Story MP4, Schedule .ics), Standalone Pixel Watch 4 (5-Face Sub Timer & 6-Play MPR) & Web",
+  "version": "4.1.0",
+  "description": "Photographic Pro-Sports American Football Broadcast Scorekeeper across Native Pixel Phone (Jumbotron TV, 40-Yd Combine, PTT Coach Headset, Depth Chart, Spray Radar, Telestrator MP4, Foil Cards), Standalone Pixel Watch 4 & Web",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
+    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/wave6Suite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
     "start": "node server.js",
     "dev": "node server.js"
   }

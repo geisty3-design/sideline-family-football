@@ -98,6 +98,21 @@ import {
   saveWebSeasonSchedule,
   zoneTitleWeb,
 } from './wave5Suite.js';
+import {
+  FORMATION_TEMPLATES,
+  computeCombineRatings,
+  drawWebFormationBoard,
+  exportWebFormationPng,
+  exportWebSeasonVaultJson,
+  launchJumbotronFireworks,
+  loadWebCombineRecords,
+  loadWebFormations,
+  playWalkieTalkieChirp,
+  recordThreeSecondPttClip,
+  restoreWebSeasonVaultObject,
+  saveWebCombineRecord,
+  saveWebFormations,
+} from './wave6Suite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -3312,17 +3327,49 @@ function renderRulesGuide() {
   const grid = $('rules-guide-grid');
   grid.innerHTML = '';
   for (const lvl of FOOTBALL_LEVELS) {
+    const isActive = lvl.id === game.levelId;
     const card = document.createElement('article');
-    card.className = `rule-guide-card ${lvl.id === game.levelId ? 'highlighted' : ''}`;
-    const bullets = lvl.familyNotes.map((n) => `<li>${escapeXml(n)}</li>`).join('');
-    const otLine = lvl.overtimeRule
-      ? `<li><strong>Overtime:</strong> ${escapeXml(lvl.overtimeRule.summary)}</li>`
-      : '';
+    card.className = `rule-guide-card ${isActive ? 'highlighted' : ''}`;
+    const pcLabel = lvl.playClockPresets?.[0]?.label || '40s';
+    const tags = (lvl.familyNotes || [])
+      .slice(0, 3)
+      .map((n) => `<span class="rule-tag-pill">${escapeXml(n.split('—')[0].split('.')[0].slice(0, 44))}</span>`)
+      .join('');
     card.innerHTML = `
-      <h3 class="rule-guide-title">${escapeXml(lvl.fullName)}</h3>
-      <div class="rule-guide-meta">${lvl.totalPeriods} × ${lvl.periodMinutes}m ${lvl.periodType}s • ${lvl.fieldLength}-Yd Field • ${(lvl.penalties || []).length} Official Penalties</div>
-      <ul class="rule-guide-list">${bullets}${otLine}</ul>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <h3 class="rule-guide-title" style="margin:0;">${escapeXml(lvl.fullName)}</h3>
+        ${
+          isActive
+            ? `<span class="sync-chip synced">ACTIVE</span>`
+            : `<button type="button" class="inline-action-btn btn-activate-rulebook">Use</button>`
+        }
+      </div>
+      <div class="rule-spec-metrics">
+        <div class="rule-metric-box">
+          <span class="rule-metric-val">${lvl.totalPeriods}×${lvl.periodMinutes}m</span>
+          <span class="rule-metric-lbl">${escapeXml(lvl.periodType)}s</span>
+        </div>
+        <div class="rule-metric-box">
+          <span class="rule-metric-val">${lvl.fieldLength}y</span>
+          <span class="rule-metric-lbl">TURF</span>
+        </div>
+        <div class="rule-metric-box">
+          <span class="rule-metric-val">${escapeXml(pcLabel.split(' ')[0])}</span>
+          <span class="rule-metric-lbl">CLOCK</span>
+        </div>
+        <div class="rule-metric-box">
+          <span class="rule-metric-val">${(lvl.penalties || []).length}</span>
+          <span class="rule-metric-lbl">FOULS</span>
+        </div>
+      </div>
+      <div class="rule-tag-pills">${tags}</div>
     `;
+    card.querySelector('.btn-activate-rulebook')?.addEventListener('click', () => {
+      if (!isSpectatorReadOnly) {
+        applyLevelRuleset(lvl.id);
+        switchActiveView('scoreboard');
+      }
+    });
     grid.appendChild(card);
   }
 }
@@ -3365,6 +3412,7 @@ function renderAll() {
   renderRosterView();
   renderSavedGamesView();
   renderRulesGuide();
+  syncWebJumbotronOverlay();
   scheduleWebWatchSyncPush();
   scheduleWebCrewCoOpPush();
 }
@@ -3514,7 +3562,7 @@ function initEventListeners() {
     $('modal-toolbox')?.classList.add('hidden');
   });
   $('modal-toolbox')?.addEventListener('click', (e) => {
-    const actionBtn = e.target.closest('.toolbox-actions-grid button');
+    const actionBtn = e.target.closest('.pro-command-grid button, .toolbox-actions-grid button, #btn-toolbox-jumbotron');
     if (actionBtn && actionBtn.id !== 'btn-autopilot-toggle') {
       $('modal-toolbox')?.classList.add('hidden');
     }
@@ -4295,7 +4343,12 @@ function initPixelFeaturesAndShortcuts() {
 function updateAutopilotBtnUi() {
   const btn = $('btn-autopilot-toggle');
   if (!btn) return;
-  btn.textContent = sidelineAutopilotEnabled ? '⚡ Autopilot: ON' : '⚡ Autopilot: OFF';
+  const titleSpan = btn.querySelector('.pro-tile-title');
+  if (titleSpan) {
+    titleSpan.textContent = sidelineAutopilotEnabled ? 'Autopilot: ON' : 'Autopilot: OFF';
+  } else {
+    btn.textContent = sidelineAutopilotEnabled ? 'Autopilot: ON' : 'Autopilot: OFF';
+  }
   btn.setAttribute('aria-pressed', String(sidelineAutopilotEnabled));
 }
 
@@ -6409,8 +6462,8 @@ function openWebPaAndWatchModal() {
           ${webWatchSyncEnabled ? '✓ Watch 4 Live Sync: ON' : 'Enable Watch 4 Live Sync'}
         </button>
         <button type="button" id="btn-new-watch4-pin" class="secondary-btn">New PIN</button>
-        <a href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.0" download="SidelineFamily-PixelWatch4.apk" class="primary-btn" style="text-decoration:none;">
-          ⬇ Download Watch 4 APK (v4.0)
+        <a href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.1" download="SidelineFamily-PixelWatch4.apk" class="primary-btn" style="text-decoration:none;">
+          Download Watch 4 APK (v4.1)
         </a>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">
@@ -7095,6 +7148,7 @@ const webCrewClientId = (() => {
   }
 })();
 let webCrewLastSeq = 0;
+let webCrewLastPttSeq = 0;
 let webCrewApplyingRemote = false;
 let webCrewPollTimer = null;
 let webCrewPushTimer = null;
@@ -7171,6 +7225,29 @@ function setWebCrewCoOpState(enabled, customCode = null) {
         if (!resp.ok) return;
         const data = await resp.json();
         webCrewMembersSummary = formatCrewMembersList(data.members);
+
+        // Incoming Sideline Push-to-Talk Coach Headset Burst
+        if (data.ptt && data.ptt.seq > webCrewLastPttSeq) {
+          webCrewLastPttSeq = data.ptt.seq;
+          if (data.ptt.senderId !== webCrewClientId) {
+            if (!audioCtx && typeof AudioContext !== 'undefined') {
+              audioCtx = new AudioContext();
+            }
+            playWalkieTalkieChirp(audioCtx);
+            if (data.ptt.audioBase64) {
+              try {
+                const audio = new Audio(`data:${data.ptt.audioMime || 'audio/webm'};base64,${data.ptt.audioBase64}`);
+                audio.play().catch(() => {});
+              } catch {
+                // Ignored
+              }
+            } else if (data.ptt.quickCall) {
+              speakWebPaText(`${data.ptt.senderName}: ${data.ptt.quickCall}`);
+            }
+            showAlert(`Headset [${data.ptt.senderName}]: ${data.ptt.quickCall || 'Voice Transmission'}`);
+          }
+        }
+
         if (data.seq > webCrewLastSeq && data.gameState) {
           webCrewLastSeq = data.seq;
           if (data.lastClientId !== webCrewClientId) {
@@ -7237,66 +7314,128 @@ function setWebCrewCoOpState(enabled, customCode = null) {
   }
 }
 
+async function sendWebCrewPttBurst({ audioBase64 = '', audioMime = '', quickCall = '' }) {
+  if (!webCrewEnabled) setWebCrewCoOpState(true);
+  if (!audioCtx && typeof AudioContext !== 'undefined') audioCtx = new AudioContext();
+  playWalkieTalkieChirp(audioCtx);
+  const resp = await fetch('/api/crew-sync/ptt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      code: webCrewCode,
+      clientId: webCrewClientId,
+      memberName: webCrewName,
+      audioBase64,
+      audioMime,
+      quickCall,
+    }),
+  });
+  if (resp.ok) {
+    const j = await resp.json();
+    if (j.pttSeq > webCrewLastPttSeq) webCrewLastPttSeq = j.pttSeq;
+  }
+}
+
 function openWebCrewCoOpModal() {
   $('modal-toolbox')?.classList.add('hidden');
   cleanupActiveWebHighlightSession();
   const body = openOverachieverModal(
-    '👥 2-Parent Sideline Crew Co-Op',
-    'Pair two phones to the same live game with conflict-free Role Split: one parent spots Touchdowns, Yardage & Kids while the other runs Clocks, Quarters & Timeouts!'
+    'Crew Co-Op & Coach Headset',
+    'Role-split dual-phone scoring + instant Push-to-Talk sideline headset'
   );
   if (!body) return;
 
   const renderCrewUi = () => {
     const statusText = webCrewEnabled
       ? webCrewMembersSummary
-        ? `🟢 Connected Crew: ${webCrewMembersSummary}`
-        : `🟢 Co-Op Live as ${webCrewName} — waiting for partner phone to join ${webCrewCode}`
-      : '⚪ Co-Op Paused — pick your role below and click Enable 2-Parent Co-Op.';
+        ? `LIVE • ${webCrewMembersSummary}`
+        : `LIVE AS ${webCrewName.toUpperCase()} • WAITING FOR PARTNER`
+      : 'OFFLINE • SELECT ROLE & ENABLE';
 
     body.innerHTML = `
-      <div class="saved-item-card">
-        <div style="font-family:var(--font-mono);font-size:1.5rem;font-weight:800;color:#FCC934;background:#101720;padding:0.6rem 1rem;border-radius:16px;text-align:center;">
-          CREW CODE: ${escapeXml(webCrewCode)}
-        </div>
-        <p class="panel-caption" style="margin-top:8px;"><strong>${escapeXml(statusText)}</strong></p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-          <button type="button" id="btn-crew-toggle" class="${webCrewEnabled ? 'primary-btn' : 'secondary-btn'}">
-            ${webCrewEnabled ? '✓ Crew Co-Op: ON' : 'Enable 2-Parent Co-Op'}
-          </button>
-          <button type="button" id="btn-crew-copy-invite" class="secondary-btn">📋 Copy Crew Invite</button>
-          <button type="button" id="btn-crew-new-code" class="secondary-btn">New Code</button>
+      <div class="photo-hero-card photo-hero-card--aerial" style="min-height:118px;margin-bottom:6px;">
+        <div class="photo-hero-inner">
+          <div>
+            <span class="photo-hero-kicker">${escapeXml(statusText)}</span>
+            <h3 class="photo-hero-title">CODE: ${escapeXml(webCrewCode)}</h3>
+          </div>
+          <div class="photo-hero-actions">
+            <button type="button" id="btn-crew-toggle" class="photo-glass-btn ${webCrewEnabled ? 'photo-glass-btn--gold' : ''}">
+              ${webCrewEnabled ? 'Co-Op Active' : 'Enable Co-Op'}
+            </button>
+            <button type="button" id="btn-crew-copy-invite" class="photo-glass-btn">Copy Invite</button>
+            <button type="button" id="btn-crew-new-code" class="photo-glass-btn">New Code</button>
+          </div>
         </div>
       </div>
 
       <div class="saved-item-card">
-        <strong>1. Choose Your Sideline Role</strong>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="letter-spacing:0.06em;font-size:0.78rem;text-transform:uppercase;">Push-to-Talk Coach Headset</strong>
+          <span id="ptt-live-status" class="sync-chip synced">READY</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" id="btn-ptt-record-voice" class="primary-btn">Transmit 3s Voice Burst</button>
+          ${['Sub Rotation Next Whistle', 'Clock Stop on 1st Down', 'Watch Sweep Left', 'Red Zone Alert']
+            .map(
+              (call) =>
+                `<button type="button" data-ptt-quick="${escapeXml(call)}" class="secondary-btn" style="font-size:0.78rem;">${escapeXml(call)}</button>`
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <div class="saved-item-card">
+        <strong style="letter-spacing:0.06em;font-size:0.78rem;text-transform:uppercase;">Role Assignment</strong>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:8px;">
           ${[
-            ['spotter', '🎯 Play & Score Spotter', 'Owns Touchdowns, PATs, Yardage, Downs & Athlete Snaps'],
-            ['clock', '⏱ Clock & Period Operator', 'Owns Game Clock, Quarters/Halves & Team Timeouts'],
-            ['all', '⚡ Full Co-Captain', 'Syncs both Plays & Clocks together'],
+            ['spotter', 'Play & Score Spotter', 'Scores, Yards, Downs & Snaps'],
+            ['clock', 'Clock Operator', 'Game Clock, Periods & Timeouts'],
+            ['all', 'Co-Captain', 'Full Plays + Clocks'],
           ]
             .map(
               ([id, title, desc]) => `
               <button type="button" data-crew-role="${id}" class="${webCrewRole === id ? 'primary-btn' : 'secondary-btn'}" style="text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;padding:10px 14px;">
-                <strong>${webCrewRole === id ? '✓ ' : ''}${escapeXml(title)}</strong>
-                <span style="font-size:0.78rem;opacity:0.86;">${escapeXml(desc)}</span>
+                <strong>${webCrewRole === id ? '● ' : ''}${escapeXml(title)}</strong>
+                <span style="font-size:0.74rem;opacity:0.84;">${escapeXml(desc)}</span>
               </button>`
             )
             .join('')}
         </div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;">
-          <input id="inp-crew-member-name" type="text" maxlength="22" value="${escapeXml(webCrewName)}" placeholder="Your Name (e.g. Dad, Mom, Coach)" class="quick-player-input" style="flex:1;min-width:170px;" />
-          <button type="button" id="btn-crew-save-name" class="secondary-btn">Save Name</button>
-        </div>
-
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">
-          <input id="inp-crew-join-code" type="text" maxlength="10" placeholder="Enter Partner's 6-Char Crew Code" class="quick-player-input" style="flex:1;min-width:170px;text-transform:uppercase;" />
-          <button type="button" id="btn-crew-join" class="primary-btn">Join Crew</button>
+          <input id="inp-crew-member-name" type="text" maxlength="22" value="${escapeXml(webCrewName)}" placeholder="Callsign (Dad, Mom, Booth)" class="quick-player-input" style="flex:1;min-width:150px;" />
+          <button type="button" id="btn-crew-save-name" class="secondary-btn">Save</button>
+          <input id="inp-crew-join-code" type="text" maxlength="10" placeholder="Join Partner Code" class="quick-player-input" style="flex:1;min-width:140px;text-transform:uppercase;" />
+          <button type="button" id="btn-crew-join" class="primary-btn">Join</button>
         </div>
       </div>
     `;
+
+    body.querySelector('#btn-ptt-record-voice')?.addEventListener('click', async () => {
+      const st = body.querySelector('#ptt-live-status');
+      const btn = body.querySelector('#btn-ptt-record-voice');
+      try {
+        if (btn) btn.disabled = true;
+        if (st) st.textContent = 'ON AIR (3s)...';
+        const clip = await recordThreeSecondPttClip();
+        if (st) st.textContent = 'TRANSMITTING...';
+        await sendWebCrewPttBurst(clip);
+        if (st) st.textContent = 'SENT ✓';
+      } catch {
+        if (st) st.textContent = 'MIC BLOCKED — USE QUICK CALLS';
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+    body.querySelectorAll('[data-ptt-quick]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const call = b.getAttribute('data-ptt-quick') || '';
+        const st = body.querySelector('#ptt-live-status');
+        if (st) st.textContent = 'SENT ✓';
+        await sendWebCrewPttBurst({ quickCall: call });
+      });
+    });
 
     body.querySelector('#btn-crew-toggle')?.addEventListener('click', () => {
       setWebCrewCoOpState(!webCrewEnabled);
@@ -7310,10 +7449,10 @@ function openWebCrewCoOpModal() {
       renderCrewUi();
     });
     body.querySelector('#btn-crew-copy-invite')?.addEventListener('click', async () => {
-      const txt = `🏈 Join my Sideline Family 2-Parent Co-Op Crew!\nMatchup: ${game.awayName} vs ${game.homeName}\nCrew Code: ${webCrewCode}\nOpen Sideline Family → Toolbox → 2-Parent Crew Co-Op and enter ${webCrewCode}!`;
+      const txt = `Sideline Crew Code: ${webCrewCode} (${game.awayName} vs ${game.homeName}) — Join in Command Center -> Crew Co-Op & PTT`;
       try {
         await navigator.clipboard.writeText(txt);
-        showAlert(`Copied Crew Code ${webCrewCode} invite to clipboard!`);
+        showAlert(`Copied Crew Code ${webCrewCode}!`);
       } catch {
         showAlert(txt);
       }
@@ -7761,14 +7900,534 @@ function initWave5BroadcastSuite() {
   $('btn-games-open-schedule')?.addEventListener('click', openWebSeasonScheduleModal);
 }
 
+// ============================================================================
+// WAVE 6 FLAGSHIP PRO-SPORTS SUITE (v4.1.0)
+// 1. Full-Screen Landscape Tailgate Tablet / TV Jumbotron Arena + Fireworks
+// 2. Youth Athlete Combine & 40-Yd Reaction Stopwatch Lab
+// 3. Interactive Visual Offensive & Defensive Depth Chart Turf Board + PNG
+// 4. Full Season Backup Vault (.sideline.json Export & Restore)
+// ============================================================================
+
+let jumboLastTotalScore = -1;
+let stopJumboFireworks = null;
+
+function syncWebJumbotronOverlay() {
+  const overlay = $('jumbotron-overlay');
+  if (!overlay || overlay.classList.contains('hidden')) return;
+  const lvl = getLevelById(game.levelId);
+
+  $('jumbo-level-kicker').textContent = `${lvl.fullName.toUpperCase()} • ARENA DISPLAY`;
+  $('jumbo-match-title').textContent = (game.title || 'GAMEDAY').toUpperCase();
+  $('jumbo-name-away').textContent = game.awayName;
+  $('jumbo-name-home').textContent = game.homeName;
+  $('jumbo-score-away').textContent = String(game.awayScore);
+  $('jumbo-score-home').textContent = String(game.homeScore);
+  $('jumbo-to-away').textContent = `${game.awayTimeouts} TO`;
+  $('jumbo-to-home').textContent = `${game.homeTimeouts} TO`;
+
+  const crestAway = $('jumbo-crest-away');
+  const crestHome = $('jumbo-crest-home');
+  if (crestAway) {
+    crestAway.innerHTML = buildTeamCrestHtml(
+      game.awayName,
+      game.awayColor,
+      game.awayLogoUrl || '',
+      76,
+      game.possession === 'away'
+    );
+  }
+  if (crestHome) {
+    crestHome.innerHTML = buildTeamCrestHtml(
+      game.homeName,
+      game.homeColor,
+      game.homeLogoUrl || '',
+      76,
+      game.possession === 'home'
+    );
+  }
+
+  $('jumbo-period-label').textContent = getPeriodFullLabel(game.period, game.totalPeriods, game.status).toUpperCase();
+  const clockEl = $('jumbo-clock-readout');
+  clockEl.textContent = formatClock(game.clockSeconds);
+  clockEl.classList.toggle('is-running', Boolean(clockInterval));
+  $('jumbo-clock-readout').setAttribute('aria-label', `Game Clock ${formatClock(game.clockSeconds)}`);
+
+  const pcText = $('playclock-readout')?.textContent || '40s';
+  $('jumbo-playclock-readout').textContent = `${$('playclock-caption')?.textContent || 'PLAY'} ${pcText}`;
+  $('jumbo-down-dist').textContent = formatDownAndDistance().toUpperCase();
+  $('btn-jumbo-clock-toggle').textContent = clockInterval ? 'Pause Clock' : 'Start Clock';
+
+  const topPlay = game.plays?.[0];
+  $('jumbo-last-play').textContent = topPlay
+    ? `${topPlay.periodLabel} ${topPlay.time} • ${topPlay.teamName}: ${topPlay.label}${topPlay.player ? ` (${topPlay.player})` : ''}`
+    : 'Ready for Kickoff';
+
+  const totalScore = (game.awayScore || 0) + (game.homeScore || 0);
+  if (jumboLastTotalScore >= 0 && totalScore >= jumboLastTotalScore + 6) {
+    if (stopJumboFireworks) stopJumboFireworks();
+    stopJumboFireworks = launchJumbotronFireworks(
+      $('jumbotron-fireworks-canvas'),
+      game.awayColor,
+      game.homeColor
+    );
+  }
+  jumboLastTotalScore = totalScore;
+}
+
+function openWebJumbotronOverlay() {
+  $('modal-toolbox')?.classList.add('hidden');
+  const overlay = $('jumbotron-overlay');
+  if (!overlay) return;
+  jumboLastTotalScore = (game.awayScore || 0) + (game.homeScore || 0);
+  overlay.classList.remove('hidden');
+  syncWebJumbotronOverlay();
+}
+
+function openWebCombineLabModal() {
+  $('modal-toolbox')?.classList.add('hidden');
+  cleanupActiveWebHighlightSession();
+  const body = openOverachieverModal(
+    '40-Yd Combine & Speed Lab',
+    'Reaction-timed 40-Yard Dash stopwatch + Pro Agility, Broad Jump & Arm metrics'
+  );
+  if (!body) return;
+
+  const athletes = familyRoster.length > 0
+    ? familyRoster.map((p) => ({
+        key: p.jersey ? `${p.name} #${p.jersey}` : p.name,
+        name: p.name,
+        jersey: p.jersey || '1',
+        pos: p.position || 'ATH',
+      }))
+    : [{ key: 'Leo #12', name: 'Leo', jersey: '12', pos: 'QB' }];
+
+  let selectedIdx = 0;
+  let dashState = 'idle'; // 'idle' | 'set' | 'running'
+  let whistleAt = 0;
+  let sprintStartedAt = 0;
+  let reactionMs = 0;
+  let liveElapsedSec = 0;
+  let rafId = 0;
+  let setTimer = 0;
+
+  const renderCombine = () => {
+    cancelAnimationFrame(rafId);
+    clearTimeout(setTimer);
+    dashState = 'idle';
+
+    const cur = athletes[selectedIdx] || athletes[0];
+    const records = loadWebCombineRecords();
+    const rec = records[cur.key] || { fortyYdSec: 0, shuttleSec: 0, broadJumpIn: 0, throwDistYd: 0, reactionMs: 0 };
+    const ratings = computeCombineRatings(rec);
+
+    const chips = athletes
+      .map(
+        (a, idx) =>
+          `<button type="button" data-comb-idx="${idx}" class="${idx === selectedIdx ? 'primary-btn' : 'secondary-btn'}" style="padding:5px 11px;font-size:0.8rem;">${escapeXml(a.key)}</button>`
+      )
+      .join('');
+
+    const gaugeBar = (lbl, val, metricText) => `
+      <div style="background:rgba(255,255,255,0.04);padding:10px 12px;border-radius:14px;">
+        <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:800;">
+          <span>${lbl}</span>
+          <span style="color:#FCC934;">${val} OVR • ${metricText}</span>
+        </div>
+        <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.1);margin-top:6px;overflow:hidden;">
+          <div style="height:100%;width:${val}%;background:linear-gradient(90deg,#38BDF8,#FCC934);border-radius:999px;"></div>
+        </div>
+      </div>`;
+
+    body.innerHTML = `
+      <div class="photo-hero-card photo-hero-card--football" style="min-height:118px;margin-bottom:4px;">
+        <div class="photo-hero-inner">
+          <div>
+            <span class="photo-hero-kicker">COMBINE RATING • ${ratings.ovr} OVR</span>
+            <h3 class="photo-hero-title">${escapeXml(cur.key)} (${escapeXml(cur.pos)})</h3>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">${chips}</div>
+
+      <div class="saved-item-card" style="text-align:center;">
+        <span style="font-size:0.7rem;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;opacity:0.7;">40-YARD LASER STOPWATCH</span>
+        <div id="comb-stopwatch-readout" style="font-family:var(--font-display);font-size:3.8rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;margin:6px 0;color:#FCC934;">
+          ${rec.fortyYdSec > 0 ? `${rec.fortyYdSec.toFixed(2)}s` : '0.00s'}
+        </div>
+        <div id="comb-reaction-sub" style="font-size:0.78rem;font-weight:700;opacity:0.8;margin-bottom:10px;">
+          ${rec.reactionMs > 0 ? `Best Reaction: ${rec.reactionMs} ms` : 'Tap Set -> Wait for Whistle -> Tap First Step -> Tap Finish'}
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button type="button" id="btn-comb-gate" class="primary-btn" style="min-width:190px;">On Your Marks (Set)</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;">
+        ${gaugeBar('SPEED (40-YD)', ratings.spd, rec.fortyYdSec ? `${rec.fortyYdSec}s` : '—')}
+        ${gaugeBar('AGILITY (5-10-5)', ratings.agi, rec.shuttleSec ? `${rec.shuttleSec}s` : '—')}
+        ${gaugeBar('EXPLOSION (BROAD)', ratings.pwr, rec.broadJumpIn ? `${rec.broadJumpIn}"` : '—')}
+        ${gaugeBar('ARM (THROW YDS)', ratings.arm, rec.throwDistYd ? `${rec.throwDistYd}y` : '—')}
+      </div>
+
+      <div class="saved-item-card">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">
+          <input id="inp-cb-40" type="number" step="0.01" value="${rec.fortyYdSec || ''}" placeholder="40-Yd (s)" class="quick-player-input" />
+          <input id="inp-cb-shuttle" type="number" step="0.01" value="${rec.shuttleSec || ''}" placeholder="5-10-5 Shuttle (s)" class="quick-player-input" />
+          <input id="inp-cb-broad" type="number" step="1" value="${rec.broadJumpIn || ''}" placeholder="Broad Jump (in)" class="quick-player-input" />
+          <input id="inp-cb-throw" type="number" step="1" value="${rec.throwDistYd || ''}" placeholder="Throw Dist (yd)" class="quick-player-input" />
+        </div>
+        <div style="margin-top:10px;">
+          <button type="button" id="btn-cb-save" class="primary-btn">Save Combine Metrics</button>
+        </div>
+      </div>
+    `;
+
+    body.querySelectorAll('[data-comb-idx]').forEach((b) => {
+      b.addEventListener('click', () => {
+        selectedIdx = Number(b.getAttribute('data-comb-idx')) || 0;
+        renderCombine();
+      });
+    });
+
+    const readoutEl = body.querySelector('#comb-stopwatch-readout');
+    const subEl = body.querySelector('#comb-reaction-sub');
+    const gateBtn = body.querySelector('#btn-comb-gate');
+
+    const updateTimerLoop = () => {
+      if (dashState !== 'running') return;
+      liveElapsedSec = (performance.now() - whistleAt) / 1000;
+      readoutEl.textContent = `${liveElapsedSec.toFixed(2)}s`;
+      rafId = requestAnimationFrame(updateTimerLoop);
+    };
+
+    gateBtn?.addEventListener('click', () => {
+      if (dashState === 'idle') {
+        dashState = 'set';
+        readoutEl.textContent = 'SET...';
+        subEl.textContent = 'Hold steady for whistle...';
+        gateBtn.textContent = 'Wait for Whistle...';
+        setTimer = setTimeout(() => {
+          whistleAt = performance.now();
+          sprintStartedAt = 0;
+          dashState = 'running';
+          playToneSequence('whistle');
+          gateBtn.textContent = 'Tap First Step (Reaction)';
+          subEl.textContent = 'WHISTLE! Tap First Step or Finish!';
+          updateTimerLoop();
+        }, 1200 + Math.random() * 1400);
+      } else if (dashState === 'running' && sprintStartedAt === 0) {
+        sprintStartedAt = performance.now();
+        reactionMs = Math.round(sprintStartedAt - whistleAt);
+        gateBtn.textContent = 'CROSS 40-YD FINISH!';
+        subEl.textContent = `Reaction: ${reactionMs} ms • Sprint in progress...`;
+      } else if (dashState === 'running') {
+        cancelAnimationFrame(rafId);
+        dashState = 'idle';
+        const finalSec = Number(((performance.now() - whistleAt) / 1000).toFixed(2));
+        saveWebCombineRecord(cur.key, {
+          fortyYdSec: finalSec,
+          reactionMs: reactionMs || 185,
+        });
+        playToneSequence('td');
+        renderCombine();
+      }
+    });
+
+    body.querySelector('#btn-cb-save')?.addEventListener('click', () => {
+      saveWebCombineRecord(cur.key, {
+        fortyYdSec: Number(body.querySelector('#inp-cb-40').value) || rec.fortyYdSec,
+        shuttleSec: Number(body.querySelector('#inp-cb-shuttle').value) || rec.shuttleSec,
+        broadJumpIn: Number(body.querySelector('#inp-cb-broad').value) || rec.broadJumpIn,
+        throwDistYd: Number(body.querySelector('#inp-cb-throw').value) || rec.throwDistYd,
+        reactionMs: rec.reactionMs,
+      });
+      triggerPixelHaptics('tap');
+      renderCombine();
+    });
+  };
+
+  renderCombine();
+}
+
+function openWebDepthChartModal() {
+  $('modal-toolbox')?.classList.add('hidden');
+  cleanupActiveWebHighlightSession();
+  const body = openOverachieverModal(
+    'Formation & Depth Chart Board',
+    'Tap any turf position puck to assign an athlete • Green halo = 6+ BAYFL MPR snaps met'
+  );
+  if (!body) return;
+
+  let tplKey = game.levelId === 'bayfl_flag'
+    ? 'bayfl_8v8'
+    : game.levelId.includes('flag')
+      ? 'flag_5v5'
+      : 'tackle_11_off';
+  const allSaved = loadWebFormations();
+  let selectedSlot = '';
+
+  const renderDepth = () => {
+    const tpl = FORMATION_TEMPLATES[tplKey] || FORMATION_TEMPLATES.bayfl_8v8;
+    const assign = allSaved[tplKey] || {};
+    if (!selectedSlot && tpl.slots[0]) selectedSlot = tpl.slots[0].id;
+
+    const tplBtns = Object.entries(FORMATION_TEMPLATES)
+      .map(
+        ([k, v]) =>
+          `<button type="button" data-dc-tpl="${k}" class="${k === tplKey ? 'primary-btn' : 'secondary-btn'}" style="padding:5px 10px;font-size:0.78rem;">${escapeXml(v.label)}</button>`
+      )
+      .join('');
+
+    const candidates = [
+      ...familyRoster.map((p) => (p.jersey ? `${p.name} #${p.jersey}` : p.name)),
+      ...((loadedGameRosters[game.possession]?.players || [])
+        .slice(0, 18)
+        .map((p) => (p.jersey ? `${p.name} #${p.jersey}` : p.name))),
+    ];
+    const uniqueTags = [...new Set(candidates)];
+
+    const rosterChips = uniqueTags.length > 0
+      ? uniqueTags
+          .map(
+            (tag) =>
+              `<button type="button" data-dc-assign="${escapeXml(tag)}" class="secondary-btn" style="padding:5px 10px;font-size:0.78rem;">${escapeXml(tag)}</button>`
+          )
+          .join('')
+      : `<span class="panel-caption">Add athletes on the Players tab or enter below:</span>`;
+
+    body.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">${tplBtns}</div>
+
+      <div class="saved-item-card" style="padding:10px;">
+        <canvas id="web-depth-chart-canvas" width="800" height="520" style="width:100%;max-width:720px;height:auto;border-radius:18px;display:block;margin:0 auto;cursor:pointer;"></canvas>
+      </div>
+
+      <div class="saved-item-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong>Assign Slot: <span style="color:#FCC934;">${escapeXml(selectedSlot)}</span></strong>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btn-dc-clear-slot" class="secondary-btn" style="padding:4px 10px;font-size:0.78rem;">Clear Slot</button>
+            <button type="button" id="btn-dc-export-png" class="primary-btn" style="padding:4px 12px;font-size:0.78rem;">Export Lineup PNG</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">${rosterChips}</div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <input id="inp-dc-custom" type="text" maxlength="26" placeholder="Custom Player (e.g. Sam #7)" class="quick-player-input" style="flex:1;" />
+          <button type="button" id="btn-dc-set-custom" class="primary-btn">Assign</button>
+        </div>
+      </div>
+    `;
+
+    const cv = body.querySelector('#web-depth-chart-canvas');
+    drawWebFormationBoard(cv.getContext('2d'), cv.width, cv.height, tplKey, assign, game, selectedSlot);
+
+    cv.addEventListener('click', (ev) => {
+      const r = cv.getBoundingClientRect();
+      const x = ((ev.clientX - r.left) / r.width) * cv.width;
+      const y = ((ev.clientY - r.top) / r.height) * cv.height;
+      let best = null;
+      let bestDist = 99999;
+      for (const s of tpl.slots) {
+        const dx = s.x * cv.width - x;
+        const dy = s.y * cv.height - y;
+        const d = Math.hypot(dx, dy);
+        if (d < bestDist && d < 75) {
+          bestDist = d;
+          best = s.id;
+        }
+      }
+      if (best) {
+        selectedSlot = best;
+        renderDepth();
+      }
+    });
+
+    const setSlotTag = (tag) => {
+      if (!selectedSlot) return;
+      if (!allSaved[tplKey]) allSaved[tplKey] = {};
+      if (tag) allSaved[tplKey][selectedSlot] = tag;
+      else delete allSaved[tplKey][selectedSlot];
+      saveWebFormations(allSaved);
+      // Advance to next unassigned slot automatically for rapid lineup entry
+      const nextEmpty = tpl.slots.find((s) => !allSaved[tplKey][s.id]);
+      if (nextEmpty) selectedSlot = nextEmpty.id;
+      triggerPixelHaptics('tap');
+      renderDepth();
+    };
+
+    body.querySelectorAll('[data-dc-tpl]').forEach((b) => {
+      b.addEventListener('click', () => {
+        tplKey = b.getAttribute('data-dc-tpl') || 'bayfl_8v8';
+        selectedSlot = '';
+        renderDepth();
+      });
+    });
+    body.querySelectorAll('[data-dc-assign]').forEach((b) => {
+      b.addEventListener('click', () => setSlotTag(b.getAttribute('data-dc-assign') || ''));
+    });
+    body.querySelector('#btn-dc-clear-slot')?.addEventListener('click', () => setSlotTag(''));
+    body.querySelector('#btn-dc-set-custom')?.addEventListener('click', () => {
+      const v = body.querySelector('#inp-dc-custom').value.trim();
+      if (v) setSlotTag(v);
+    });
+    body.querySelector('#btn-dc-export-png')?.addEventListener('click', () => {
+      exportWebFormationPng(tplKey, assign, game);
+    });
+  };
+
+  renderDepth();
+}
+
+function openWebBackupVaultModal() {
+  $('modal-toolbox')?.classList.add('hidden');
+  cleanupActiveWebHighlightSession();
+  const body = openOverachieverModal(
+    'Season Backup Vault',
+    'Portable .sideline.json archive of games, rosters, combine metrics, lineups & schedules'
+  );
+  if (!body) return;
+
+  const scheduleCount = loadWebSeasonSchedule(game).length;
+  const combineCount = Object.keys(loadWebCombineRecords()).length;
+
+  body.innerHTML = `
+    <div class="photo-hero-card photo-hero-card--aerial" style="min-height:118px;margin-bottom:6px;">
+      <div class="photo-hero-inner">
+        <div>
+          <span class="photo-hero-kicker">PORTABLE SEASON ARCHIVE</span>
+          <h3 class="photo-hero-title">Vault Snapshot</h3>
+        </div>
+      </div>
+    </div>
+
+    <div class="rule-spec-metrics">
+      <div class="rule-metric-box">
+        <span class="rule-metric-val">${savedGames.length + 1}</span>
+        <span class="rule-metric-lbl">GAMES</span>
+      </div>
+      <div class="rule-metric-box">
+        <span class="rule-metric-val">${familyRoster.length}</span>
+        <span class="rule-metric-lbl">ATHLETES</span>
+      </div>
+      <div class="rule-metric-box">
+        <span class="rule-metric-val">${combineCount}</span>
+        <span class="rule-metric-lbl">COMBINE</span>
+      </div>
+      <div class="rule-metric-box">
+        <span class="rule-metric-val">${scheduleCount}</span>
+        <span class="rule-metric-lbl">WEEKS</span>
+      </div>
+    </div>
+
+    <div class="saved-item-card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+      <button type="button" id="btn-vault-export" class="primary-btn">Export .sideline.json Vault</button>
+      <label class="secondary-btn" style="cursor:pointer;">
+        Restore from .sideline.json
+        <input id="inp-vault-import" type="file" accept=".json,application/json" style="display:none;" />
+      </label>
+    </div>
+  `;
+
+  body.querySelector('#btn-vault-export')?.addEventListener('click', () => {
+    exportWebSeasonVaultJson(game, savedGames, familyRoster);
+    showAlert('Exported portable .sideline.json Season Vault!');
+  });
+  body.querySelector('#inp-vault-import')?.addEventListener('change', (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = restoreWebSeasonVaultObject(JSON.parse(String(reader.result || '{}')));
+        if (parsed.activeGame && !isSpectatorReadOnly) {
+          const g = parsed.activeGame;
+          game.title = clampString(g.title || game.title, 100, game.title);
+          game.levelId = getLevelById(g.levelId || game.levelId).id;
+          game.awayName = clampString(g.awayName || game.awayName, 40, 'Away');
+          game.awayColor = sanitizeHexColor(g.awayColor || g.awayColorHex, game.awayColor);
+          game.awayScore = Number(g.awayScore ?? 0);
+          game.homeName = clampString(g.homeName || game.homeName, 40, 'Home');
+          game.homeColor = sanitizeHexColor(g.homeColor || g.homeColorHex, game.homeColor);
+          game.homeScore = Number(g.homeScore ?? 0);
+          if (Array.isArray(g.plays)) game.plays = g.plays;
+        }
+        $('modal-overachiever')?.classList.add('hidden');
+        renderAll();
+        showAlert('Season Vault restored!');
+      } catch (err) {
+        showAlert(err instanceof Error ? err.message : 'Could not parse backup file.');
+      }
+    };
+    reader.readAsText(file);
+  });
+}
+
+function initWave6ProSuite() {
+  $('btn-open-jumbotron')?.addEventListener('click', openWebJumbotronOverlay);
+  $('btn-toolbox-jumbotron')?.addEventListener('click', openWebJumbotronOverlay);
+  $('btn-jumbo-close')?.addEventListener('click', () => {
+    $('jumbotron-overlay')?.classList.add('hidden');
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  });
+  $('btn-jumbo-fullscreen')?.addEventListener('click', () => {
+    const el = $('jumbotron-overlay');
+    if (!document.fullscreenElement) {
+      el?.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  });
+  $('btn-jumbo-fireworks')?.addEventListener('click', () => {
+    if (stopJumboFireworks) stopJumboFireworks();
+    stopJumboFireworks = launchJumbotronFireworks(
+      $('jumbotron-fireworks-canvas'),
+      game.awayColor,
+      game.homeColor
+    );
+    playWebCrowdTouchdownRoar();
+  });
+  $('btn-jumbo-clock-toggle')?.addEventListener('click', () => {
+    if (!isSpectatorReadOnly) toggleClock();
+  });
+  $('btn-jumbo-next-down')?.addEventListener('click', () => {
+    if (!isSpectatorReadOnly) {
+      game.down = game.down >= 4 ? 1 : game.down + 1;
+      renderAll();
+    }
+  });
+  $('btn-jumbo-td-away')?.addEventListener('click', () => {
+    if (!isSpectatorReadOnly) {
+      recordPlay({ side: 'away', points: 6, label: 'Touchdown', isTD: true });
+    }
+  });
+  $('btn-jumbo-td-home')?.addEventListener('click', () => {
+    if (!isSpectatorReadOnly) {
+      recordPlay({ side: 'home', points: 6, label: 'Touchdown', isTD: true });
+    }
+  });
+
+  $('btn-toolbox-combine')?.addEventListener('click', openWebCombineLabModal);
+  $('btn-roster-open-combine')?.addEventListener('click', openWebCombineLabModal);
+  $('btn-toolbox-depth')?.addEventListener('click', openWebDepthChartModal);
+  $('btn-roster-open-depth')?.addEventListener('click', openWebDepthChartModal);
+  $('btn-open-depth-inline')?.addEventListener('click', openWebDepthChartModal);
+  $('btn-toolbox-vault')?.addEventListener('click', openWebBackupVaultModal);
+  $('btn-games-open-vault')?.addEventListener('click', openWebBackupVaultModal);
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
 initOverachieverSuite();
 initWave2OverachieverSuite();
 initWave4ProSuite();
 initWave5BroadcastSuite();
+initWave6ProSuite();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();
+
 
 

@@ -141,6 +141,38 @@ public final class WatchMainActivity extends Activity {
         }
     };
 
+    // Wave 6: Wrist 40-Yd Combine Laser Stopwatch
+    private int watchCombineState = 0; // 0=idle, 1=set, 2=running
+    private long watchCombineWhistleMs = 0L;
+    private float watchCombineLastSec = 0f;
+    private TextView tvLiveCombinePill;
+
+    private final Runnable watchCombineTickRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (watchCombineState != 2 || isFinishing()) return;
+            if (tvLiveCombinePill != null && activePage == PAGE_SUBS_MPR) {
+                float el = (System.currentTimeMillis() - watchCombineWhistleMs) / 1000f;
+                tvLiveCombinePill.setText(String.format(Locale.US, "SPRINT %.2fs • TAP FINISH", el));
+            }
+            clockHandler.postDelayed(this, 60L);
+        }
+    };
+
+    private final Runnable watchCombineWhistleRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (watchCombineState != 1 || isFinishing()) return;
+            watchCombineState = 2;
+            watchCombineWhistleMs = System.currentTimeMillis();
+            haptics.refereeWhistle();
+            if (activePage == PAGE_SUBS_MPR) {
+                renderCurrentFace();
+            }
+            clockHandler.postDelayed(watchCombineTickRunnable, 60L);
+        }
+    };
+
     private final Runnable enterAmbientAodTick = new Runnable() {
         @Override
         public void run() {
@@ -2271,9 +2303,61 @@ public final class WatchMainActivity extends Activity {
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         col.addView(presetRow);
+        col.addView(spaceV(5));
+
+        // 2. Wrist 40-Yard Combine Laser Stopwatch (Set -> Whistle -> Split)
+        String combineText;
+        int combineBg;
+        if (watchCombineState == 1) {
+            combineText = "40-YD: HOLD FOR WHISTLE...";
+            combineBg = 0xCC5C3A0D;
+        } else if (watchCombineState == 2) {
+            float el = (System.currentTimeMillis() - watchCombineWhistleMs) / 1000f;
+            combineText = String.format(Locale.US, "SPRINT %.2fs • TAP FINISH", el);
+            combineBg = 0xFF1F6E43;
+        } else if (watchCombineLastSec > 0f) {
+            combineText = String.format(Locale.US, "40-YD: %.2fs  (TAP NEW)", watchCombineLastSec);
+            combineBg = 0xCC162432;
+        } else {
+            combineText = "40-YD COMBINE STOPWATCH";
+            combineBg = 0xCC1A222A;
+        }
+        final TextView tvWatchCombine = makeWatchPill(
+                combineText,
+                combineBg,
+                watchCombineState == 2 ? Color.WHITE : GOLD_BG,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (watchCombineState == 0) {
+                            watchCombineState = 1;
+                            haptics.buttonClick();
+                            renderCurrentFace();
+                            clockHandler.postDelayed(watchCombineWhistleRunnable, 1300L);
+                        } else if (watchCombineState == 1) {
+                            clockHandler.removeCallbacks(watchCombineWhistleRunnable);
+                            watchCombineState = 0;
+                            haptics.buttonClick();
+                            toast("False start — tap again");
+                            renderCurrentFace();
+                        } else if (watchCombineState == 2) {
+                            clockHandler.removeCallbacks(watchCombineTickRunnable);
+                            watchCombineLastSec =
+                                    (System.currentTimeMillis() - watchCombineWhistleMs) / 1000f;
+                            watchCombineState = 0;
+                            haptics.touchdownCelebration();
+                            toast(String.format(Locale.US, "40-Yd: %.2fs!", watchCombineLastSec));
+                            renderCurrentFace();
+                        }
+                    }
+                });
+        ProStudioUi.applyTabularDisplay(tvWatchCombine, 0.02f);
+        tvLiveCombinePill = tvWatchCombine;
+        col.addView(tvWatchCombine);
         col.addView(spaceV(6));
 
-        // 2. BAYFL 6-Play Minimum-Play (MPR) Wrist Snap Checkoff
+        // 3. BAYFL 6-Play Minimum-Play (MPR) Wrist Snap Checkoff
         int totalTracked = game.playerSnaps.size();
         int clearedCount = 0;
         for (Integer sn : game.playerSnaps.values()) {

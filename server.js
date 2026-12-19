@@ -23,6 +23,9 @@ const MIME_TYPES = {
   '.apk': 'application/vnd.android.package-archive',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.mp4': 'video/mp4',
   '.ics': 'text/calendar; charset=utf-8',
   '.ico': 'image/x-icon',
@@ -787,7 +790,65 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
-    sendJson(res, 200, { status: 'ok', version: '4.0.0', timestamp: new Date().toISOString() });
+    sendJson(res, 200, { status: 'ok', version: '4.1.0', timestamp: new Date().toISOString() });
+    return;
+  }
+
+  // Sideline Push-to-Talk "Coach Headset" Walkie-Talkie Audio Burst over Crew Co-Op
+  if (pathname === '/api/crew-sync/ptt' && method === 'POST') {
+    pruneCrewSyncRooms();
+    try {
+      const body = await readJsonBody(req, 320000);
+      const code = String(body.code || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '');
+      if (!/^[A-Z0-9]{4,10}$/.test(code)) {
+        sendJson(res, 400, { error: 'Valid 4-10 character Crew Code required.' });
+        return;
+      }
+      const clientId = String(body.clientId || 'crew_phone').trim().slice(0, 36);
+      const memberName = String(body.memberName || 'Coach').trim().slice(0, 24) || 'Coach';
+      const audioBase64 = String(body.audioBase64 || '').trim().slice(0, 260000);
+      const audioMime = String(body.audioMime || 'audio/wav').trim().slice(0, 40);
+      const quickCall = String(body.quickCall || '').trim().slice(0, 140);
+
+      if (!audioBase64 && !quickCall) {
+        sendJson(res, 400, { error: 'Audio clip or tactical call required.' });
+        return;
+      }
+
+      let room = crewSyncRooms.get(code);
+      if (!room) {
+        room = {
+          seq: 1,
+          lastClientId: clientId,
+          lastRole: 'all',
+          clockRunning: false,
+          updatedAt: Date.now(),
+          members: new Map(),
+          gameState: null,
+          ptt: null,
+        };
+      }
+      const nextPttSeq = (room.ptt?.seq || 0) + 1;
+      room.ptt = {
+        seq: nextPttSeq,
+        senderId: clientId,
+        senderName: memberName,
+        audioBase64,
+        audioMime,
+        quickCall,
+        at: Date.now(),
+      };
+      room.updatedAt = Date.now();
+      crewSyncRooms.set(code, room);
+      sendJson(res, 200, { ok: true, code, pttSeq: nextPttSeq, at: room.ptt.at });
+    } catch (err) {
+      sendJson(res, 400, {
+        error: err instanceof Error ? err.message : 'Unable to send PTT audio burst.',
+      });
+    }
     return;
   }
 
@@ -834,6 +895,7 @@ const server = http.createServer(async (req, res) => {
         updatedAt: room.updatedAt,
         members,
         gameState: room.gameState,
+        ptt: room.ptt || null,
       });
       return;
     }
@@ -862,7 +924,7 @@ const server = http.createServer(async (req, res) => {
         const role = ['spotter', 'clock', 'all'].includes(rawRole) ? rawRole : 'all';
 
         const existing = crewSyncRooms.get(code);
-        const mergedGame = existing
+        const mergedGame = existing?.gameState
           ? mergeRoleSplitCrewState(existing.gameState, normalizedIncoming, role)
           : normalizedIncoming;
         const mergedClockRunning =
@@ -887,6 +949,7 @@ const server = http.createServer(async (req, res) => {
           updatedAt,
           members: membersMap,
           gameState: mergedGame,
+          ptt: existing?.ptt || null,
         });
 
         const members = [...membersMap.values()].map((m) => ({
@@ -903,6 +966,7 @@ const server = http.createServer(async (req, res) => {
           updatedAt,
           members,
           gameState: mergedGame,
+          ptt: existing?.ptt || null,
         });
       } catch (err) {
         sendJson(res, 400, {

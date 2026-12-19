@@ -70,6 +70,16 @@ public final class ProStudioUi {
     public static final int ICON_EXIT = 24;
     public static final int ICON_CHECK = 25;
     public static final int ICON_BOLT = 26;
+    public static final int ICON_JUMBOTRON = 27;
+    public static final int ICON_STOPWATCH = 28;
+    public static final int ICON_HEADSET = 29;
+    public static final int ICON_FORMATION = 30;
+    public static final int ICON_VAULT = 31;
+    public static final int ICON_RADAR = 32;
+    public static final int ICON_CALENDAR = 33;
+    public static final int ICON_CARD = 34;
+    public static final int ICON_QR = 35;
+    public static final int ICON_FILM = 36;
 
     private static final Typeface CONDENSED_BOLD =
             Typeface.create("sans-serif-condensed", Typeface.BOLD);
@@ -520,6 +530,91 @@ public final class ProStudioUi {
                     canvas.drawPath(path, strokePaint);
                     break;
                 }
+                case ICON_JUMBOTRON: {
+                    oval.set(2.8f, 4.2f, 21.2f, 16.8f);
+                    canvas.drawRoundRect(oval, 2.4f, 2.4f, strokePaint);
+                    canvas.drawLine(12f, 16.8f, 12f, 20.4f, strokePaint);
+                    canvas.drawLine(8.2f, 20.4f, 15.8f, 20.4f, strokePaint);
+                    break;
+                }
+                case ICON_STOPWATCH: {
+                    canvas.drawCircle(12f, 13.2f, 7.2f, strokePaint);
+                    canvas.drawLine(12f, 9.2f, 12f, 13.2f, strokePaint);
+                    canvas.drawLine(12f, 13.2f, 15.0f, 15.0f, strokePaint);
+                    canvas.drawLine(9.5f, 3.2f, 14.5f, 3.2f, strokePaint);
+                    canvas.drawLine(12f, 3.2f, 12f, 6.0f, strokePaint);
+                    break;
+                }
+                case ICON_HEADSET: {
+                    oval.set(4.5f, 4.5f, 19.5f, 19.5f);
+                    canvas.drawArc(oval, 180f, 180f, false, strokePaint);
+                    oval.set(3.2f, 12.0f, 6.8f, 17.8f);
+                    canvas.drawRoundRect(oval, 1.4f, 1.4f, strokePaint);
+                    oval.set(17.2f, 12.0f, 20.8f, 17.8f);
+                    canvas.drawRoundRect(oval, 1.4f, 1.4f, strokePaint);
+                    canvas.drawLine(18.5f, 17.8f, 14.5f, 20.6f, strokePaint);
+                    break;
+                }
+                case ICON_FORMATION: {
+                    canvas.drawCircle(6.5f, 8.2f, 2.2f, strokePaint);
+                    canvas.drawCircle(17.5f, 8.2f, 2.2f, strokePaint);
+                    canvas.drawCircle(12f, 15.8f, 2.4f, strokePaint);
+                    canvas.drawLine(3.5f, 12f, 20.5f, 12f, strokePaint);
+                    break;
+                }
+                case ICON_VAULT: {
+                    oval.set(3.5f, 4.5f, 20.5f, 19.5f);
+                    canvas.drawRoundRect(oval, 2.6f, 2.6f, strokePaint);
+                    canvas.drawCircle(12f, 12f, 3.4f, strokePaint);
+                    canvas.drawLine(12f, 6.8f, 12f, 8.6f, strokePaint);
+                    canvas.drawLine(12f, 15.4f, 12f, 17.2f, strokePaint);
+                    break;
+                }
+                case ICON_RADAR: {
+                    oval.set(3.5f, 4.5f, 20.5f, 19.5f);
+                    canvas.drawRoundRect(oval, 2.0f, 2.0f, strokePaint);
+                    canvas.drawLine(9.2f, 4.5f, 9.2f, 19.5f, strokePaint);
+                    canvas.drawLine(14.8f, 4.5f, 14.8f, 19.5f, strokePaint);
+                    canvas.drawLine(3.5f, 9.5f, 20.5f, 9.5f, strokePaint);
+                    canvas.drawLine(3.5f, 14.5f, 20.5f, 14.5f, strokePaint);
+                    break;
+                }
+                case ICON_CALENDAR: {
+                    oval.set(3.5f, 5.2f, 20.5f, 20.2f);
+                    canvas.drawRoundRect(oval, 2.2f, 2.2f, strokePaint);
+                    canvas.drawLine(8.0f, 3.0f, 8.0f, 6.8f, strokePaint);
+                    canvas.drawLine(16.0f, 3.0f, 16.0f, 6.8f, strokePaint);
+                    canvas.drawLine(3.5f, 9.8f, 20.5f, 9.8f, strokePaint);
+                    break;
+                }
+                case ICON_CARD: {
+                    oval.set(5.2f, 3.0f, 18.8f, 21.0f);
+                    canvas.drawRoundRect(oval, 2.4f, 2.4f, strokePaint);
+                    canvas.drawCircle(12f, 11.2f, 2.6f, strokePaint);
+                    canvas.drawLine(8.5f, 16.8f, 15.5f, 16.8f, strokePaint);
+                    break;
+                }
+                case ICON_QR: {
+                    oval.set(3.5f, 3.5f, 10.0f, 10.0f);
+                    canvas.drawRoundRect(oval, 1.2f, 1.2f, strokePaint);
+                    oval.set(14.0f, 3.5f, 20.5f, 10.0f);
+                    canvas.drawRoundRect(oval, 1.2f, 1.2f, strokePaint);
+                    oval.set(3.5f, 14.0f, 10.0f, 20.5f);
+                    canvas.drawRoundRect(oval, 1.2f, 1.2f, strokePaint);
+                    oval.set(14.0f, 14.0f, 20.5f, 20.5f);
+                    canvas.drawRoundRect(oval, 1.2f, 1.2f, strokePaint);
+                    break;
+                }
+                case ICON_FILM: {
+                    oval.set(6.0f, 3.0f, 18.0f, 21.0f);
+                    canvas.drawRoundRect(oval, 2.4f, 2.4f, strokePaint);
+                    path.moveTo(10.4f, 9.4f);
+                    path.lineTo(15.0f, 12.0f);
+                    path.lineTo(10.4f, 14.6f);
+                    path.close();
+                    canvas.drawPath(path, fillPaint);
+                    break;
+                }
                 case ICON_BOLT:
                 default: {
                     path.moveTo(13.2f, 3.2f);
@@ -946,4 +1041,167 @@ public final class ProStudioUi {
             super.onDraw(canvas);
         }
     }
+
+    // =========================================================================
+    // v4.1.0 PHOTOGRAPHIC PRO-BROADCAST HERO & SCOREBUG BACKDROP ENGINE
+    // =========================================================================
+    private static final LruCache<Integer, Bitmap> PHOTO_RES_CACHE = new LruCache<>(8);
+
+    private static Bitmap getCachedPhotoDrawableBitmap(Context ctx, int drawableResId) {
+        if (ctx == null || drawableResId == 0) return null;
+        Bitmap hit = PHOTO_RES_CACHE.get(Integer.valueOf(drawableResId));
+        if (hit != null && !hit.isRecycled()) return hit;
+        try {
+            Bitmap decoded = BitmapFactory.decodeResource(ctx.getResources(), drawableResId);
+            if (decoded != null) {
+                PHOTO_RES_CACHE.put(Integer.valueOf(drawableResId), decoded);
+                return decoded;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    public static Drawable createPhotographicCardDrawable(
+            Context ctx,
+            int drawableResId,
+            int tintLeftColor,
+            int tintRightColor,
+            float radiusDp,
+            int scrimAlpha) {
+        final Bitmap photo = getCachedPhotoDrawableBitmap(ctx, drawableResId);
+        final float radPx = UiTheme.dp(ctx, radiusDp);
+        final int leftCol = (Math.max(40, Math.min(235, scrimAlpha)) << 24)
+                | (UiTheme.blendColors(0xFF000000 | (tintLeftColor & 0x00FFFFFF), 0xFF070C12, 0.45f) & 0x00FFFFFF);
+        final int midCol = (Math.max(60, Math.min(235, scrimAlpha - 25)) << 24) | 0x080E16;
+        final int rightCol = (Math.max(40, Math.min(235, scrimAlpha)) << 24)
+                | (UiTheme.blendColors(0xFF000000 | (tintRightColor & 0x00FFFFFF), 0xFF070C12, 0.45f) & 0x00FFFFFF);
+        final float rimStroke = Math.max(1f, UiTheme.dp(ctx, 1f));
+
+        return new Drawable() {
+            private final Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            private final Paint scrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint vignettePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Path clip = new Path();
+            private final Rect srcRect = new Rect();
+            private final RectF dstRect = new RectF();
+
+            {
+                rimPaint.setStyle(Paint.Style.STROKE);
+                rimPaint.setStrokeWidth(rimStroke);
+                rimPaint.setColor(0x36FFFFFF);
+            }
+
+            @Override
+            public void draw(Canvas canvas) {
+                Rect b = getBounds();
+                if (b.width() <= 2 || b.height() <= 2) return;
+                dstRect.set(b.left, b.top, b.right, b.bottom);
+
+                clip.reset();
+                clip.addRoundRect(dstRect, radPx, radPx, Path.Direction.CW);
+                int save = canvas.save();
+                canvas.clipPath(clip);
+
+                if (photo != null && !photo.isRecycled()) {
+                    int bw = photo.getWidth();
+                    int bh = photo.getHeight();
+                    float scale = Math.max(dstRect.width() / (float) bw, dstRect.height() / (float) bh);
+                    int cropW = Math.min(bw, Math.max(1, Math.round(dstRect.width() / scale)));
+                    int cropH = Math.min(bh, Math.max(1, Math.round(dstRect.height() / scale)));
+                    int sx = (bw - cropW) / 2;
+                    int sy = (bh - cropH) / 2;
+                    srcRect.set(sx, sy, sx + cropW, sy + cropH);
+                    canvas.drawBitmap(photo, srcRect, dstRect, bmpPaint);
+                } else {
+                    canvas.drawColor(0xFF0A121B);
+                }
+
+                scrimPaint.setShader(new LinearGradient(
+                        dstRect.left, dstRect.top, dstRect.right, dstRect.bottom,
+                        new int[] {leftCol, midCol, rightCol},
+                        new float[] {0f, 0.5f, 1f},
+                        Shader.TileMode.CLAMP));
+                canvas.drawRect(dstRect, scrimPaint);
+
+                vignettePaint.setShader(new LinearGradient(
+                        0f, dstRect.top, 0f, dstRect.bottom,
+                        new int[] {0x4405090E, 0x1805090E, 0xDF05090E},
+                        new float[] {0f, 0.45f, 1f},
+                        Shader.TileMode.CLAMP));
+                canvas.drawRect(dstRect, vignettePaint);
+
+                canvas.restoreToCount(save);
+
+                RectF rimRect = new RectF(
+                        dstRect.left + rimStroke * 0.5f,
+                        dstRect.top + rimStroke * 0.5f,
+                        dstRect.right - rimStroke * 0.5f,
+                        dstRect.bottom - rimStroke * 0.5f);
+                canvas.drawRoundRect(rimRect, radPx, radPx, rimPaint);
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+                bmpPaint.setAlpha(alpha);
+            }
+
+            @Override
+            public void setColorFilter(ColorFilter colorFilter) {
+                bmpPaint.setColorFilter(colorFilter);
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        };
+    }
+
+    public static LinearLayout buildPhotographicHeroCard(
+            Context ctx,
+            int drawableResId,
+            int accentColor,
+            String kicker,
+            String headline,
+            View actionStrip) {
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.BOTTOM);
+        card.setMinimumHeight(UiTheme.dp(ctx, 148f));
+        int hPad = UiTheme.dp(ctx, 18f);
+        int vPad = UiTheme.dp(ctx, 16f);
+        card.setPadding(hPad, UiTheme.dp(ctx, 26f), hPad, vPad);
+        card.setBackground(createPhotographicCardDrawable(
+                ctx, drawableResId, accentColor, 0xFF0A1420, 28f, 178));
+
+        if (kicker != null && !kicker.isEmpty()) {
+            TextView tvKick = new TextView(ctx);
+            tvKick.setText(kicker.toUpperCase(Locale.US));
+            tvKick.setTextSize(10.5f);
+            tvKick.setTextColor(0xFFFCC934);
+            applyMicroLabel(tvKick);
+            card.addView(tvKick);
+        }
+
+        TextView tvHead = new TextView(ctx);
+        tvHead.setText(headline == null ? "" : headline.toUpperCase(Locale.US));
+        tvHead.setTextSize(25f);
+        tvHead.setTextColor(Color.WHITE);
+        applyTabularDisplay(tvHead, 0.02f);
+        tvHead.setShadowLayer(UiTheme.dp(ctx, 4f), 0f, UiTheme.dp(ctx, 2f), 0xAA000000);
+        card.addView(tvHead);
+
+        if (actionStrip != null) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = UiTheme.dp(ctx, 10f);
+            card.addView(actionStrip, lp);
+        }
+        return card;
+    }
 }
+

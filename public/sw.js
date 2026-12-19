@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sideline-family-pixel-v4.0';
+const CACHE_NAME = 'sideline-family-pixel-v4.1';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -6,6 +6,9 @@ const APP_SHELL = [
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
+  '/images/stadium-hero.jpg',
+  '/images/football-macro.jpg',
+  '/images/stadium-aerial.jpg',
   '/src/main.js',
   '/src/presets.js',
   '/src/bayfl.js',
@@ -13,6 +16,7 @@ const APP_SHELL = [
   '/src/wave2Suite.js',
   '/src/wave4Suite.js',
   '/src/wave5Suite.js',
+  '/src/wave6Suite.js',
   '/src/firebase.js',
   '/src/rostersApi.js',
   '/src/d2Schools.js',
