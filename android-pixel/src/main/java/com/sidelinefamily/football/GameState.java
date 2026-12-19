@@ -119,12 +119,14 @@ public final class GameState {
 
     public String awayName = "Tigers";
     public String awayColorHex = "#C44D21";
+    public String awayLogoUrl = "";
     public int awayScore = 0;
     public int awayTimeouts = 2;
     public final List<Integer> awayPeriodScores = new ArrayList<>();
 
     public String homeName = "Eagles";
     public String homeColorHex = "#1B5E3A";
+    public String homeLogoUrl = "";
     public int homeScore = 0;
     public int homeTimeouts = 2;
     public final List<Integer> homePeriodScores = new ArrayList<>();
@@ -138,6 +140,8 @@ public final class GameState {
     public int down = 1;
     public int yardsToGo = 20;
     public int ballOn = 5;
+    public int prevBallOn = -1;
+    public boolean lastPlayWasPass = false;
     public int fieldLength = 50;
 
     public boolean otAwayPossessed = false;
@@ -296,6 +300,8 @@ public final class GameState {
         FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(levelId);
         possession = receiverSide;
         down = 1;
+        prevBallOn = -1;
+        lastPlayWasPass = false;
         if ("passing_7v7".equals(lvl.id)) {
             ballOn = "away".equals(receiverSide) ? 1 : (fieldLength - 1);
         } else {
@@ -314,11 +320,13 @@ public final class GameState {
             o.put("status", status);
             o.put("awayName", awayName);
             o.put("awayColorHex", awayColorHex);
+            o.put("awayLogoUrl", awayLogoUrl == null ? "" : awayLogoUrl);
             o.put("awayScore", awayScore);
             o.put("awayTimeouts", awayTimeouts);
             o.put("awayPeriods", new JSONArray(awayPeriodScores));
             o.put("homeName", homeName);
             o.put("homeColorHex", homeColorHex);
+            o.put("homeLogoUrl", homeLogoUrl == null ? "" : homeLogoUrl);
             o.put("homeScore", homeScore);
             o.put("homeTimeouts", homeTimeouts);
             o.put("homePeriods", new JSONArray(homePeriodScores));
@@ -330,6 +338,8 @@ public final class GameState {
             o.put("down", down);
             o.put("yardsToGo", yardsToGo);
             o.put("ballOn", ballOn);
+            o.put("prevBallOn", prevBallOn);
+            o.put("lastPlayWasPass", lastPlayWasPass);
             o.put("fieldLength", fieldLength);
             o.put("otAwayPossessed", otAwayPossessed);
             o.put("otHomePossessed", otHomePossessed);
@@ -371,10 +381,12 @@ public final class GameState {
             g.status = o.optString("status", "live");
             g.awayName = o.optString("awayName", "Tigers");
             g.awayColorHex = o.optString("awayColorHex", "#C44D21");
+            g.awayLogoUrl = o.optString("awayLogoUrl", "");
             g.awayScore = o.optInt("awayScore", 0);
             g.awayTimeouts = o.optInt("awayTimeouts", 2);
             g.homeName = o.optString("homeName", "Eagles");
             g.homeColorHex = o.optString("homeColorHex", "#1B5E3A");
+            g.homeLogoUrl = o.optString("homeLogoUrl", "");
             g.homeScore = o.optInt("homeScore", 0);
             g.homeTimeouts = o.optInt("homeTimeouts", 2);
             g.period = Math.max(1, o.optInt("period", 1));
@@ -385,6 +397,8 @@ public final class GameState {
             g.down = Math.min(4, Math.max(1, o.optInt("down", 1)));
             g.fieldLength = o.optInt("fieldLength", 50);
             g.ballOn = Math.min(g.fieldLength - 1, Math.max(1, o.optInt("ballOn", 5)));
+            g.prevBallOn = o.optInt("prevBallOn", -1);
+            g.lastPlayWasPass = o.optBoolean("lastPlayWasPass", false);
             g.yardsToGo = Math.max(1, o.optInt("yardsToGo", 10));
             g.otAwayPossessed = o.optBoolean("otAwayPossessed", false);
             g.otHomePossessed = o.optBoolean("otHomePossessed", false);

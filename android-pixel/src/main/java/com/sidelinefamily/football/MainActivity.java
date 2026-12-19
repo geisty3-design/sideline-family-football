@@ -137,6 +137,8 @@ public class MainActivity extends Activity {
     private ScrollView mainScrollView;
     private LinearLayout contentColumn;
     private LinearLayout bottomDock;
+    private LinearLayout activeSnackbarView;
+    private String lastRenderedTab = "scoreboard";
 
     // Scoreboard live references for fast 10Hz timer ticks without rebuilding layout
     private TextView tvClockReadout;
@@ -578,7 +580,7 @@ public class MainActivity extends Activity {
     }
 
     // =========================================================================
-    // ANDROID 18 FLOATING TOP BAR & LIVE UPDATES PILL
+    // ANDROID 18 FLOATING TOP BAR & LIVE UPDATES PILL (PRO-STUDIO VECTOR ICONS)
     // =========================================================================
     private void renderTopAppBar() {
         topBarContainer.removeAllViews();
@@ -587,13 +589,16 @@ public class MainActivity extends Activity {
         row1.setOrientation(LinearLayout.HORIZONTAL);
         row1.setGravity(Gravity.CENTER_VERTICAL);
 
-        // App icon badge
-        TextView badge = new TextView(this);
-        badge.setText("🏈");
-        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
-        badge.setGravity(Gravity.CENTER);
+        // Geometric 2dp Football vector emblem badge (replaces cartoon OS emoji)
+        FrameLayout badge = new FrameLayout(this);
         badge.setBackground(UiTheme.roundedShape(
                 this, theme.primaryContainer, 14f, theme.glassRimStroke, 1f));
+        ImageView badgeIcon = ProStudioUi.makeIconView(
+                this, ProStudioUi.ICON_FOOTBALL, theme.onPrimaryContainer, 20f);
+        badge.addView(badgeIcon, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER));
         LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(dp(38), dp(38));
         badgeLp.rightMargin = dp(10);
         row1.addView(badge, badgeLp);
@@ -604,17 +609,18 @@ public class MainActivity extends Activity {
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         TextView sub = makeText(
-                "Gridiron · v" + getInstalledVersionName(), 11f, theme.textSecondary, false);
+                "Gridiron Pro · v" + getInstalledVersionName(), 11f, theme.textSecondary, false);
         sub.setSingleLine(true);
         titleCol.addView(title);
         titleCol.addView(sub);
         row1.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Quick action pills: Wake Lock, Whistle, OTA Auto-Update, Day/Night, Share
-        row1.addView(makeTopChip(
-                "🔆",
+        // Quick action pills: Wake Lock, Whistle/Sound, OTA Auto-Update, Day/Night, Share
+        row1.addView(makeTopIconChip(
+                ProStudioUi.ICON_BRIGHTNESS,
                 keepScreenAwake ? theme.secondaryContainer : theme.glassTileBg,
                 keepScreenAwake ? theme.onSecondaryContainer : theme.textSecondary,
+                "Keep screen awake",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -633,10 +639,11 @@ public class MainActivity extends Activity {
         row1.addView(spaceH(5));
 
         boolean snd = soundEngine.isEnabled();
-        row1.addView(makeTopChip(
-                snd ? "🔊" : "🔇",
+        row1.addView(makeTopIconChip(
+                snd ? ProStudioUi.ICON_SPEAKER_ON : ProStudioUi.ICON_SPEAKER_OFF,
                 snd ? theme.secondaryContainer : theme.glassTileBg,
                 snd ? theme.onSecondaryContainer : theme.textSecondary,
+                "Sound & whistle",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -649,10 +656,11 @@ public class MainActivity extends Activity {
         row1.addView(spaceH(5));
 
         boolean hasNewerOta = latestUpdateInfo != null && latestUpdateInfo.isNewer;
-        row1.addView(makeTopChip(
-                hasNewerOta ? "⬇•" : "⬇",
+        row1.addView(makeTopIconChip(
+                ProStudioUi.ICON_DOWNLOAD,
                 hasNewerOta ? GOLD_BANNER_BG : theme.glassTileBg,
                 hasNewerOta ? GOLD_BANNER_FG : theme.textPrimary,
+                "GitHub OTA Updates",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -662,10 +670,11 @@ public class MainActivity extends Activity {
 
         row1.addView(spaceH(5));
 
-        row1.addView(makeTopChip(
-                theme.isNight ? "☀" : "🌙",
+        row1.addView(makeTopIconChip(
+                theme.isNight ? ProStudioUi.ICON_SUN : ProStudioUi.ICON_MOON,
                 theme.glassTileBg,
                 theme.textPrimary,
+                "Toggle Day/Night",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -675,7 +684,7 @@ public class MainActivity extends Activity {
 
         row1.addView(spaceH(5));
 
-        row1.addView(makeTopChip(
+        TextView shareChip = makeTopChip(
                 "Share",
                 theme.primaryContainer,
                 theme.onPrimaryContainer,
@@ -684,7 +693,10 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         shareGameRecapNative();
                     }
-                }));
+                });
+        ProStudioUi.attachStartIcon(
+                this, shareChip, ProStudioUi.ICON_SHARE, theme.onPrimaryContainer, 14.5f, 5f);
+        row1.addView(shareChip);
 
         topBarContainer.addView(row1);
 
@@ -698,8 +710,10 @@ public class MainActivity extends Activity {
                     this, GOLD_BANNER_BG, 999f, 0x3314221B, 1f));
 
             TextView leftTxt = makeText(
-                    "⬇  Update " + latestUpdateInfo.tagName + " ready to install",
+                    "Update " + latestUpdateInfo.tagName + " ready to install",
                     12.5f, GOLD_BANNER_FG, true);
+            ProStudioUi.attachStartIcon(
+                    this, leftTxt, ProStudioUi.ICON_DOWNLOAD, GOLD_BANNER_FG, 15f, 6f);
             banner.addView(leftTxt, new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -722,6 +736,7 @@ public class MainActivity extends Activity {
 
         // Android 18 Live Updates Capsule (shown when clock is running or off Scoreboard tab)
         liveUpdatesPill = makeText("", 12f, theme.bugText, true);
+        ProStudioUi.applyTabularSans(liveUpdatesPill, 0.01f);
         liveUpdatesPill.setGravity(Gravity.CENTER);
         liveUpdatesPill.setPadding(dp(14), dp(6), dp(14), dp(6));
         liveUpdatesPill.setBackground(UiTheme.roundedShape(
@@ -743,6 +758,24 @@ public class MainActivity extends Activity {
         refreshLiveUpdatesPill();
     }
 
+    private View makeTopIconChip(
+            int iconId, int bg, int fg, String contentDesc, View.OnClickListener onClick) {
+        FrameLayout box = new FrameLayout(this);
+        box.setMinimumHeight(dp(36));
+        box.setMinimumWidth(dp(36));
+        box.setPadding(dp(9), dp(7), dp(9), dp(7));
+        box.setBackground(UiTheme.roundedShape(this, bg, 999f, theme.glassRimStroke, 1f));
+        box.setContentDescription(contentDesc);
+        ImageView iv = ProStudioUi.makeIconView(this, iconId, fg, 16.5f);
+        box.addView(iv, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER));
+        box.setOnClickListener(onClick);
+        UiTheme.attachSpringPress(box);
+        return box;
+    }
+
     private TextView makeTopChip(String label, int bg, int fg, View.OnClickListener onClick) {
         TextView tv = makeText(label, 12.5f, fg, true);
         tv.setGravity(Gravity.CENTER);
@@ -760,7 +793,7 @@ public class MainActivity extends Activity {
         boolean show = gameClockRunning || !"scoreboard".equals(activeTab);
         liveUpdatesPill.setVisibility(show ? View.VISIBLE : View.GONE);
         if (show) {
-            String dot = gameClockRunning ? "● LIVE  " : "🏈 ";
+            String dot = gameClockRunning ? "● LIVE  " : "";
             liveUpdatesPill.setText(dot + game.awayName + " " + game.awayScore
                     + " – " + game.homeScore + " " + game.homeName
                     + "  •  " + GameState.formatClock(game.clockSeconds));
@@ -778,31 +811,38 @@ public class MainActivity extends Activity {
         int playerCount = dbHelper.listFamilyPlayers().size();
         int gamesCount = dbHelper.listSavedGames().size();
 
-        addDockItem("scoreboard", "Scoreboard", "🏈", 0);
-        addDockItem("roster", "Players", "👥", playerCount);
-        addDockItem("games", "Saved", "🔖", gamesCount);
-        addDockItem("rules", "Rules", "📖", 12);
+        addDockItem("scoreboard", "Scoreboard", ProStudioUi.ICON_FOOTBALL, 0);
+        addDockItem("roster", "Players", ProStudioUi.ICON_PLAYERS, playerCount);
+        addDockItem("games", "Saved", ProStudioUi.ICON_SAVE, gamesCount);
+        addDockItem("rules", "Rules", ProStudioUi.ICON_RULES, 19);
     }
 
-    private void addDockItem(final String tabId, String label, String icon, int count) {
+    private void addDockItem(final String tabId, String label, int iconId, int count) {
         boolean active = tabId.equals(activeTab);
         LinearLayout item = new LinearLayout(this);
         item.setOrientation(LinearLayout.VERTICAL);
         item.setGravity(Gravity.CENTER);
         item.setPadding(dp(4), dp(4), dp(4), dp(4));
 
-        TextView pill = makeText(
-                count > 0 ? (icon + " " + count) : icon,
-                12.5f,
-                active ? theme.onSecondaryContainer : theme.textSecondary,
-                true);
+        int iconTint = active ? theme.onSecondaryContainer : theme.textSecondary;
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER);
-        pill.setMinWidth(dp(58));
-        pill.setMinHeight(dp(30));
-        pill.setPadding(dp(10), dp(3), dp(10), dp(3));
+        pill.setMinimumWidth(dp(58));
+        pill.setMinimumHeight(dp(30));
+        pill.setPadding(dp(10), dp(4), dp(10), dp(4));
         if (active) {
             pill.setBackground(UiTheme.roundedShape(
                     this, theme.secondaryContainer, 999f, theme.glassRimStroke, 1f));
+        }
+        pill.addView(ProStudioUi.makeIconView(this, iconId, iconTint, 16.5f));
+        if (count > 0) {
+            TextView countTv = makeText(String.valueOf(count), 11.5f, iconTint, true);
+            ProStudioUi.applyTabularSans(countTv, 0f);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.leftMargin = dp(5);
+            pill.addView(countTv, clp);
         }
 
         TextView lbl = makeText(
@@ -821,7 +861,6 @@ public class MainActivity extends Activity {
                     soundEngine.triggerTick();
                     activeTab = tabId;
                     renderAllChromeAndContent();
-                    mainScrollView.scrollTo(0, 0);
                 }
             }
         });
@@ -831,6 +870,10 @@ public class MainActivity extends Activity {
     }
 
     private void renderCurrentTab() {
+        final int savedScrollY = mainScrollView != null ? mainScrollView.getScrollY() : 0;
+        final boolean tabChanged = !activeTab.equals(lastRenderedTab);
+        lastRenderedTab = activeTab;
+
         refreshThemeForHighlightedTeam();
         boolean awayActive = !"home".equals(scoringTargetSide);
         ambientMeshView.updateColors(
@@ -852,6 +895,29 @@ public class MainActivity extends Activity {
         } else {
             buildScoreboardTab();
         }
+
+        if (mainScrollView != null) {
+            if (tabChanged) {
+                mainScrollView.scrollTo(0, 0);
+                contentColumn.setAlpha(0.18f);
+                contentColumn.setTranslationY(dp(10));
+                contentColumn.animate()
+                        .alpha(1f)
+                        .translationY(0f)
+                        .setDuration(180L)
+                        .start();
+            } else if (savedScrollY > 0) {
+                mainScrollView.scrollTo(0, savedScrollY);
+                mainScrollView.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (mainScrollView != null) {
+                            mainScrollView.scrollTo(0, savedScrollY);
+                        }
+                    }
+                });
+            }
+        }
         syncLockScreenAndBleacherCast();
     }
 
@@ -865,7 +931,7 @@ public class MainActivity extends Activity {
         boolean paActive = paAnnouncer != null && paAnnouncer.getPaMode() != StadiumPaAnnouncer.MODE_OFF;
         String activeMatchId = PlayoffGazetteAndAwards.getActiveBracketMatchId(this);
 
-        // 1. Clean Active Rulebook Header Capsule (replaces dense 19-chip horizontal clutter)
+        // 1. Clean Active Rulebook Header Capsule (with Pro-Studio geometric vector icon)
         LinearLayout ruleBar = new LinearLayout(this);
         ruleBar.setOrientation(LinearLayout.HORIZONTAL);
         ruleBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -875,7 +941,10 @@ public class MainActivity extends Activity {
 
         LinearLayout ruleInfo = new LinearLayout(this);
         ruleInfo.setOrientation(LinearLayout.VERTICAL);
-        ruleInfo.addView(makeText("🏈 " + lvl.shortName, 14f, theme.textPrimary, true));
+        TextView ruleNameTv = makeText(lvl.shortName, 14f, theme.textPrimary, true);
+        ProStudioUi.attachStartIcon(
+                this, ruleNameTv, ProStudioUi.ICON_SHIELD, theme.primary, 15.5f, 6f);
+        ruleInfo.addView(ruleNameTv);
         ruleInfo.addView(makeText(
                 lvl.totalPeriods + "×" + lvl.periodMinutes + "m " + lvl.periodType + "s • "
                         + lvl.fieldLength + "-Yd Field",
@@ -916,13 +985,13 @@ public class MainActivity extends Activity {
         contentColumn.addView(ruleBar);
         contentColumn.addView(spaceV(12));
 
-        // 2. Spacious 4-Pill Primary Gameday Action Bar (all 15 secondary tools live in Toolbox)
+        // 2. Spacious 4-Pill Primary Gameday Action Bar (custom 2dp geometric vector icons)
         LinearLayout actionRow = new LinearLayout(this);
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
         actionRow.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView voiceBtn = makePillButton(
-                "🎙 Voice",
+                "Voice",
                 GOLD_BANNER_BG,
                 GOLD_BANNER_FG,
                 new View.OnClickListener() {
@@ -931,12 +1000,13 @@ public class MainActivity extends Activity {
                         launchVoicePlayCaller();
                     }
                 });
+        ProStudioUi.attachStartIcon(this, voiceBtn, ProStudioUi.ICON_MIC, GOLD_BANNER_FG, 15.5f, 5f);
         actionRow.addView(voiceBtn, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         actionRow.addView(spaceH(8));
 
         TextView camBtn = makePillButton(
-                "🎥 Cam",
+                "Cam",
                 theme.secondaryContainer,
                 theme.onSecondaryContainer,
                 new View.OnClickListener() {
@@ -945,13 +1015,15 @@ public class MainActivity extends Activity {
                         showBroadcastHighlightCamSheet();
                     }
                 });
+        ProStudioUi.attachStartIcon(
+                this, camBtn, ProStudioUi.ICON_CAM, theme.onSecondaryContainer, 15.5f, 5f);
         actionRow.addView(camBtn, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.95f));
         actionRow.addView(spaceH(8));
 
         boolean anyLiveTool = paActive || castOn || ltgActive || liveEspnSyncActive || !activeMatchId.isEmpty();
         TextView toolboxBtn = makePillButton(
-                anyLiveTool ? "🧰 Tools •" : "🧰 Tools",
+                anyLiveTool ? "Tools •" : "Tools",
                 theme.glassCardBg,
                 theme.textPrimary,
                 new View.OnClickListener() {
@@ -960,12 +1032,14 @@ public class MainActivity extends Activity {
                         showSidelineToolboxSheet();
                     }
                 });
+        ProStudioUi.attachStartIcon(
+                this, toolboxBtn, ProStudioUi.ICON_TOOLS, theme.textPrimary, 15.5f, 5f);
         actionRow.addView(toolboxBtn, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.05f));
         actionRow.addView(spaceH(8));
 
         TextView saveBtn = makePillButton(
-                game.sqliteId > 0 ? "✓ Saved" : "Save",
+                game.sqliteId > 0 ? "Saved" : "Save",
                 theme.primary,
                 theme.onPrimary,
                 new View.OnClickListener() {
@@ -978,8 +1052,15 @@ public class MainActivity extends Activity {
                         renderCurrentTab();
                     }
                 });
+        ProStudioUi.attachStartIcon(
+                this,
+                saveBtn,
+                game.sqliteId > 0 ? ProStudioUi.ICON_CHECK : ProStudioUi.ICON_SAVE,
+                theme.onPrimary,
+                15f,
+                5f);
         actionRow.addView(saveBtn, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f));
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.95f));
 
         contentColumn.addView(actionRow);
         contentColumn.addView(spaceV(16));
@@ -1606,7 +1687,9 @@ public class MainActivity extends Activity {
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setOrientation(LinearLayout.HORIZONTAL);
         statusRow.setGravity(Gravity.CENTER);
-        statusRow.addView(makeText(game.getPeriodFullLabel(), 13f, theme.bugText, true));
+        TextView periodFullTv = makeText(game.getPeriodFullLabel(), 12.5f, theme.bugText, true);
+        ProStudioUi.applyMicroLabel(periodFullTv);
+        statusRow.addView(periodFullTv);
         int diff = Math.abs(game.awayScore - game.homeScore);
         if (isMercyRunningClockActive(lvl)) {
             statusRow.addView(spaceH(8));
@@ -1614,6 +1697,7 @@ public class MainActivity extends Activity {
                     ? "35+ PIAA MERCY"
                     : (BayflLeagueManager.isBayflLevel(lvl.id) ? "22+ MERCY CLOCK" : "RUNNING CLOCK");
             TextView mercy = makeText(mercyTxt, 10.5f, theme.bugLedGold, true);
+            ProStudioUi.applyMicroLabel(mercy);
             mercy.setPadding(dp(8), dp(2), dp(8), dp(2));
             mercy.setBackground(UiTheme.roundedShape(this, 0x33FCC934, 999f, 0, 0f));
             statusRow.addView(mercy);
@@ -1628,10 +1712,10 @@ public class MainActivity extends Activity {
 
         tvClockReadout = makeText(
                 GameState.formatClock(game.clockSeconds),
-                31f,
+                32f,
                 gameClockRunning ? theme.bugRunningGreen : theme.bugLedGold,
                 true);
-        tvClockReadout.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        ProStudioUi.applyTabularDisplay(tvClockReadout, 0.03f);
         tvClockReadout.setPadding(dp(18), dp(5), dp(18), dp(5));
         tvClockReadout.setBackground(UiTheme.roundedShape(this, 0x55000000, 18f, 0x1FFFFFFF, 1f));
         dualClocks.addView(tvClockReadout);
@@ -1643,9 +1727,10 @@ public class MainActivity extends Activity {
         pcBox.setGravity(Gravity.CENTER);
         pcBox.setPadding(dp(14), dp(5), dp(14), dp(5));
         pcBox.setBackground(UiTheme.roundedShape(this, 0x55000000, 18f, 0x1FFFFFFF, 1f));
-        tvPlayClockCaption = makeText(playClockLabel, 10f, theme.bugMuted, true);
-        tvPlayClockReadout = makeText(formatPlayClock(), 16f, 0xFFFF945C, true);
-        tvPlayClockReadout.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tvPlayClockCaption = makeText(playClockLabel, 9.5f, theme.bugMuted, true);
+        ProStudioUi.applyMicroLabel(tvPlayClockCaption);
+        tvPlayClockReadout = makeText(formatPlayClock(), 17f, 0xFFFF945C, true);
+        ProStudioUi.applyTabularDisplay(tvPlayClockReadout, 0.02f);
         pcBox.addView(tvPlayClockCaption);
         pcBox.addView(tvPlayClockReadout);
         dualClocks.addView(pcBox);
@@ -1789,6 +1874,7 @@ public class MainActivity extends Activity {
         island.addView(spaceV(8));
 
         TextView downPill = makeText(game.formatDownAndDistance().toUpperCase(Locale.US), 12.5f, theme.bugText, true);
+        ProStudioUi.applyTabularDisplay(downPill, 0.04f);
         downPill.setPadding(dp(14), dp(5), dp(14), dp(5));
         downPill.setBackground(UiTheme.roundedShape(this, theme.bugPillBg, 999f, 0, 0f));
         island.addView(downPill);
@@ -1802,14 +1888,14 @@ public class MainActivity extends Activity {
 
         teamsRow.addView(
                 buildTeamBugColumn("away", game.awayName, game.awayScore, game.awayTimeouts,
-                        game.parseAwayColor(), lvl.timeoutsPerHalf, false),
+                        game.parseAwayColor(), game.awayLogoUrl, lvl.timeoutsPerHalf, false),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         teamsRow.addView(spaceH(14));
 
         teamsRow.addView(
                 buildTeamBugColumn("home", game.homeName, game.homeScore, game.homeTimeouts,
-                        game.parseHomeColor(), lvl.timeoutsPerHalf, true),
+                        game.parseHomeColor(), game.homeLogoUrl, lvl.timeoutsPerHalf, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         bug.addView(teamsRow);
@@ -1822,6 +1908,7 @@ public class MainActivity extends Activity {
             int score,
             int timeouts,
             int teamColor,
+            String logoUrl,
             final int maxTimeouts,
             boolean alignRight) {
         boolean isHighlighted = side.equals(scoringTargetSide);
@@ -1831,7 +1918,7 @@ public class MainActivity extends Activity {
         col.setPadding(dp(14), dp(13), dp(14), dp(13));
         col.setBackground(UiTheme.roundedShape(
                 this,
-                UiTheme.withAlpha(teamColor, isHighlighted ? 78 : 28),
+                UiTheme.withAlpha(teamColor, isHighlighted ? 82 : 30),
                 24f,
                 UiTheme.withAlpha(teamColor, isHighlighted ? 245 : 92),
                 isHighlighted ? 2.4f : 1.1f));
@@ -1848,30 +1935,44 @@ public class MainActivity extends Activity {
         });
         UiTheme.attachSpringPress(col);
 
+        // Top row: Broadcast Team Shield Crest + Role/Possession Chip
+        LinearLayout crestRow = new LinearLayout(this);
+        crestRow.setOrientation(LinearLayout.HORIZONTAL);
+        crestRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        ProStudioUi.TeamCrestView crest = new ProStudioUi.TeamCrestView(this);
+        crest.bindTeam(teamName, teamColor, logoUrl, isHighlighted);
+        LinearLayout.LayoutParams crestLp = new LinearLayout.LayoutParams(dp(38), dp(38));
+
         boolean hasBall = side.equals(game.possession);
         String roleText;
         if (hasBall && isHighlighted) {
-            roleText = "🏈 " + side.toUpperCase(Locale.US) + " • ACTIVE";
+            roleText = "● " + side.toUpperCase(Locale.US) + " BALL";
         } else if (hasBall) {
-            roleText = "🏈 " + side.toUpperCase(Locale.US) + " BALL";
+            roleText = "● BALL";
         } else if (isHighlighted) {
-            roleText = "★ " + side.toUpperCase(Locale.US) + " • ACTIVE";
+            roleText = "ACTIVE";
         } else {
             roleText = side.toUpperCase(Locale.US);
         }
 
         TextView roleChip = makeText(
                 roleText,
-                10.5f,
+                10f,
                 (hasBall || isHighlighted) ? theme.bugLedGold : theme.bugMuted,
                 true);
-        roleChip.setPadding(dp(10), dp(4), dp(10), dp(4));
+        ProStudioUi.applyMicroLabel(roleChip);
+        roleChip.setPadding(dp(9), dp(4), dp(9), dp(4));
         roleChip.setBackground(UiTheme.roundedShape(
                 this,
                 hasBall ? 0x36FCC934 : (isHighlighted ? UiTheme.withAlpha(teamColor, 110) : theme.bugPillBg),
                 999f,
                 0,
                 0f));
+        if (hasBall) {
+            ProStudioUi.attachStartIcon(
+                    this, roleChip, ProStudioUi.ICON_FOOTBALL, theme.bugLedGold, 12f, 4f);
+        }
         roleChip.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1886,15 +1987,27 @@ public class MainActivity extends Activity {
                 renderAllChromeAndContent();
             }
         });
-        col.addView(roleChip);
-        col.addView(spaceV(6));
 
-        TextView nameTv = makeText(teamName.toUpperCase(Locale.US), 18.5f, theme.bugText, true);
+        if (alignRight) {
+            crestRow.addView(roleChip);
+            crestLp.leftMargin = dp(8);
+            crestRow.addView(crest, crestLp);
+        } else {
+            crestLp.rightMargin = dp(8);
+            crestRow.addView(crest, crestLp);
+            crestRow.addView(roleChip);
+        }
+        col.addView(crestRow);
+        col.addView(spaceV(7));
+
+        TextView nameTv = makeText(teamName.toUpperCase(Locale.US), 19f, theme.bugText, true);
+        ProStudioUi.applyTabularDisplay(nameTv, 0.02f);
         nameTv.setMaxLines(1);
         nameTv.setEllipsize(TextUtils.TruncateAt.END);
         col.addView(nameTv);
 
-        TextView scoreTv = makeText(String.valueOf(score), 48f, theme.bugText, true);
+        TextView scoreTv = makeText(String.valueOf(score), 50f, theme.bugText, true);
+        ProStudioUi.applyTabularDisplay(scoreTv, -0.02f);
         col.addView(scoreTv);
 
         if ("away".equals(side) && score != lastRenderedAwayScore) {
@@ -2059,8 +2172,8 @@ public class MainActivity extends Activity {
                 11.5f, theme.textSecondary, false));
         hdr.addView(hdrLeft, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        hdr.addView(makePillButton(
-                "🚩 Flag",
+        TextView flagBtn = makePillButton(
+                "Flag",
                 theme.tertiaryContainer,
                 theme.onTertiaryContainer,
                 new View.OnClickListener() {
@@ -2068,7 +2181,10 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         showPenaltyEnforcerSheet();
                     }
-                }));
+                });
+        ProStudioUi.attachStartIcon(
+                this, flagBtn, ProStudioUi.ICON_FLAG, theme.onTertiaryContainer, 15f, 5f);
+        hdr.addView(flagBtn);
         hdr.addView(spaceH(8));
         TextView undoBtn = makePillButton(
                 "Undo",
@@ -2080,6 +2196,8 @@ public class MainActivity extends Activity {
                         undoLastPlay();
                     }
                 });
+        ProStudioUi.attachStartIcon(
+                this, undoBtn, ProStudioUi.ICON_UNDO, theme.textPrimary, 14.5f, 5f);
         undoBtn.setEnabled(!undoStack.isEmpty());
         undoBtn.setAlpha(undoStack.isEmpty() ? 0.42f : 1f);
         hdr.addView(undoBtn);
@@ -2092,10 +2210,10 @@ public class MainActivity extends Activity {
         seg.setPadding(dp(5), dp(5), dp(5), dp(5));
         seg.setBackground(UiTheme.roundedShape(this, theme.glassTileBg, 999f, theme.glassRimStroke, 1f));
 
-        seg.addView(makeSegmentBtn("away", game.awayName, game.parseAwayColor()),
+        seg.addView(makeSegmentBtn("away", game.awayName, game.parseAwayColor(), game.awayLogoUrl),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         seg.addView(spaceH(6));
-        seg.addView(makeSegmentBtn("home", game.homeName, game.parseHomeColor()),
+        seg.addView(makeSegmentBtn("home", game.homeName, game.parseHomeColor(), game.homeLogoUrl),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         card.addView(seg);
         card.addView(spaceV(14));
@@ -2293,27 +2411,22 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    private View makeSegmentBtn(final String side, String label, int dotColor) {
+    private View makeSegmentBtn(final String side, String label, int teamColor, String logoUrl) {
         boolean active = side.equals(scoringTargetSide);
         LinearLayout btn = new LinearLayout(this);
         btn.setOrientation(LinearLayout.HORIZONTAL);
         btn.setGravity(Gravity.CENTER);
         btn.setMinimumHeight(dp(46));
-        btn.setPadding(dp(12), dp(9), dp(12), dp(9));
+        btn.setPadding(dp(12), dp(8), dp(12), dp(8));
         if (active) {
             btn.setBackground(UiTheme.roundedShape(this, theme.primary, 999f, theme.glassRimStroke, 1f));
         }
 
-        View dot = new View(this);
-        dot.setBackground(UiTheme.roundedShape(
-                this,
-                dotColor,
-                999f,
-                active ? theme.onPrimary : 0x44FFFFFF,
-                active ? 1.5f : 0f));
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(12), dp(12));
-        dlp.rightMargin = dp(8);
-        btn.addView(dot, dlp);
+        ProStudioUi.TeamCrestView crest = new ProStudioUi.TeamCrestView(this);
+        crest.bindTeam(label, teamColor, logoUrl, active);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(24), dp(24));
+        clp.rightMargin = dp(8);
+        btn.addView(crest, clp);
 
         TextView tv = makeText(label, 14f, active ? theme.onPrimary : theme.textSecondary, true);
         tv.setMaxLines(1);
@@ -2342,7 +2455,9 @@ public class MainActivity extends Activity {
         int subFg = play.isTD ? UiTheme.withAlpha(theme.onPrimary, 214) : theme.textSecondary;
         tile.setBackground(UiTheme.roundedShape(this, bg, 22f, theme.glassRimStroke, 1f));
 
-        tile.addView(makeText("+" + play.points, 23f, fg, true));
+        TextView ptsTv = makeText("+" + play.points, 25f, fg, true);
+        ProStudioUi.applyTabularDisplay(ptsTv, -0.01f);
+        tile.addView(ptsTv);
         tile.addView(spaceV(2));
         tile.addView(makeText(play.label, 14f, fg, true));
         tile.addView(makeText(play.note, 11f, subFg, false));
@@ -2365,14 +2480,15 @@ public class MainActivity extends Activity {
         hdr.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
-        left.addView(makeText("Interactive Field & Down Tracker", 16f, theme.textPrimary, true));
+        left.addView(makeText("Next-Gen Field & Down Tracker", 16f, theme.textPrimary, true));
         left.addView(makeText(
-                game.fieldLength + "-Yd Field • Touch or drag turf to spot the football",
+                game.fieldLength + "-Yd Broadcast Turf • Touch or drag to spot football",
                 11.5f, theme.textSecondary, false));
         hdr.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         if (game.isInFlagNoRunZone()) {
             TextView nrz = makeText("NO-RUN ZONE", 10.5f, theme.onTertiaryContainer, true);
+            ProStudioUi.applyMicroLabel(nrz);
             nrz.setPadding(dp(10), dp(4), dp(10), dp(4));
             nrz.setBackground(UiTheme.roundedShape(this, theme.tertiaryContainer, 999f, 0, 0f));
             hdr.addView(nrz);
@@ -2391,6 +2507,7 @@ public class MainActivity extends Activity {
         gridironFieldView.setOnBallSpotListener(new GridironFieldView.OnBallSpotListener() {
             @Override
             public void onBallSpotted(int newYardLine) {
+                game.prevBallOn = -1;
                 game.ballOn = newYardLine;
                 game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
                 soundEngine.triggerTick();
@@ -2408,12 +2525,15 @@ public class MainActivity extends Activity {
         LinearLayout ydRow = new LinearLayout(this);
         ydRow.setOrientation(LinearLayout.HORIZONTAL);
 
-        ydRow.addView(makeTopChip("🚩 Flag", theme.errorContainer, theme.onErrorContainer, new View.OnClickListener() {
+        TextView fieldFlagChip = makeTopChip("Flag", theme.errorContainer, theme.onErrorContainer, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showPenaltyEnforcerSheet();
             }
-        }));
+        });
+        ProStudioUi.attachStartIcon(
+                this, fieldFlagChip, ProStudioUi.ICON_FLAG, theme.onErrorContainer, 13.5f, 4f);
+        ydRow.addView(fieldFlagChip);
         int[] deltas = {-5, -1, 3, 5, 10, 15, 25};
         for (final int d : deltas) {
             ydRow.addView(spaceH(6));
@@ -2437,6 +2557,13 @@ public class MainActivity extends Activity {
         LinearLayout qpRow = new LinearLayout(this);
         qpRow.setOrientation(LinearLayout.HORIZONTAL);
 
+        qpRow.addView(makeTopChip("Pass +12", theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                adjustBallYards(12, false, "Completed Pass (+12 yds)");
+            }
+        }));
+        qpRow.addView(spaceH(6));
         qpRow.addView(makeTopChip("Incomplete", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -2459,7 +2586,7 @@ public class MainActivity extends Activity {
         }));
         qpRow.addView(spaceH(6));
         qpRow.addView(makeTopChip(
-                "bayfl_flag".equals(game.levelId) ? "Coach Punt (30y) 🏈" : "Punt 🏈",
+                "bayfl_flag".equals(game.levelId) ? "Coach Punt (30y)" : "Punt",
                 theme.secondaryContainer, theme.onSecondaryContainer, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -2504,6 +2631,7 @@ public class MainActivity extends Activity {
                     game.possession = "away".equals(game.possession) ? "home" : "away";
                     scoringTargetSide = game.possession;
                     game.down = 1;
+                    game.prevBallOn = -1;
                     game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
                     flipped = true;
                 }
@@ -2538,6 +2666,7 @@ public class MainActivity extends Activity {
                 game.possession = "away".equals(game.possession) ? "home" : "away";
                 scoringTargetSide = game.possession;
                 game.down = 1;
+                game.prevBallOn = -1;
                 game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
                 resetPlayClockToLevelDefault(lvl);
                 soundEngine.triggerTick();
@@ -2560,44 +2689,64 @@ public class MainActivity extends Activity {
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
-        header.addView(makeText("TEAM", 11f, theme.textSecondary, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2.2f));
+        TextView tmHdr = makeText("TEAM", 10.5f, theme.textSecondary, true);
+        ProStudioUi.applyMicroLabel(tmHdr);
+        header.addView(tmHdr, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2.35f));
         for (int i = 0; i < cols; i++) {
-            TextView th = makeText(game.getPeriodShortLabel(i + 1), 11f, theme.textSecondary, true);
+            TextView th = makeText(game.getPeriodShortLabel(i + 1), 10.5f, theme.textSecondary, true);
+            ProStudioUi.applyMicroLabel(th);
             th.setGravity(Gravity.CENTER);
             header.addView(th, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
-        TextView totH = makeText("TOT", 11f, theme.textSecondary, true);
+        TextView totH = makeText("TOT", 10.5f, theme.textSecondary, true);
+        ProStudioUi.applyMicroLabel(totH);
         totH.setGravity(Gravity.END);
         header.addView(totH, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.1f));
         card.addView(header);
         card.addView(spaceV(6));
 
-        card.addView(makeBoxScoreRow(game.awayName, game.awayPeriodScores, game.awayScore, cols));
-        card.addView(spaceV(4));
-        card.addView(makeBoxScoreRow(game.homeName, game.homePeriodScores, game.homeScore, cols));
+        card.addView(makeBoxScoreRow(
+                game.awayName, game.parseAwayColor(), game.awayLogoUrl, game.awayPeriodScores, game.awayScore, cols));
+        card.addView(spaceV(5));
+        card.addView(makeBoxScoreRow(
+                game.homeName, game.parseHomeColor(), game.homeLogoUrl, game.homePeriodScores, game.homeScore, cols));
         return card;
     }
 
-    private View makeBoxScoreRow(String team, List<Integer> scores, int total, int cols) {
+    private View makeBoxScoreRow(
+            String team, int teamColor, String logoUrl, List<Integer> scores, int total, int cols) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(8), dp(7), dp(8), dp(7));
-        row.setBackground(UiTheme.roundedShape(this, theme.glassTileBg, 12f, 0, 0f));
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(9), dp(8), dp(10), dp(8));
+        row.setBackground(UiTheme.roundedShape(this, theme.glassTileBg, 14f, theme.glassRimStroke, 1f));
+
+        LinearLayout teamCell = new LinearLayout(this);
+        teamCell.setOrientation(LinearLayout.HORIZONTAL);
+        teamCell.setGravity(Gravity.CENTER_VERTICAL);
+
+        ProStudioUi.TeamCrestView crest = new ProStudioUi.TeamCrestView(this);
+        crest.bindTeam(team, teamColor, logoUrl, false);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(22), dp(22));
+        clp.rightMargin = dp(7);
+        teamCell.addView(crest, clp);
 
         TextView tm = makeText(team, 13f, theme.textPrimary, true);
         tm.setMaxLines(1);
         tm.setEllipsize(TextUtils.TruncateAt.END);
-        row.addView(tm, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2.2f));
+        teamCell.addView(tm);
+        row.addView(teamCell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2.35f));
 
         for (int i = 0; i < cols; i++) {
             int val = i < scores.size() ? scores.get(i) : 0;
-            TextView cell = makeText(String.valueOf(val), 13f, theme.textPrimary, false);
+            TextView cell = makeText(String.valueOf(val), 13.5f, theme.textPrimary, false);
+            ProStudioUi.applyTabularDisplay(cell, 0f);
             cell.setGravity(Gravity.CENTER);
             row.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
 
-        TextView tot = makeText(String.valueOf(total), 14.5f, theme.primary, true);
+        TextView tot = makeText(String.valueOf(total), 16f, theme.primary, true);
+        ProStudioUi.applyTabularDisplay(tot, 0f);
         tot.setGravity(Gravity.END);
         row.addView(tot, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.1f));
         return row;
@@ -2612,7 +2761,7 @@ public class MainActivity extends Activity {
 
         if (game.plays.isEmpty()) {
             card.addView(makeText(
-                    "No plays logged yet — tap Touchdown, Penalty Flag, or any highlight above!",
+                    "No plays logged yet — tap Touchdown, Flag, or any highlight above!",
                     12.5f, theme.textSecondary, false));
             return card;
         }
@@ -2620,22 +2769,36 @@ public class MainActivity extends Activity {
         int max = Math.min(game.plays.size(), 30);
         for (int i = 0; i < max; i++) {
             GameState.PlayEntry p = game.plays.get(i);
+            boolean isHomeEntry = "home".equals(p.side);
+            int entryColor = isHomeEntry ? game.parseHomeColor() : game.parseAwayColor();
+            String entryLogo = isHomeEntry ? game.homeLogoUrl : game.awayLogoUrl;
+
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(11), dp(9), dp(11), dp(9));
-            row.setBackground(UiTheme.roundedShape(this, theme.glassTileBg, 15f, theme.glassRimStroke, 1f));
+            row.setPadding(dp(11), dp(9), dp(12), dp(9));
+            row.setBackground(UiTheme.roundedShape(this, theme.glassTileBg, 16f, theme.glassRimStroke, 1f));
+
+            ProStudioUi.TeamCrestView crest = new ProStudioUi.TeamCrestView(this);
+            crest.bindTeam(p.teamName, entryColor, entryLogo, p.points >= 6);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(26), dp(26));
+            clp.rightMargin = dp(10);
+            row.addView(crest, clp);
 
             LinearLayout left = new LinearLayout(this);
             left.setOrientation(LinearLayout.VERTICAL);
-            left.addView(makeText(p.periodLabel + " • " + p.time, 10.5f, theme.textSecondary, true));
+            TextView metaTv = makeText(p.periodLabel + " • " + p.time, 10.5f, theme.textSecondary, true);
+            ProStudioUi.applyTabularSans(metaTv, 0.03f);
+            left.addView(metaTv);
             String pts = p.points > 0 ? (" (+" + p.points + ")") : "";
             String who = p.player.isEmpty() ? "" : (" • " + p.player);
             left.addView(makeText(p.teamName + ": " + p.label + pts + who, 13f, theme.textPrimary, true));
 
             row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             row.addView(spaceH(8));
-            row.addView(makeText(p.awayScore + " – " + p.homeScore, 14f, theme.primary, true));
+            TextView scorePill = makeText(p.awayScore + " – " + p.homeScore, 14.5f, theme.primary, true);
+            ProStudioUi.applyTabularDisplay(scorePill, 0.01f);
+            row.addView(scorePill);
 
             card.addView(row);
             if (i < max - 1) card.addView(spaceV(6));
@@ -3244,9 +3407,15 @@ public class MainActivity extends Activity {
                 String t = etTitle.getText().toString().trim();
                 if (!t.isEmpty()) game.title = t;
                 String an = etAway.getText().toString().trim();
-                if (!an.isEmpty()) game.awayName = an;
+                if (!an.isEmpty()) {
+                    if (!an.equalsIgnoreCase(game.awayName)) game.awayLogoUrl = "";
+                    game.awayName = an;
+                }
                 String hn = etHome.getText().toString().trim();
-                if (!hn.isEmpty()) game.homeName = hn;
+                if (!hn.isEmpty()) {
+                    if (!hn.equalsIgnoreCase(game.homeName)) game.homeLogoUrl = "";
+                    game.homeName = hn;
+                }
                 game.awayColorHex = pickedAwayHex[0];
                 game.homeColorHex = pickedHomeHex[0];
 
@@ -3645,9 +3814,11 @@ public class MainActivity extends Activity {
         if ("away".equals(side)) {
             game.awayName = t.shortName;
             game.awayColorHex = t.colorHex;
+            game.awayLogoUrl = t.logoUrl;
         } else {
             game.homeName = t.shortName;
             game.homeColorHex = t.colorHex;
+            game.homeLogoUrl = t.logoUrl;
         }
         if (game.awayScore == 0 && game.homeScore == 0 && game.plays.isEmpty()) {
             if (!game.levelId.equals(t.ruleLevelId)) {
@@ -4195,6 +4366,17 @@ public class MainActivity extends Activity {
         resetPlayClockToLevelDefault(lvl);
         dbHelper.saveActiveDraft(game);
         renderAllChromeAndContent();
+
+        if (isTD) {
+            int tdColor = "home".equals(side) ? game.parseHomeColor() : game.parseAwayColor();
+            String tdLogo = "home".equals(side) ? game.homeLogoUrl : game.awayLogoUrl;
+            ProStudioUi.showTouchdownSlashBanner(rootFrame, teamName, tdColor, tdLogo, false);
+            toast("TOUCHDOWN " + teamName.toUpperCase(Locale.US) + "! (+" + points + ")");
+        } else if (points > 0) {
+            toast(teamName + " +" + points + " (" + label + ")");
+        } else {
+            toast(teamName + ": " + label);
+        }
     }
 
     private void applyPatChoice(String tdSide, FootballRulesEngine.PatChoice choice) {
@@ -4244,6 +4426,7 @@ public class MainActivity extends Activity {
         }
         dbHelper.saveActiveDraft(game);
         renderAllChromeAndContent();
+        toast(creditTeam + ": " + choice.label);
     }
 
     private int resolveDivisionTouchdownPoints(FootballRulesEngine.LevelSpec lvl) {
@@ -4278,7 +4461,6 @@ public class MainActivity extends Activity {
                         : ("Touchdown (+" + delta + " yd play)");
                 scoringTargetSide = game.possession;
                 recordScoringOrHighlightPlay(game.possession, tdPts, lbl, true);
-                toast("🏈 Endzone reached — Touchdown automatically awarded!");
                 return;
             }
 
@@ -4287,12 +4469,16 @@ public class MainActivity extends Activity {
             if (backedIntoOwnEndzone && delta < 0 && game.getOtNumber() == 0) {
                 String defSide = "away".equals(game.possession) ? "home" : "away";
                 recordScoringOrHighlightPlay(defSide, 2, "Safety (+2 • Tackled in Endzone)", false);
-                toast("Safety (+2) automatically awarded & free kick spotted!");
                 return;
             }
         }
 
         pushUndo();
+        game.prevBallOn = game.ballOn;
+        String lowerCustom = customLabel == null ? "" : customLabel.toLowerCase(Locale.US);
+        game.lastPlayWasPass = lowerCustom.contains("pass")
+                || lowerCustom.contains("catch")
+                || lowerCustom.contains("air");
         game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, rawSpot));
 
         String offSide = game.possession;
@@ -4310,7 +4496,10 @@ public class MainActivity extends Activity {
                     game.homeScore));
         }
 
+        boolean turnedOverOnDowns = false;
+        boolean earnedFirstDown = false;
         if (delta >= game.yardsToGo) {
+            earnedFirstDown = true;
             game.down = 1;
             game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
             boolean chainClockPause = outOfBounds
@@ -4328,6 +4517,7 @@ public class MainActivity extends Activity {
             soundEngine.triggerTick();
         } else if (game.down >= 4 && sidelineAutopilotEnabled) {
             // 4th down play short of line to gain -> Auto-Turnover on Downs!
+            turnedOverOnDowns = true;
             if (!"bayfl_flag".equals(lvl.id) && !isMercyRunningClockActive(lvl)) {
                 stopClocks();
             } else {
@@ -4365,6 +4555,10 @@ public class MainActivity extends Activity {
 
         dbHelper.saveActiveDraft(game);
         renderCurrentTab();
+        if (!turnedOverOnDowns) {
+            String ydMsg = (delta > 0 ? "+" : "") + delta + " yds";
+            toast(offTeam + " " + ydMsg + (earnedFirstDown ? " • 1ST DOWN!" : (" • " + game.formatDownAndDistance())));
+        }
     }
 
     private void executeIncompletePassPlay() {
@@ -4938,6 +5132,8 @@ public class MainActivity extends Activity {
         game.homeName = eg.homeName;
         game.awayColorHex = eg.awayColorHex;
         game.homeColorHex = eg.homeColorHex;
+        game.awayLogoUrl = eg.awayLogoUrl;
+        game.homeLogoUrl = eg.homeLogoUrl;
         game.title = eg.awayName + " vs " + eg.homeName;
 
         game.awayScore = eg.awayScore;
@@ -4950,7 +5146,13 @@ public class MainActivity extends Activity {
         scoringTargetSide = eg.possessionSide;
         game.down = eg.down;
         game.yardsToGo = eg.yardsToGo;
-        game.ballOn = Math.max(1, Math.min(game.fieldLength - 1, eg.ballOn100));
+        int nextSpot = Math.max(1, Math.min(game.fieldLength - 1, eg.ballOn100));
+        if (game.ballOn != nextSpot) {
+            game.prevBallOn = game.ballOn;
+            String lpLower = eg.lastPlayText.toLowerCase(Locale.US);
+            game.lastPlayWasPass = lpLower.contains("pass") || lpLower.contains("complete");
+        }
+        game.ballOn = nextSpot;
 
         if (eg.isHalftime) {
             game.status = "halftime";
@@ -5272,7 +5474,106 @@ public class MainActivity extends Activity {
     }
 
     private void toast(String msg) {
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+        showFloatingSnackbar(msg, !undoStack.isEmpty() && msg != null && !msg.contains("Undid"));
+    }
+
+    private void showFloatingSnackbar(String msg, boolean offerUndo) {
+        if (msg == null || msg.trim().isEmpty()) return;
+        if (rootFrame == null || isFinishing()) {
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (activeSnackbarView != null && activeSnackbarView.getParent() == rootFrame) {
+            rootFrame.removeView(activeSnackbarView);
+            activeSnackbarView = null;
+        }
+
+        final LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(16), dp(11), dp(12), dp(11));
+        int snackBg = UiTheme.withAlpha(
+                UiTheme.blendColors(0xFF101720, theme != null ? theme.activeTeamColor : 0xFFC44D21, 0.18f),
+                244);
+        int snackRim = UiTheme.withAlpha(
+                theme != null ? theme.primary : 0xFFFCC934, 150);
+        bar.setBackground(UiTheme.roundedShape(this, snackBg, 22f, snackRim, 1.3f));
+        if (Build.VERSION.SDK_INT >= 21) {
+            bar.setElevation(dp(16));
+        }
+
+        TextView tv = makeText(msg, 12.5f, 0xFFF5F8F4, true);
+        tv.setMaxLines(2);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
+        bar.addView(tv, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (offerUndo && !undoStack.isEmpty()) {
+            TextView undoChip = makeText("UNDO", 11.5f, GOLD_BANNER_FG, true);
+            ProStudioUi.applyMicroLabel(undoChip);
+            undoChip.setPadding(dp(12), dp(6), dp(12), dp(6));
+            undoChip.setBackground(UiTheme.roundedShape(this, GOLD_BANNER_BG, 999f, 0, 0f));
+            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ulp.leftMargin = dp(10);
+            undoChip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (bar.getParent() == rootFrame) {
+                        rootFrame.removeView(bar);
+                    }
+                    if (activeSnackbarView == bar) activeSnackbarView = null;
+                    undoLastPlay();
+                    showFloatingSnackbar("Undid last play", false);
+                }
+            });
+            UiTheme.attachSpringPress(undoChip);
+            bar.addView(undoChip, ulp);
+        }
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        int dockBottomMargin = dp(16);
+        if (bottomDock != null && bottomDock.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            dockBottomMargin = ((FrameLayout.LayoutParams) bottomDock.getLayoutParams()).bottomMargin;
+        }
+        lp.setMargins(dp(18), 0, dp(18), dockBottomMargin + dp(70));
+        rootFrame.addView(bar, lp);
+        activeSnackbarView = bar;
+
+        bar.setAlpha(0f);
+        bar.setTranslationY(dp(20));
+        bar.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(210L)
+                .start();
+
+        bar.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (activeSnackbarView == bar && bar.getParent() == rootFrame) {
+                    bar.animate()
+                            .alpha(0f)
+                            .translationY(dp(16))
+                            .setDuration(190L)
+                            .withEndAction(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (bar.getParent() == rootFrame) {
+                                        rootFrame.removeView(bar);
+                                    }
+                                    if (activeSnackbarView == bar) {
+                                        activeSnackbarView = null;
+                                    }
+                                }
+                            })
+                            .start();
+                }
+            }
+        }, 2850L);
     }
 
     // =========================================================================
@@ -5775,6 +6076,7 @@ public class MainActivity extends Activity {
                                         pushUndo();
                                         game.awayName = club.displayName();
                                         game.awayColorHex = club.primaryHex;
+                                        game.awayLogoUrl = "";
                                         if (!BayflLeagueManager.isBayflLevel(game.levelId)) {
                                             switchFootballLevel("bayfl_mighty_varsity");
                                         }
@@ -5797,6 +6099,7 @@ public class MainActivity extends Activity {
                                         pushUndo();
                                         game.homeName = club.displayName();
                                         game.homeColorHex = club.primaryHex;
+                                        game.homeLogoUrl = "";
                                         if (!BayflLeagueManager.isBayflLevel(game.levelId)) {
                                             switchFootballLevel("bayfl_mighty_varsity");
                                         }

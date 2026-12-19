@@ -107,10 +107,11 @@
     </div>
   </header>
 
-  <!-- Material 3 Floating Snackbar / Alert Banner -->
+  <!-- Material 3 Floating Frosted Snackbar / Alert Banner with Inline UNDO -->
   <div id="alert-banner" class="alert-banner hidden" role="alert">
     <div id="alert-message" class="alert-message"></div>
     <div class="alert-actions">
+      <button id="btn-alert-undo" type="button" class="alert-undo-btn hidden">UNDO</button>
       <a id="open-standalone-link" class="standalone-link hidden" href="#" target="_blank" rel="noopener noreferrer">
         Open in Browser to Sign In
       </a>
@@ -127,7 +128,7 @@
     <section class="level-strip-section" aria-label="Football Division and Ruleset">
       <div class="level-strip-header">
         <div class="level-active-summary">
-          <span class="level-active-badge" id="active-level-badge-name">🏈 Youth Flag (5v5)</span>
+          <span class="level-active-badge" id="active-level-badge-name">Youth Flag (5v5)</span>
           <span id="active-rule-summary" class="rule-summary-text"></span>
         </div>
         <button id="btn-toggle-level-drawer" type="button" class="secondary-btn level-drawer-toggle-btn" aria-expanded="false" aria-controls="level-pills">
@@ -139,7 +140,7 @@
 
     <!-- VIEW 1: LIVE SCOREBOARD & FIELD -->
     <section id="view-scoreboard" class="view-panel">
-      <!-- Expressive Game Header & Clean 5-Action Gameday Bar -->
+      <!-- Expressive Game Header & Clean Pro-Studio Vector Gameday Bar -->
       <div class="game-meta-bar">
         <div class="game-title-group">
           <label for="input-game-title" class="sr-only">Game Title</label>
@@ -155,14 +156,30 @@
         </div>
 
         <div class="game-meta-controls">
-          <button id="btn-voice-play" type="button" class="primary-btn" title="Call plays hands-free by voice">
-            🎙 Voice Play
+          <button id="btn-voice-play" type="button" class="primary-btn btn-with-icon" title="Call plays hands-free by voice">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="2.5" width="6" height="11" rx="3" />
+              <path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7" />
+            </svg>
+            <span>Voice Play</span>
           </button>
-          <button id="btn-open-highlight-cam" type="button" class="secondary-btn" title="Record live camera video clip with burned-in ESPN scorebug">
-            🎥 Highlight Cam
+          <button id="btn-open-highlight-cam" type="button" class="secondary-btn btn-with-icon" title="Record live camera video clip with burned-in ESPN scorebug">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="6.5" width="13" height="11" rx="2.5" />
+              <polygon points="15.5 10 21.5 7 21.5 17 15.5 14" />
+            </svg>
+            <span>Highlight Cam</span>
           </button>
-          <button id="btn-open-toolbox" type="button" class="secondary-btn toolbox-trigger-btn" title="All gameday, broadcast, PA, Watch, weather, bracket &amp; roster tools">
-            🧰 Sideline Tools
+          <button id="btn-open-toolbox" type="button" class="secondary-btn toolbox-trigger-btn btn-with-icon" title="All gameday, broadcast, PA, Watch, weather, bracket &amp; roster tools">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="17" x2="20" y2="17" />
+              <circle cx="9" cy="7" r="2" fill="currentColor" />
+              <circle cx="15.5" cy="12" r="2" fill="currentColor" />
+              <circle cx="10.5" cy="17" r="2" fill="currentColor" />
+            </svg>
+            <span>Sideline Tools</span>
           </button>
           <button id="btn-setup-teams" type="button" class="secondary-btn">
             Teams &amp; Clock
@@ -202,7 +219,7 @@
 
       <div id="bayfl-guidance-banner" class="viewer-notice hidden">
         <div>
-          <strong id="bayfl-banner-title">🏈 2026 BAYFL:</strong>
+          <strong id="bayfl-banner-title">2026 BAYFL:</strong>
           <span id="bayfl-banner-sub">Official division rules active.</span>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -213,7 +230,7 @@
 
       <div id="live-espn-banner" class="viewer-notice hidden">
         <div>
-          <strong>📡 Live ESPN Auto-Sync (20s):</strong> <span id="live-espn-banner-label">Syncing live game...</span>
+          <strong>Live ESPN Auto-Sync (20s):</strong> <span id="live-espn-banner-label">Syncing live game...</span>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
           <button id="btn-live-espn-now" type="button" class="inline-action-btn">Sync Now</button>
@@ -228,12 +245,22 @@
         <button id="btn-exit-spectator" type="button" class="inline-action-btn">Start My Scoreboard</button>
       </div>
 
-      <!-- Android 17 Live Activity Scorebug -->
+      <!-- Android 18 Pro-Studio Broadcast Scorebug -->
       <div class="scorebug" aria-label="Game Scoreboard">
+        <!-- Kinetic ESPN/FOX-style TOUCHDOWN! Diagonal Slash Overlay -->
+        <div id="td-broadcast-banner" class="td-broadcast-banner hidden" aria-live="assertive">
+          <span id="td-banner-crest" class="td-banner-crest"></span>
+          <div class="td-banner-copy">
+            <span class="td-banner-headline">TOUCHDOWN!</span>
+            <span id="td-banner-sub" class="td-banner-sub">TIGERS • +6 PTS</span>
+          </div>
+        </div>
+
         <!-- Away Team -->
         <div id="score-card-away" class="team-column away-column">
           <div class="team-swatch-bar" id="away-swatch"></div>
           <div class="team-header-row">
+            <span id="away-team-crest" class="team-crest-badge" aria-hidden="true"></span>
             <button id="btn-poss-away" type="button" class="poss-toggle" title="Give ball possession to Away team">
               <svg viewBox="0 0 24 16" width="18" height="12" fill="currentColor" aria-hidden="true">
                 <ellipse cx="12" cy="8" rx="10.5" ry="6.2" />
@@ -306,6 +333,7 @@
               </svg>
               <span class="sr-only">Home Possession</span>
             </button>
+            <span id="home-team-crest" class="team-crest-badge" aria-hidden="true"></span>
           </div>
           <div id="home-score-display" class="score-numeral" aria-live="polite">0</div>
           <div class="timeout-row justify-end">
@@ -864,38 +892,38 @@
       <div class="pixel-install-grid">
         <div class="pixel-options-col">
           <div class="pixel-option-box">
-            <span class="pixel-badge">OPTION 1 • 100% NATIVE PIXEL PHONE APK (v3.7 • WATCH 4 SYNC + TEAM COLORING + OTA)</span>
+            <span class="pixel-badge">OPTION 1 • 100% NATIVE PIXEL PHONE APK (v3.8 • PRO-STUDIO CRESTS, VECTORS &amp; NEXT-GEN FIELD)</span>
             <h3 class="pixel-opt-heading">Standalone Native Pixel Phone App (<code>SidelineFamily-Pixel.apk</code>)</h3>
             <p class="panel-caption">
-              100% native compiled Android 18 phone app — Two-Way Live Sync with Pixel Watch 4, Dynamic Highlighted-Team Color Palette, Spacious Sideline Toolbox, Broadcast Highlight Cam (Scorebug MP4 Video), Bluetooth Tailgate PA Announcer, BAYFL Playoff Brackets, Sports Gazette &amp; Gold-Foil Youth Awards, Bleacher QR Cast, and GitHub OTA Auto-Updater.
+              100% native compiled Android 18 phone app — Pro-Studio Geometric Vector Icons, Broadcast Team Shield Crests &amp; Live NFL/NCAA Logos, Next-Gen Stats Turf (Hash Marks, Red Zone Glow &amp; Pass/Rush Trajectory Arcs), Kinetic <code>TOUCHDOWN!</code> Slash Takeover, Frosted In-App <code>UNDO</code> Snackbar, 120Hz Team-Color Morphing, Two-Way Live Sync with Pixel Watch 4, and GitHub OTA Auto-Updater.
             </p>
             <a
               id="link-download-pixel-apk"
-              href="/downloads/SidelineFamily-Pixel.apk?v=3.7"
+              href="/downloads/SidelineFamily-Pixel.apk?v=3.8"
               download="SidelineFamily-Pixel.apk"
               class="primary-btn pixel-download-link"
             >
-              Download SidelineFamily-Pixel.apk (v3.7 Pixel Phone)
+              Download SidelineFamily-Pixel.apk (v3.8 Pixel Phone)
             </a>
             <ol class="pixel-steps-list">
-              <li>Already installed <strong>v3.1+</strong> on your Pixel? Just open the app and tap the gold <strong>Update v3.7.0 ready to install</strong> banner!</li>
+              <li>Already installed <strong>v3.1+</strong> on your Pixel? Just open the app and tap the gold <strong>Update v3.8.0 ready to install</strong> banner!</li>
               <li>Or tap <strong>Download</strong> above once to install directly on your Pixel phone.</li>
             </ol>
           </div>
 
           <div class="pixel-option-box">
-            <span class="pixel-badge">OPTION 2 • 100% STANDALONE NATIVE GOOGLE PIXEL WATCH 4 WEAR OS APK (v3.7)</span>
+            <span class="pixel-badge">OPTION 2 • 100% STANDALONE NATIVE GOOGLE PIXEL WATCH 4 WEAR OS APK (v3.8 • WIREFRAME AOD)</span>
             <h3 class="pixel-opt-heading">Standalone Native Pixel Watch 4 App (<code>SidelineFamily-PixelWatch4.apk</code>)</h3>
             <p class="panel-caption">
-              True standalone Wear OS app built for the <strong>Pixel Watch 4</strong> circular Actua AMOLED dome display — 360° dual-clock chronograph bezel ring, Rotating Crown yardage &amp; page control, Dynamic Highlighted-Team Coloring, eyes-free referee haptic countdowns (<code>10s</code>, <code>5s..1s</code>, <code>0s</code> horn, <code>2:00</code> Warning), all 19 official rulebooks, offline watch storage, and 6-digit PIN Two-Way Live Sync with your Pixel phone &amp; Tailgate PA speaker!
+              True standalone Wear OS app built for the <strong>Pixel Watch 4</strong> circular Actua AMOLED dome display — Burn-In-Safe Wireframe Ambient Always-On Display (AOD) with 60s pixel orbit, Broadcast Team Shield Crests, 360° dual-clock chronograph bezel ring, Rotating Crown yardage &amp; page control, 120Hz Dynamic Team Coloring, eyes-free referee haptic countdowns, all 19 official rulebooks, and 6-digit PIN Two-Way Live Sync!
             </p>
             <a
               id="link-download-watch-apk"
-              href="/downloads/SidelineFamily-PixelWatch4.apk?v=3.7"
+              href="/downloads/SidelineFamily-PixelWatch4.apk?v=3.8"
               download="SidelineFamily-PixelWatch4.apk"
               class="primary-btn pixel-download-link"
             >
-              Download SidelineFamily-PixelWatch4.apk (v3.7 Pixel Watch 4)
+              Download SidelineFamily-PixelWatch4.apk (v3.8 Pixel Watch 4)
             </a>
             <ol class="pixel-steps-list">
               <li>Download <code>SidelineFamily-PixelWatch4.apk</code> onto your <strong>Pixel phone</strong> above, and install the free <strong>Wear Installer 2</strong> app from Google Play on your phone.</li>

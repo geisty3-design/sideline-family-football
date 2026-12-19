@@ -27,6 +27,7 @@ import android.widget.Toast;
 import com.sidelinefamily.football.BayflLeagueManager;
 import com.sidelinefamily.football.FootballRulesEngine;
 import com.sidelinefamily.football.GameState;
+import com.sidelinefamily.football.ProStudioUi;
 import com.sidelinefamily.football.UiTheme;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -38,7 +39,9 @@ import java.util.Locale;
  *
  * Features:
  * - True-black #000000 OLED circular chronograph UI with 360-degree dual-clock arcs
- * - Dynamic Highlighted-Team Coloring (tapping Away or Home re-colors ring, aura & tiles)
+ * - Burn-In-Safe Wireframe Ambient Always-On Display (AOD) with <2% lit pixels & 60s pixel orbit
+ * - Broadcast Team Shield Crests + cached NFL/NCAA logos & 2dp geometric vector icons
+ * - Dynamic Highlighted-Team Coloring (120Hz ValueAnimator morphing on tap)
  * - Pixel Watch 4 Rotating Crown support (cycles faces on Face 1, dials ±1 yd on Chains, or scrolls)
  * - Eyes-free Referee Haptic Countdowns (10s, 5s..1s, 0s horn, 2:00 Warning, Touchdown chime)
  * - Live Two-Way 6-Digit PIN Sync with Pixel Phone & Cloud Run + 100% Offline Watch Storage
@@ -52,6 +55,7 @@ public final class WatchMainActivity extends Activity {
     private static final int PAGE_SYNC = 3;
     private static final int TOTAL_PAGES = 4;
 
+    private static final long AOD_INACTIVITY_MS = 22000L;
     private static final int GOLD_BG = 0xFFF5B324;
     private static final int GOLD_FG = 0xFF141E18;
 
@@ -76,6 +80,14 @@ public final class WatchMainActivity extends Activity {
     private String latestReleaseNote = "";
     private float crownAccumulator = 0f;
 
+    // Burn-In-Safe Wireframe Ambient Always-On Display (AOD) state
+    private boolean ambientAodActive = false;
+    private int aodOrbitStep = 0;
+    private TextView tvAodScoreLine;
+    private TextView tvAodClock;
+    private TextView tvAodSituation;
+    private TextView activeWatchToastPill;
+
     private final Deque<String> undoStack = new ArrayDeque<>();
     private final Handler clockHandler = new Handler(Looper.getMainLooper());
 
@@ -86,6 +98,24 @@ public final class WatchMainActivity extends Activity {
     private TextView tvLiveGameClock;
     private TextView tvLivePlayClock;
     private GestureDetector swipeDetector;
+
+    private final Runnable enterAmbientAodTick = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing() || store == null || !store.isAutoAodEnabled()) return;
+            enterWireframeAmbientAod();
+        }
+    };
+
+    private final Runnable aodOrbitShiftTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!ambientAodActive || isFinishing()) return;
+            aodOrbitStep = (aodOrbitStep + 1) % 12;
+            applyAodBurnInOrbitOffset();
+            clockHandler.postDelayed(this, 60000L);
+        }
+    };
 
     private final Runnable gameClockTick = new Runnable() {
         @Override
@@ -199,10 +229,23 @@ public final class WatchMainActivity extends Activity {
                         clockHandler.removeCallbacks(gameClockTick);
                     }
                     store.saveGameLocally(game);
+                    boolean tdArrived = (game.awayScore - prevAway >= 6) || (game.homeScore - prevHome >= 6);
                     if (game.awayScore > prevAway || game.homeScore > prevHome) {
                         haptics.touchdownCelebration();
+                        if (ambientAodActive) {
+                            wakeFromWireframeAmbientAod();
+                        }
                     }
                     renderCurrentFace();
+                    if (tdArrived && !ambientAodActive) {
+                        boolean homeTd = (game.homeScore - prevHome) >= 6;
+                        ProStudioUi.showTouchdownSlashBanner(
+                                rootFrame,
+                                homeTd ? game.homeName : game.awayName,
+                                homeTd ? game.parseHomeColor() : game.parseAwayColor(),
+                                homeTd ? game.homeLogoUrl : game.awayLogoUrl,
+                                true);
+                    }
                 } finally {
                     applyingRemoteSync = false;
                 }
@@ -211,7 +254,7 @@ public final class WatchMainActivity extends Activity {
             @Override
             public void onSyncStatusChanged(boolean online, String badgeText) {
                 syncStatusBadge = badgeText;
-                if (activePage == PAGE_SCOREBUG || activePage == PAGE_SYNC) {
+                if (!ambientAodActive && (activePage == PAGE_SCOREBUG || activePage == PAGE_SYNC)) {
                     renderCurrentFace();
                 }
             }
@@ -220,7 +263,7 @@ public final class WatchMainActivity extends Activity {
         swipeDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
-                if (e1 == null || e2 == null) return false;
+                if (e1 == null || e2 == null || ambientAodActive) return false;
                 float dx = e2.getX() - e1.getX();
                 float dy = e2.getY() - e1.getY();
                 if (Math.abs(dx) > Math.abs(dy) * 1.35f && Math.abs(dx) > dp(42)
@@ -238,6 +281,7 @@ public final class WatchMainActivity extends Activity {
 
         buildWatchScaffold();
         renderCurrentFace();
+        scheduleAmbientAodTimer();
 
         if (store.isSyncEnabled()) {
             syncStatusBadge = "● SYNC " + store.formatPin();
@@ -261,6 +305,14 @@ public final class WatchMainActivity extends Activity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ambientAodActive) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                haptics.crownTick();
+                wakeFromWireframeAmbientAod();
+            }
+            return true;
+        }
+        scheduleAmbientAodTimer();
         if (swipeDetector != null && swipeDetector.onTouchEvent(ev)) {
             return true;
         }
@@ -272,6 +324,12 @@ public final class WatchMainActivity extends Activity {
     public boolean onGenericMotionEvent(MotionEvent event) {
         if (event.getAction() == MotionEvent.ACTION_SCROLL
                 && event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
+            if (ambientAodActive) {
+                haptics.crownTick();
+                wakeFromWireframeAmbientAod();
+                return true;
+            }
+            scheduleAmbientAodTimer();
             float delta = -event.getAxisValue(MotionEvent.AXIS_SCROLL);
             if (activePage == PAGE_SCOREBUG) {
                 crownAccumulator += delta;
@@ -298,6 +356,50 @@ public final class WatchMainActivity extends Activity {
             }
         }
         return super.onGenericMotionEvent(event);
+    }
+
+    private void scheduleAmbientAodTimer() {
+        clockHandler.removeCallbacks(enterAmbientAodTick);
+        if (store != null && store.isAutoAodEnabled() && !ambientAodActive) {
+            clockHandler.postDelayed(enterAmbientAodTick, AOD_INACTIVITY_MS);
+        }
+    }
+
+    private void enterWireframeAmbientAod() {
+        if (ambientAodActive || isFinishing()) return;
+        ambientAodActive = true;
+        clockHandler.removeCallbacks(enterAmbientAodTick);
+        clockHandler.removeCallbacks(aodOrbitShiftTick);
+        renderCurrentFace();
+        pageHost.setAlpha(0.35f);
+        pageHost.animate().alpha(1f).setDuration(220L).start();
+        clockHandler.postDelayed(aodOrbitShiftTick, 60000L);
+    }
+
+    private void wakeFromWireframeAmbientAod() {
+        if (!ambientAodActive) return;
+        ambientAodActive = false;
+        clockHandler.removeCallbacks(aodOrbitShiftTick);
+        ringView.setAmbientMode(false, 0f, 0f);
+        pageHost.setTranslationX(0f);
+        pageHost.setTranslationY(0f);
+        renderCurrentFace();
+        pageHost.setAlpha(0.35f);
+        pageHost.setScaleX(0.95f);
+        pageHost.setScaleY(0.95f);
+        pageHost.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(190L).start();
+        scheduleAmbientAodTimer();
+    }
+
+    private void applyAodBurnInOrbitOffset() {
+        if (!ambientAodActive) return;
+        double rad = Math.toRadians(aodOrbitStep * 30.0);
+        float maxShift = dp(2.2f);
+        float dx = (float) Math.cos(rad) * maxShift;
+        float dy = (float) Math.sin(rad) * maxShift;
+        ringView.setAmbientMode(true, dx, dy);
+        pageHost.setTranslationX(dx);
+        pageHost.setTranslationY(dy);
     }
 
     private void switchToPage(int next) {
@@ -353,21 +455,88 @@ public final class WatchMainActivity extends Activity {
         refreshHighlightedTheme();
         tvLiveGameClock = null;
         tvLivePlayClock = null;
+        tvAodScoreLine = null;
+        tvAodClock = null;
+        tvAodSituation = null;
         activeScrollView = null;
         pageHost.removeAllViews();
 
-        if (activePage == PAGE_SCORE) {
-            pageHost.addView(buildScoringFace());
-        } else if (activePage == PAGE_CHAINS) {
-            pageHost.addView(buildChainsAndCrownFace());
-        } else if (activePage == PAGE_SYNC) {
-            pageHost.addView(buildSyncAndRulesFace());
+        if (ambientAodActive) {
+            pageHost.addView(buildWireframeAmbientFace());
+            applyAodBurnInOrbitOffset();
         } else {
-            pageHost.addView(buildMainScorebugFace());
+            ringView.setAmbientMode(false, 0f, 0f);
+            pageHost.setTranslationX(0f);
+            pageHost.setTranslationY(0f);
+            if (activePage == PAGE_SCORE) {
+                pageHost.addView(buildScoringFace());
+            } else if (activePage == PAGE_CHAINS) {
+                pageHost.addView(buildChainsAndCrownFace());
+            } else if (activePage == PAGE_SYNC) {
+                pageHost.addView(buildSyncAndRulesFace());
+            } else {
+                pageHost.addView(buildMainScorebugFace());
+            }
         }
 
         updateLiveClocksAndRingOnly();
         rootFrame.requestFocus();
+    }
+
+    /**
+     * Burn-In-Safe Wireframe Ambient Always-On Display (AOD) Scorebug (<2% lit OLED pixels).
+     */
+    private View buildWireframeAmbientFace() {
+        int safePad = computeCircularSafePad();
+        LinearLayout face = new LinearLayout(this);
+        face.setOrientation(LinearLayout.VERTICAL);
+        face.setGravity(Gravity.CENTER);
+        face.setPadding(safePad + dp(6), safePad + dp(6), safePad + dp(6), safePad + dp(6));
+
+        TextView aodTag = makeWatchText("AOD • TAP OR CROWN", 8.5f, 0x728E9CA8, false);
+        ProStudioUi.applyMicroLabel(aodTag);
+        aodTag.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        aodTag.setGravity(Gravity.CENTER);
+        face.addView(aodTag);
+        face.addView(spaceV(4));
+
+        tvAodScoreLine = makeWatchText(
+                abbreviateTeam(game.awayName) + " " + game.awayScore
+                        + "  –  " + game.homeScore + " " + abbreviateTeam(game.homeName),
+                17f,
+                0xCCB8C4CE,
+                false);
+        tvAodScoreLine.setTypeface(Typeface.create("sans-serif-condensed", Typeface.NORMAL));
+        tvAodScoreLine.setFontFeatureSettings("tnum");
+        tvAodScoreLine.setGravity(Gravity.CENTER);
+        face.addView(tvAodScoreLine);
+
+        face.addView(spaceV(2));
+
+        tvAodClock = makeWatchText(
+                GameState.formatClock(game.clockSeconds),
+                29f,
+                0xD6C8D4DE,
+                false);
+        tvAodClock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        tvAodClock.setFontFeatureSettings("tnum");
+        tvAodClock.setLetterSpacing(0.04f);
+        tvAodClock.setGravity(Gravity.CENTER);
+        face.addView(tvAodClock);
+
+        face.addView(spaceV(3));
+
+        tvAodSituation = makeWatchText(
+                game.getPeriodShortLabel(game.period) + "  •  " + shortDownAndSpot(),
+                10.5f,
+                0x8C9BA8B4,
+                false);
+        tvAodSituation.setTypeface(Typeface.create("sans-serif-condensed", Typeface.NORMAL));
+        tvAodSituation.setFontFeatureSettings("tnum");
+        tvAodSituation.setGravity(Gravity.CENTER);
+        face.addView(tvAodSituation);
+
+        return face;
     }
 
     // =========================================================================
@@ -386,6 +555,7 @@ public final class WatchMainActivity extends Activity {
                 : (game.getPeriodShortLabel(game.period) + " • " + shortDownAndSpot());
         TextView topPill = makeWatchText(topBadge, 10.5f,
                 store.isSyncEnabled() ? 0xFF5CE085 : 0xFFD6E0E8, true);
+        ProStudioUi.applyTabularDisplay(topPill, 0.03f);
         topPill.setSingleLine(true);
         topPill.setEllipsize(TextUtils.TruncateAt.END);
         topPill.setGravity(Gravity.CENTER);
@@ -403,6 +573,7 @@ public final class WatchMainActivity extends Activity {
             TextView subSit = makeWatchText(
                     game.getPeriodShortLabel(game.period) + " • " + shortDownAndSpot(),
                     10f, 0xFFAAB6C2, true);
+            ProStudioUi.applyTabularDisplay(subSit, 0.02f);
             subSit.setGravity(Gravity.CENTER);
             subSit.setSingleLine(true);
             face.addView(subSit);
@@ -410,19 +581,19 @@ public final class WatchMainActivity extends Activity {
 
         face.addView(spaceV(4));
 
-        // Center 3-column circular row: [Away] [Clocks] [Home]
+        // Center 3-column circular row: [Away Crest+Score] [Dual Clocks] [Home Crest+Score]
         LinearLayout midRow = new LinearLayout(this);
         midRow.setOrientation(LinearLayout.HORIZONTAL);
         midRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        midRow.addView(buildWatchTeamOrb("away", game.awayName, game.awayScore, game.parseAwayColor()),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.92f));
+        midRow.addView(buildWatchTeamOrb("away", game.awayName, game.awayScore, game.parseAwayColor(), game.awayLogoUrl),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.94f));
         midRow.addView(spaceH(4));
         midRow.addView(buildCenterDualClockColumn(),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.16f));
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.12f));
         midRow.addView(spaceH(4));
-        midRow.addView(buildWatchTeamOrb("home", game.homeName, game.homeScore, game.parseHomeColor()),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.92f));
+        midRow.addView(buildWatchTeamOrb("home", game.homeName, game.homeScore, game.parseHomeColor(), game.homeLogoUrl),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.94f));
 
         face.addView(midRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -454,7 +625,7 @@ public final class WatchMainActivity extends Activity {
             dock.addView(spaceH(5));
 
             TextView downBtn = makeWatchPill(
-                    "⏭ " + ordinalDown(game.down),
+                    ordinalDown(game.down) + " ›",
                     0xCC1E2832,
                     0xFFF3F6F2,
                     11.5f,
@@ -482,7 +653,7 @@ public final class WatchMainActivity extends Activity {
     }
 
     private View buildWatchTeamOrb(
-            final String side, String rawName, int score, int rawColor) {
+            final String side, String rawName, int score, int rawColor, String logoUrl) {
         boolean isHighlighted = side.equals(highlightedSide);
         boolean hasBall = side.equals(game.possession);
         int lifted = WatchRingOverlayView.liftForOled(rawColor);
@@ -490,7 +661,7 @@ public final class WatchMainActivity extends Activity {
         LinearLayout orb = new LinearLayout(this);
         orb.setOrientation(LinearLayout.VERTICAL);
         orb.setGravity(Gravity.CENTER);
-        orb.setPadding(dp(4), dp(6), dp(4), dp(6));
+        orb.setPadding(dp(4), dp(5), dp(4), dp(5));
         orb.setBackground(UiTheme.roundedShape(
                 this,
                 UiTheme.withAlpha(rawColor, isHighlighted ? 88 : 30),
@@ -498,16 +669,24 @@ public final class WatchMainActivity extends Activity {
                 isHighlighted ? lifted : UiTheme.withAlpha(lifted, 95),
                 isHighlighted ? 2.2f : 1f));
 
+        ProStudioUi.TeamCrestView crest = new ProStudioUi.TeamCrestView(this);
+        crest.bindTeam(rawName, rawColor, logoUrl, isHighlighted);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(20), dp(20));
+        clp.bottomMargin = dp(2);
+        orb.addView(crest, clp);
+
         String shortCode = abbreviateTeam(rawName);
         TextView lbl = makeWatchText(
-                hasBall ? ("🏈" + shortCode) : shortCode,
-                10f,
+                hasBall ? ("● " + shortCode) : shortCode,
+                9.5f,
                 hasBall ? GOLD_BG : 0xFFE2E8EE,
                 true);
+        ProStudioUi.applyMicroLabel(lbl);
         lbl.setSingleLine(true);
         orb.addView(lbl);
 
-        TextView num = makeWatchText(String.valueOf(score), 26f, Color.WHITE, true);
+        TextView num = makeWatchText(String.valueOf(score), 24f, Color.WHITE, true);
+        ProStudioUi.applyTabularDisplay(num, -0.02f);
         orb.addView(num);
 
         // Tap highlights team & re-colors entire Pixel Watch 4; Long-press scores instant +6 TD!
@@ -541,7 +720,7 @@ public final class WatchMainActivity extends Activity {
                 22f,
                 gameClockRunning ? 0xFF5CE085 : GOLD_BG,
                 true);
-        tvLiveGameClock.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        ProStudioUi.applyTabularDisplay(tvLiveGameClock, 0.02f);
         tvLiveGameClock.setGravity(Gravity.CENTER);
         tvLiveGameClock.setPadding(dp(6), dp(5), dp(6), dp(5));
         tvLiveGameClock.setBackground(UiTheme.roundedShape(
@@ -567,7 +746,7 @@ public final class WatchMainActivity extends Activity {
                 11f,
                 playClockRunning ? 0xFF5CE085 : 0xFFFFB77C,
                 true);
-        tvLivePlayClock.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        ProStudioUi.applyTabularDisplay(tvLivePlayClock, 0.02f);
         tvLivePlayClock.setGravity(Gravity.CENTER);
         tvLivePlayClock.setPadding(dp(5), dp(4), dp(5), dp(4));
         tvLivePlayClock.setBackground(UiTheme.roundedShape(
@@ -634,7 +813,9 @@ public final class WatchMainActivity extends Activity {
         LinearLayout col = makeCircularScrollColumn();
 
         // Back to Scorebug + Segmented Away | Home Team Highlight Switch
-        col.addView(buildFaceNavHeader("🏈 Score • " + ("home".equals(highlightedSide) ? game.homeName : game.awayName)));
+        col.addView(buildFaceNavHeader(
+                ProStudioUi.ICON_FOOTBALL,
+                "Score • " + ("home".equals(highlightedSide) ? game.homeName : game.awayName)));
         col.addView(spaceV(5));
 
         LinearLayout seg = new LinearLayout(this);
@@ -675,8 +856,8 @@ public final class WatchMainActivity extends Activity {
         utilRow.setOrientation(LinearLayout.HORIZONTAL);
         int curTo = "home".equals(highlightedSide) ? game.homeTimeouts : game.awayTimeouts;
         final int maxTo = lvl.timeoutsPerHalf;
-        utilRow.addView(makeWatchPill(
-                "⏱ TO (" + curTo + ")",
+        TextView toBtn = makeWatchPill(
+                "TO (" + curTo + ")",
                 0xCC1D2732,
                 GOLD_BG,
                 11f,
@@ -695,11 +876,13 @@ public final class WatchMainActivity extends Activity {
                         persistAndSync();
                         renderCurrentFace();
                     }
-                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                });
+        ProStudioUi.attachStartIcon(this, toBtn, ProStudioUi.ICON_CLOCK, GOLD_BG, 12.5f, 4f);
+        utilRow.addView(toBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         utilRow.addView(spaceH(5));
 
         TextView undoBtn = makeWatchPill(
-                "↩ Undo",
+                "Undo",
                 0xCC24181C,
                 0xFFFFD9DC,
                 11f,
@@ -709,6 +892,7 @@ public final class WatchMainActivity extends Activity {
                         undoWatchPlay();
                     }
                 });
+        ProStudioUi.attachStartIcon(this, undoBtn, ProStudioUi.ICON_UNDO, 0xFFFFD9DC, 12.5f, 4f);
         undoBtn.setEnabled(!undoStack.isEmpty());
         undoBtn.setAlpha(undoStack.isEmpty() ? 0.4f : 1f);
         utilRow.addView(undoBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -742,7 +926,9 @@ public final class WatchMainActivity extends Activity {
         int bg = play.isTD ? theme.primary : theme.glassTileBg;
         int fg = play.isTD ? theme.onPrimary : Color.WHITE;
         tile.setBackground(UiTheme.roundedShape(this, bg, 16f, theme.glassRimStroke, 1f));
-        tile.addView(makeWatchText("+" + play.points, 17f, fg, true));
+        TextView ptsTv = makeWatchText("+" + play.points, 18f, fg, true);
+        ProStudioUi.applyTabularDisplay(ptsTv, 0f);
+        tile.addView(ptsTv);
         TextView nm = makeWatchText(play.label, 10.5f, fg, true);
         nm.setSingleLine(true);
         nm.setEllipsize(TextUtils.TruncateAt.END);
@@ -750,9 +936,8 @@ public final class WatchMainActivity extends Activity {
         tile.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                recordWatchScore(highlightedSide, play.points, play.label, play.isTD);
                 activePage = PAGE_SCOREBUG;
-                renderCurrentFace();
+                recordWatchScore(highlightedSide, play.points, play.label, play.isTD);
             }
         });
         UiTheme.attachSpringPress(tile);
@@ -764,23 +949,25 @@ public final class WatchMainActivity extends Activity {
     // =========================================================================
     private View buildChainsAndCrownFace() {
         LinearLayout col = makeCircularScrollColumn();
-        col.addView(buildFaceNavHeader("📏 Chains & Crown Dial"));
+        col.addView(buildFaceNavHeader(ProStudioUi.ICON_TOOLS, "Chains & Crown Dial"));
         col.addView(spaceV(4));
 
         TextView sit = makeWatchText(game.formatDownAndDistance(), 12.5f, GOLD_BG, true);
+        ProStudioUi.applyTabularDisplay(sit, 0.02f);
         sit.setGravity(Gravity.CENTER);
         col.addView(sit);
 
         if (game.isInFlagNoRunZone()) {
-            TextView nrz = makeWatchText("⚠ FLAG NO-RUN ZONE", 10f, 0xFFFFE29A, true);
+            TextView nrz = makeWatchText("FLAG NO-RUN ZONE", 10f, 0xFFFFE29A, true);
+            ProStudioUi.applyMicroLabel(nrz);
             nrz.setGravity(Gravity.CENTER);
             col.addView(nrz);
         }
 
         boolean crownYd = store.isCrownYardageMode();
         col.addView(spaceV(4));
-        col.addView(makeWatchPill(
-                crownYd ? "👑 Crown: Dial ±1 Yd (ON)" : "👑 Crown: Scroll Page",
+        TextView crownBtn = makeWatchPill(
+                crownYd ? "Crown: Dial ±1 Yd (ON)" : "Crown: Scroll Page",
                 crownYd ? theme.primaryContainer : 0xCC1A222A,
                 crownYd ? theme.onPrimaryContainer : 0xFFAAB6C2,
                 10.5f,
@@ -791,7 +978,15 @@ public final class WatchMainActivity extends Activity {
                         haptics.crownTick();
                         renderCurrentFace();
                     }
-                }));
+                });
+        ProStudioUi.attachStartIcon(
+                this,
+                crownBtn,
+                ProStudioUi.ICON_AOD,
+                crownYd ? theme.onPrimaryContainer : 0xFFAAB6C2,
+                12f,
+                4f);
+        col.addView(crownBtn);
         col.addView(spaceV(6));
 
         // Quick Yardage Row: -5 | +5 | +10
@@ -873,22 +1068,23 @@ public final class WatchMainActivity extends Activity {
     }
 
     // =========================================================================
-    // FACE 4: TWO-WAY PIXEL PHONE SYNC (6-DIGIT PIN PAD), 19 RULEBOOKS & SETTINGS
+    // FACE 4: TWO-WAY PIXEL PHONE SYNC, WIREFRAME AOD, 19 RULEBOOKS & SETTINGS
     // =========================================================================
     private View buildSyncAndRulesFace() {
         FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
         LinearLayout col = makeCircularScrollColumn();
-        col.addView(buildFaceNavHeader("⌚ Sync & Rulebook"));
+        col.addView(buildFaceNavHeader(ProStudioUi.ICON_WATCH, "Sync, AOD & Rules"));
         col.addView(spaceV(5));
 
         boolean syncOn = store.isSyncEnabled();
         TextView pinTitle = makeWatchText("Phone Sync PIN: " + store.formatPin(), 12.5f, GOLD_BG, true);
+        ProStudioUi.applyTabularDisplay(pinTitle, 0.03f);
         pinTitle.setGravity(Gravity.CENTER);
         col.addView(pinTitle);
         col.addView(spaceV(4));
 
-        col.addView(makeWatchPill(
-                syncOn ? "✓ Two-Way Phone Sync: ON" : "Enable Two-Way Phone Sync",
+        TextView syncBtn = makeWatchPill(
+                syncOn ? "Two-Way Phone Sync: ON" : "Enable Two-Way Phone Sync",
                 syncOn ? 0xFF1F6E43 : theme.primary,
                 syncOn ? Color.WHITE : theme.onPrimary,
                 11f,
@@ -903,17 +1099,25 @@ public final class WatchMainActivity extends Activity {
                             syncStatusBadge = "● SYNC " + store.formatPin();
                             store.pushStateFromWatchAsync(game, gameClockRunning);
                             clockHandler.postDelayed(remotePollTick, 1200L);
-                            toast("Sync ON! Match PIN " + store.formatPin() + " on Pixel phone.");
+                            toast("Sync ON • PIN " + store.formatPin());
                         } else {
                             syncStatusBadge = "";
                         }
                         renderCurrentFace();
                     }
-                }));
+                });
+        ProStudioUi.attachStartIcon(
+                this,
+                syncBtn,
+                syncOn ? ProStudioUi.ICON_CHECK : ProStudioUi.ICON_SYNC,
+                syncOn ? Color.WHITE : theme.onPrimary,
+                12.5f,
+                4f);
+        col.addView(syncBtn);
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
-                "🔢 Enter Phone 6-Digit PIN",
+                "Enter Phone 6-Digit PIN",
                 GOLD_BG,
                 GOLD_FG,
                 11f,
@@ -925,9 +1129,54 @@ public final class WatchMainActivity extends Activity {
                 }));
         col.addView(spaceV(5));
 
+        // Burn-In-Safe Wireframe Ambient Always-On Display (AOD) Controls
+        LinearLayout aodRow = new LinearLayout(this);
+        aodRow.setOrientation(LinearLayout.HORIZONTAL);
+        boolean autoAod = store.isAutoAodEnabled();
+        TextView autoAodBtn = makeWatchPill(
+                autoAod ? "AOD: Auto" : "AOD: Off",
+                autoAod ? theme.secondaryContainer : 0xCC1A222A,
+                autoAod ? theme.onSecondaryContainer : 0xFFAAB6C2,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        boolean next = !store.isAutoAodEnabled();
+                        store.setAutoAodEnabled(next);
+                        haptics.buttonClick();
+                        scheduleAmbientAodTimer();
+                        renderCurrentFace();
+                    }
+                });
+        ProStudioUi.attachStartIcon(
+                this,
+                autoAodBtn,
+                ProStudioUi.ICON_AOD,
+                autoAod ? theme.onSecondaryContainer : 0xFFAAB6C2,
+                11.5f,
+                3.5f);
+        aodRow.addView(autoAodBtn, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        aodRow.addView(spaceH(4));
+        aodRow.addView(makeWatchPill(
+                "Preview AOD",
+                0xCC1D2630,
+                0xFFD6E0E8,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.crownTick();
+                        enterWireframeAmbientAod();
+                    }
+                }), new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(aodRow);
+        col.addView(spaceV(5));
+
         // 19 Rulebooks + 12 BAYFL Clubs Matchup Picker
-        col.addView(makeWatchPill(
-                "🏈 " + lvl.shortName + " ▾",
+        TextView ruleBtn = makeWatchPill(
+                lvl.shortName + " ▾",
                 theme.primaryContainer,
                 theme.onPrimaryContainer,
                 11f,
@@ -936,11 +1185,14 @@ public final class WatchMainActivity extends Activity {
                     public void onClick(View v) {
                         showWatchRulebookDialog();
                     }
-                }));
+                });
+        ProStudioUi.attachStartIcon(
+                this, ruleBtn, ProStudioUi.ICON_RULES, theme.onPrimaryContainer, 12.5f, 4f);
+        col.addView(ruleBtn);
         col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "🛡 Set BAYFL Club Teams",
+        TextView clubBtn = makeWatchPill(
+                "Set BAYFL Club Teams",
                 0xCC1D2630,
                 Color.WHITE,
                 11f,
@@ -949,15 +1201,17 @@ public final class WatchMainActivity extends Activity {
                     public void onClick(View v) {
                         showWatchBayflClubPickerDialog();
                     }
-                }));
+                });
+        ProStudioUi.attachStartIcon(this, clubBtn, ProStudioUi.ICON_SHIELD, Color.WHITE, 12.5f, 4f);
+        col.addView(clubBtn);
         col.addView(spaceV(5));
 
-        // Watch Hardware Toggles: Wake Lock, Speaker Whistle, Haptics
+        // Watch Hardware Toggles: Wake Lock, Speaker Whistle
         LinearLayout hwRow = new LinearLayout(this);
         hwRow.setOrientation(LinearLayout.HORIZONTAL);
         boolean awake = store.isKeepAwakeEnabled();
-        hwRow.addView(makeWatchPill(
-                awake ? "🔆 Awake" : "🔅 Auto",
+        TextView awakeBtn = makeWatchPill(
+                awake ? "Awake" : "Auto",
                 awake ? theme.secondaryContainer : 0xCC1A222A,
                 awake ? theme.onSecondaryContainer : 0xFFAAB6C2,
                 10.5f,
@@ -969,12 +1223,20 @@ public final class WatchMainActivity extends Activity {
                         haptics.buttonClick();
                         renderCurrentFace();
                     }
-                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                });
+        ProStudioUi.attachStartIcon(
+                this,
+                awakeBtn,
+                ProStudioUi.ICON_BRIGHTNESS,
+                awake ? theme.onSecondaryContainer : 0xFFAAB6C2,
+                11.5f,
+                3.5f);
+        hwRow.addView(awakeBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         hwRow.addView(spaceH(4));
 
         boolean spk = haptics.isSpeakerEnabled();
-        hwRow.addView(makeWatchPill(
-                spk ? "🔊 Sound" : "🔇 Mute",
+        TextView spkBtn = makeWatchPill(
+                spk ? "Sound" : "Mute",
                 spk ? theme.secondaryContainer : 0xCC1A222A,
                 spk ? theme.onSecondaryContainer : 0xFFAAB6C2,
                 10.5f,
@@ -985,14 +1247,22 @@ public final class WatchMainActivity extends Activity {
                         haptics.buttonClick();
                         renderCurrentFace();
                     }
-                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                });
+        ProStudioUi.attachStartIcon(
+                this,
+                spkBtn,
+                spk ? ProStudioUi.ICON_SPEAKER_ON : ProStudioUi.ICON_SPEAKER_OFF,
+                spk ? theme.onSecondaryContainer : 0xFFAAB6C2,
+                11.5f,
+                3.5f);
+        hwRow.addView(spkBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         col.addView(hwRow);
         col.addView(spaceV(5));
 
-        // New Game & Version Check
+        // New Game & Exit
         LinearLayout resetRow = new LinearLayout(this);
         resetRow.setOrientation(LinearLayout.HORIZONTAL);
-        resetRow.addView(makeWatchPill("🔄 Reset", 0xCC3B1820, 0xFFFFD9DC, 10.5f,
+        TextView rstBtn = makeWatchPill("Reset", 0xCC3B1820, 0xFFFFD9DC, 10.5f,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -1008,15 +1278,20 @@ public final class WatchMainActivity extends Activity {
                         activePage = PAGE_SCOREBUG;
                         renderCurrentFace();
                     }
-                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                });
+        ProStudioUi.attachStartIcon(this, rstBtn, ProStudioUi.ICON_RESET, 0xFFFFD9DC, 11.5f, 3.5f);
+        resetRow.addView(rstBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         resetRow.addView(spaceH(4));
-        resetRow.addView(makeWatchPill("✕ Exit", 0xCC1A222A, 0xFFAAB6C2, 10.5f,
+
+        TextView exitBtn = makeWatchPill("Exit", 0xCC1A222A, 0xFFAAB6C2, 10.5f,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         finish();
                     }
-                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                });
+        ProStudioUi.attachStartIcon(this, exitBtn, ProStudioUi.ICON_EXIT, 0xFFAAB6C2, 11f, 3.5f);
+        resetRow.addView(exitBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         col.addView(resetRow);
         col.addView(spaceV(5));
 
@@ -1065,7 +1340,7 @@ public final class WatchMainActivity extends Activity {
 
         final StringBuilder entered = new StringBuilder();
         final TextView readout = makeWatchText("_ _ _ - _ _ _", 16f, GOLD_BG, true);
-        readout.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        ProStudioUi.applyTabularDisplay(readout, 0.04f);
         readout.setGravity(Gravity.CENTER);
         box.addView(readout);
         box.addView(spaceV(5));
@@ -1236,11 +1511,13 @@ public final class WatchMainActivity extends Activity {
                             if (pickHome[0]) {
                                 game.homeName = club.mascot.isEmpty() ? club.organization : club.mascot;
                                 game.homeColorHex = club.primaryHex;
+                                game.homeLogoUrl = "";
                                 highlightedSide = "home";
                                 dlg.dismiss();
                             } else {
                                 game.awayName = club.mascot.isEmpty() ? club.organization : club.mascot;
                                 game.awayColorHex = club.primaryHex;
+                                game.awayLogoUrl = "";
                                 pickHome[0] = true;
                                 modeBtn.setText("Now Pick: HOME Team");
                             }
@@ -1289,7 +1566,6 @@ public final class WatchMainActivity extends Activity {
     private void toggleOrResetWatchPlayClock() {
         FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
         if (playClockRunning) {
-            // 1-tap reset & restart for fast between-snap referee rhythm!
             resetPlayClockForLevel(lvl);
             playClockRunning = true;
             lastPlayBuzzSecond = -1;
@@ -1348,7 +1624,7 @@ public final class WatchMainActivity extends Activity {
                 side,
                 teamName,
                 pts,
-                label + " (⌚)",
+                label + " (Watch)",
                 "",
                 game.awayScore,
                 game.homeScore));
@@ -1375,6 +1651,12 @@ public final class WatchMainActivity extends Activity {
         }
         persistAndSync();
         renderCurrentFace();
+
+        if (isTd && !ambientAodActive) {
+            int tdColor = "home".equals(side) ? game.parseHomeColor() : game.parseAwayColor();
+            String tdLogo = "home".equals(side) ? game.homeLogoUrl : game.awayLogoUrl;
+            ProStudioUi.showTouchdownSlashBanner(rootFrame, teamName, tdColor, tdLogo, true);
+        }
     }
 
     private void applyWatchPatChoice(String side, FootballRulesEngine.PatChoice choice) {
@@ -1399,7 +1681,7 @@ public final class WatchMainActivity extends Activity {
                 side,
                 teamName,
                 choice.points,
-                choice.label + " (⌚)",
+                choice.label + " (Watch)",
                 "",
                 game.awayScore,
                 game.homeScore));
@@ -1424,6 +1706,7 @@ public final class WatchMainActivity extends Activity {
             game.possession = "away".equals(game.possession) ? "home" : "away";
             highlightedSide = game.possession;
             game.down = 1;
+            game.prevBallOn = -1;
             game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
             haptics.refereeWhistle();
             toast("Turnover on Downs!");
@@ -1450,6 +1733,7 @@ public final class WatchMainActivity extends Activity {
         game.possession = "away".equals(game.possession) ? "home" : "away";
         highlightedSide = game.possession;
         game.down = 1;
+        game.prevBallOn = -1;
         game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
         resetPlayClockForLevel(lvl);
         haptics.refereeWhistle();
@@ -1466,21 +1750,21 @@ public final class WatchMainActivity extends Activity {
         // Endzone Touchdown check!
         if (("away".equals(game.possession) && nextSpot >= game.fieldLength)
                 || ("home".equals(game.possession) && nextSpot <= 0)) {
-            recordWatchScore(game.possession, 6, "Touchdown (" + (deltaYards > 0 ? "+" : "") + deltaYards + "y)", true);
             activePage = PAGE_SCOREBUG;
-            renderCurrentFace();
+            recordWatchScore(game.possession, 6, "Touchdown (" + (deltaYards > 0 ? "+" : "") + deltaYards + "y)", true);
             return;
         }
         // Own-Endzone Safety check!
         if (("away".equals(game.possession) && nextSpot <= 0)
                 || ("home".equals(game.possession) && nextSpot >= game.fieldLength)) {
             String defSide = "away".equals(game.possession) ? "home" : "away";
-            recordWatchScore(defSide, 2, "Safety", false);
             activePage = PAGE_SCOREBUG;
-            renderCurrentFace();
+            recordWatchScore(defSide, 2, "Safety", false);
             return;
         }
 
+        game.prevBallOn = game.ballOn;
+        game.lastPlayWasPass = false;
         game.ballOn = Math.max(1, Math.min(game.fieldLength - 1, nextSpot));
         if (deltaYards >= game.yardsToGo) {
             game.down = 1;
@@ -1553,6 +1837,7 @@ public final class WatchMainActivity extends Activity {
         haptics.buttonClick();
         persistAndSync();
         renderCurrentFace();
+        toast("Undid last play");
     }
 
     private void persistAndSync() {
@@ -1570,6 +1855,17 @@ public final class WatchMainActivity extends Activity {
         if (tvLivePlayClock != null) {
             tvLivePlayClock.setText(formatWatchPlayClockButton());
             tvLivePlayClock.setTextColor(playClockRunning ? 0xFF5CE085 : 0xFFFFB77C);
+        }
+        if (tvAodClock != null) {
+            tvAodClock.setText(GameState.formatClock(game.clockSeconds));
+        }
+        if (tvAodScoreLine != null) {
+            tvAodScoreLine.setText(
+                    abbreviateTeam(game.awayName) + " " + game.awayScore
+                            + "  –  " + game.homeScore + " " + abbreviateTeam(game.homeName));
+        }
+        if (tvAodSituation != null) {
+            tvAodSituation.setText(game.getPeriodShortLabel(game.period) + "  •  " + shortDownAndSpot());
         }
         if (ringView != null) {
             int maxGameSec = Math.max(60, game.periodMinutes * 60);
@@ -1613,7 +1909,7 @@ public final class WatchMainActivity extends Activity {
         return sv;
     }
 
-    private View buildFaceNavHeader(String title) {
+    private View buildFaceNavHeader(int iconId, String title) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
@@ -1629,6 +1925,7 @@ public final class WatchMainActivity extends Activity {
         row.addView(back);
         row.addView(spaceH(5));
         TextView tv = makeWatchText(title, 11f, Color.WHITE, true);
+        ProStudioUi.attachStartIcon(this, tv, iconId, GOLD_BG, 12f, 4f);
         tv.setSingleLine(true);
         tv.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(tv);
@@ -1658,6 +1955,7 @@ public final class WatchMainActivity extends Activity {
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         if (bold) {
             tv.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+            tv.setFontFeatureSettings("tnum");
         }
         return tv;
     }
@@ -1698,14 +1996,65 @@ public final class WatchMainActivity extends Activity {
     private String getWatchVersionName() {
         try {
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "3.7.0";
+            return pi.versionName != null ? pi.versionName : "3.8.0";
         } catch (Exception e) {
-            return "3.7.0";
+            return "3.8.0";
         }
     }
 
     private void toast(String msg) {
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+        if (msg == null || msg.trim().isEmpty()) return;
+        if (rootFrame == null || isFinishing()) {
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (activeWatchToastPill != null && activeWatchToastPill.getParent() == rootFrame) {
+            rootFrame.removeView(activeWatchToastPill);
+            activeWatchToastPill = null;
+        }
+        final TextView pill = makeWatchText(msg, 10.5f, 0xFFF5F8F4, true);
+        pill.setGravity(Gravity.CENTER);
+        pill.setMaxLines(2);
+        pill.setEllipsize(TextUtils.TruncateAt.END);
+        pill.setPadding(dp(11), dp(6), dp(11), dp(6));
+        pill.setBackground(UiTheme.roundedShape(this, 0xEE101820, 999f, GOLD_BG, 1.2f));
+        pill.setElevation(dp(14));
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        int safePad = computeCircularSafePad();
+        lp.setMargins(safePad, 0, safePad, safePad + dp(6));
+        rootFrame.addView(pill, lp);
+        activeWatchToastPill = pill;
+
+        pill.setAlpha(0f);
+        pill.setTranslationY(dp(10));
+        pill.animate().alpha(1f).translationY(0f).setDuration(170L).start();
+        pill.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (activeWatchToastPill == pill && pill.getParent() == rootFrame) {
+                    pill.animate()
+                            .alpha(0f)
+                            .translationY(dp(8))
+                            .setDuration(160L)
+                            .withEndAction(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (pill.getParent() == rootFrame) {
+                                        rootFrame.removeView(pill);
+                                    }
+                                    if (activeWatchToastPill == pill) {
+                                        activeWatchToastPill = null;
+                                    }
+                                }
+                            })
+                            .start();
+                }
+            }
+        }, 2100L);
     }
 
     private View spaceV(int dpVal) {

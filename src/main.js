@@ -347,10 +347,74 @@ function setPlayClockPreset(preset) {
   renderPlayClock();
 }
 
-function showAlert(message, standaloneUrl = null) {
+let alertAutoHideTimer = null;
+let tdSlashHideTimer = null;
+
+function computeTeamMonogram(rawName) {
+  const cleaned = String(rawName || 'SF')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^A-Za-z0-9 ]/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+  if (!cleaned) return 'SF';
+  const parts = cleaned.split(' ');
+  if (parts.length >= 2) {
+    const letters = parts
+      .slice(0, 3)
+      .map((p) => p[0]?.toUpperCase() || '')
+      .join('');
+    if (letters.length >= 2) return letters;
+  }
+  return parts[0].toUpperCase().slice(0, 3);
+}
+
+function buildTeamCrestHtml(teamName, colorHex, logoUrl = '', sizePx = 38, highlighted = false) {
+  const safeColor = sanitizeHexColor(colorHex, '#C44D21');
+  const monogram = escapeXml(computeTeamMonogram(teamName));
+  const rimStroke = highlighted ? '#FCC934' : 'rgba(255,255,255,0.78)';
+  const safeLogo = String(logoUrl || '').trim();
+  const hasHttpsLogo = safeLogo.startsWith('https://');
+  const innerGraphic = hasHttpsLogo
+    ? `<circle cx="24" cy="23.5" r="14.5" fill="rgba(255,255,255,0.22)" />
+       <image href="${escapeXml(safeLogo)}" x="11.5" y="11" width="25" height="25" preserveAspectRatio="xMidYMid meet" />`
+    : `<text x="24" y="28.5" fill="#FFFFFF" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="${
+        monogram.length >= 3 ? '15.5' : '18'
+      }" letter-spacing="0.5" text-anchor="middle">${monogram}</text>`;
+
+  return `<span class="mini-crest-badge" style="width:${sizePx}px;height:${sizePx}px;">
+    <svg viewBox="0 0 48 48" width="${sizePx}" height="${sizePx}" aria-hidden="true">
+      <path d="M24 3 L43 9.5 L41.2 27.5 Q39 39.5 24 45.5 Q9 39.5 6.8 27.5 L5 9.5 Z" fill="${safeColor}" stroke="${rimStroke}" stroke-width="2.3" />
+      <path d="M7 27 L41 11 L41 19 L7 35 Z" fill="rgba(255,255,255,0.14)" />
+      ${innerGraphic}
+    </svg>
+  </span>`;
+}
+
+function triggerWebTouchdownSlashBanner(teamName, teamColor, logoUrl, points = 6) {
+  const banner = $('td-broadcast-banner');
+  if (!banner) return;
+  const safeColor = sanitizeHexColor(teamColor, '#C44D21');
+  banner.style.setProperty('--td-banner-color', safeColor);
+  const crestSlot = $('td-banner-crest');
+  if (crestSlot) {
+    crestSlot.innerHTML = buildTeamCrestHtml(teamName, safeColor, logoUrl, 44, true);
+  }
+  const sub = $('td-banner-sub');
+  if (sub) {
+    sub.textContent = `${String(teamName || 'SIDELINE').toUpperCase()}  •  +${points} PTS`;
+  }
+  banner.classList.remove('hidden');
+  if (tdSlashHideTimer) clearTimeout(tdSlashHideTimer);
+  tdSlashHideTimer = setTimeout(() => {
+    banner.classList.add('hidden');
+  }, 1550);
+}
+
+function showAlert(message, standaloneUrl = null, offerUndo = false) {
   const banner = $('alert-banner');
   const msgEl = $('alert-message');
   const linkEl = $('open-standalone-link');
+  const undoEl = $('btn-alert-undo');
   msgEl.textContent = message;
   if (standaloneUrl) {
     linkEl.href = standaloneUrl;
@@ -358,7 +422,24 @@ function showAlert(message, standaloneUrl = null) {
   } else {
     linkEl.classList.add('hidden');
   }
+  if (undoEl) {
+    if (offerUndo && !isSpectatorReadOnly && undoStack.length > 0) {
+      undoEl.classList.remove('hidden');
+      undoEl.onclick = () => {
+        hideAlert();
+        undoLastAction();
+      };
+    } else {
+      undoEl.classList.add('hidden');
+    }
+  }
   banner.classList.remove('hidden');
+  if (alertAutoHideTimer) clearTimeout(alertAutoHideTimer);
+  if (!standaloneUrl) {
+    alertAutoHideTimer = setTimeout(() => {
+      hideAlert();
+    }, 3400);
+  }
 }
 
 function hideAlert() {
@@ -1320,12 +1401,25 @@ function recordPlay({ side, points, label, isTD = false }) {
   clearPlayerSelection();
   renderAll();
   scheduleCloudAutoSync();
+
+  if (isTD) {
+    const tdColor = side === 'home' ? game.homeColor : game.awayColor;
+    const tdLogo = side === 'home' ? game.homeLogoUrl || '' : game.awayLogoUrl || '';
+    triggerWebTouchdownSlashBanner(teamName, tdColor, tdLogo, points);
+    showAlert(`TOUCHDOWN ${teamName.toUpperCase()}! (+${points})`, null, true);
+  } else if (points > 0) {
+    showAlert(`${teamName} +${points} (${label})`, null, true);
+  } else {
+    showAlert(`${teamName}: ${label}`, null, true);
+  }
 }
 
 function spotOvertimeNextAfterScore(nextOffense, lvl) {
   game.possession = nextOffense;
   scoringTargetSide = nextOffense;
   game.down = 1;
+  game.prevBallOn = -1;
+  game.lastPlayWasPass = false;
   const otCfg = lvl.overtimeRule || { mode: 'kansas_10', spotFromGoal: 10 };
   const otNum = getOtNumber();
   if (otCfg.mode === 'nfl') {
@@ -1345,6 +1439,8 @@ function spotNewDrive(offenseSide, lvl) {
   game.possession = offenseSide;
   scoringTargetSide = offenseSide;
   game.down = 1;
+  game.prevBallOn = -1;
+  game.lastPlayWasPass = false;
   if (lvl.id === 'passing_7v7') {
     game.ballOn = offenseSide === 'away' ? 1 : game.fieldLength - 1;
   } else {
@@ -1436,6 +1532,10 @@ function adjustBallYards(deltaYards, outOfBounds = false, customLabel = '') {
   }
 
   pushUndoSnapshot();
+  game.prevBallOn = game.ballOn;
+  const lowerCustom = String(customLabel || '').toLowerCase();
+  game.lastPlayWasPass =
+    lowerCustom.includes('pass') || lowerCustom.includes('catch') || lowerCustom.includes('air');
   game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, rawSpot));
   const offSide = game.possession;
 
@@ -1454,6 +1554,12 @@ function adjustBallYards(deltaYards, outOfBounds = false, customLabel = '') {
       homeScore: game.homeScore,
     });
   }
+
+  showAlert(
+    `${offSide === 'away' ? game.awayName : game.homeName}: ${deltaYards >= 0 ? '+' : ''}${deltaYards} yds`,
+    null,
+    true
+  );
 
   if (deltaYards >= game.yardsToGo) {
     game.down = 1;
@@ -1667,7 +1773,7 @@ function executeInstantTurnoverWebPlay(label = 'Turnover (INT / Fumble)') {
   scheduleCloudAutoSync();
 }
 
-// --- SVG Gridiron Field Renderer ---
+// --- Next-Gen Stats SVG Gridiron Field Renderer ---
 function renderGridironSvg() {
   const svg = $('gridiron-svg');
   const W = 680;
@@ -1684,9 +1790,32 @@ function renderGridironSvg() {
   for (let y = 0; y < fl; y += bandStep) {
     const x = yardToX(y);
     const bw = (bandStep / fl) * playW;
-    const fill = (y / bandStep) % 2 === 0 ? '#2b6e3f' : '#266338';
+    const fill = (y / bandStep) % 2 === 0 ? '#24683a' : '#1e5831';
     grassBands += `<rect x="${x.toFixed(1)}" y="8" width="${bw.toFixed(1)}" height="${H - 16}" fill="${fill}" />`;
   }
+
+  // Red Zone crimson glow inside opponent's 20-yard line (or 10-yd on 50-yd field)
+  const rzDepth = fl <= 50 ? 10 : 20;
+  const awayInRz = game.possession === 'away' && game.ballOn >= fl - rzDepth;
+  const homeInRz = game.possession === 'home' && game.ballOn <= rzDepth;
+  const rzW = (rzDepth / fl) * playW;
+  const redZoneSvg = `
+    <defs>
+      <linearGradient id="rz-left-grad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#ff3b30" stop-opacity="${homeInRz ? '0.34' : '0.13'}" />
+        <stop offset="100%" stop-color="#ff3b30" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="rz-right-grad" x1="1" y1="0" x2="0" y2="0">
+        <stop offset="0%" stop-color="#ff3b30" stop-opacity="${awayInRz ? '0.34' : '0.13'}" />
+        <stop offset="100%" stop-color="#ff3b30" stop-opacity="0" />
+      </linearGradient>
+      <pattern id="ez-slash-pattern" width="16" height="16" patternTransform="rotate(-32)" patternUnits="userSpaceOnUse">
+        <rect x="0" y="0" width="7" height="16" fill="rgba(255,255,255,0.10)" />
+      </pattern>
+    </defs>
+    <rect x="${endzoneW}" y="8" width="${rzW.toFixed(1)}" height="${H - 16}" fill="url(#rz-left-grad)" />
+    <rect x="${(W - endzoneW - rzW).toFixed(1)}" y="8" width="${rzW.toFixed(1)}" height="${H - 16}" fill="url(#rz-right-grad)" />
+  `;
 
   let noRunSvg = '';
   if (lvl.noRunZones) {
@@ -1705,8 +1834,22 @@ function renderGridironSvg() {
     for (const [zStart, zEnd] of zones) {
       const zx = yardToX(zStart);
       const zw = yardToX(zEnd) - zx;
-      noRunSvg += `<rect x="${zx.toFixed(1)}" y="8" width="${zw.toFixed(1)}" height="${H - 16}" fill="rgba(245, 179, 36, 0.17)" />`;
+      noRunSvg += `<rect x="${zx.toFixed(1)}" y="8" width="${zw.toFixed(1)}" height="${H - 16}" fill="rgba(245, 179, 36, 0.18)" />`;
     }
+  }
+
+  // Dual stadium hash marks every yard + directional yard triangles (◂20, 40▸)
+  let hashTicksSvg = '';
+  const minorStep = fl <= 60 ? 1 : 2;
+  for (let y = minorStep; y < fl; y += minorStep) {
+    if (y % 5 === 0) continue;
+    const hx = yardToX(y).toFixed(1);
+    hashTicksSvg += `
+      <line x1="${hx}" y1="73" x2="${hx}" y2="79" stroke="#F9F6EE" stroke-opacity="0.34" stroke-width="1" />
+      <line x1="${hx}" y1="131" x2="${hx}" y2="137" stroke="#F9F6EE" stroke-opacity="0.34" stroke-width="1" />
+      <line x1="${hx}" y1="8" x2="${hx}" y2="12" stroke="#F9F6EE" stroke-opacity="0.3" stroke-width="1" />
+      <line x1="${hx}" y1="${H - 12}" x2="${hx}" y2="${H - 8}" stroke="#F9F6EE" stroke-opacity="0.3" stroke-width="1" />
+    `;
   }
 
   let linesSvg = '';
@@ -1714,23 +1857,26 @@ function renderGridironSvg() {
     const x = yardToX(y);
     const isMid = y === fl / 2;
     const isMajor = y % 10 === 0 || isMid;
-    const strokeOp = isMid ? '0.9' : isMajor ? '0.68' : '0.32';
+    const strokeOp = isMid ? '0.92' : isMajor ? '0.70' : '0.32';
     const sw = isMid ? '2.4' : isMajor ? '1.5' : '1';
     linesSvg += `<line x1="${x.toFixed(1)}" y1="8" x2="${x.toFixed(1)}" y2="${H - 8}" stroke="#F9F6EE" stroke-opacity="${strokeOp}" stroke-width="${sw}" />`;
 
     if (isMajor) {
       const displayNum = y <= fl / 2 ? y : fl - y;
+      const lbl = isMid ? `${displayNum}` : y < fl / 2 ? `◂${displayNum}` : `${displayNum}▸`;
       linesSvg += `
-        <text x="${x.toFixed(1)}" y="34" fill="#F9F6EE" fill-opacity="0.82" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="16" text-anchor="middle">${displayNum}</text>
-        <text x="${x.toFixed(1)}" y="${H - 20}" fill="#F9F6EE" fill-opacity="0.82" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="16" text-anchor="middle">${displayNum}</text>
+        <text x="${x.toFixed(1)}" y="33" fill="#F9F6EE" fill-opacity="0.86" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="15.5" text-anchor="middle">${lbl}</text>
+        <text x="${x.toFixed(1)}" y="${H - 19}" fill="#F9F6EE" fill-opacity="0.86" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="15.5" text-anchor="middle">${lbl}</text>
       `;
     }
-
-    linesSvg += `
-      <line x1="${x.toFixed(1)}" y1="74" x2="${x.toFixed(1)}" y2="80" stroke="#F9F6EE" stroke-opacity="0.45" stroke-width="1.2" />
-      <line x1="${x.toFixed(1)}" y1="130" x2="${x.toFixed(1)}" y2="136" stroke="#F9F6EE" stroke-opacity="0.45" stroke-width="1.2" />
-    `;
   }
+
+  const midX = yardToX(fl / 2).toFixed(1);
+  const midColor = game.possession === 'home' ? game.homeColor : game.awayColor;
+  const midfieldMedallionSvg = `
+    <circle cx="${midX}" cy="${H / 2}" r="22" fill="${midColor}" fill-opacity="0.28" stroke="#F9F6EE" stroke-opacity="0.42" stroke-width="1.6" />
+    <circle cx="${midX}" cy="${H / 2}" r="14.5" fill="none" stroke="#F9F6EE" stroke-opacity="0.32" stroke-width="1.1" />
+  `;
 
   const losX = yardToX(game.ballOn);
   const targetYard =
@@ -1752,6 +1898,41 @@ function renderGridironSvg() {
     }
   }
 
+  // Last-Play Trajectory Pass Arc or Ground Rush Laser
+  let trajectorySvg = '';
+  const prevYd = Number(game.prevBallOn);
+  if (Number.isFinite(prevYd) && prevYd > 0 && prevYd < fl && prevYd !== game.ballOn) {
+    const prevX = yardToX(prevYd);
+    const deltaYd = game.possession === 'away' ? game.ballOn - prevYd : prevYd - game.ballOn;
+    const midTrajX = (prevX + losX) * 0.5;
+    if (game.lastPlayWasPass) {
+      const lift = Math.min(68, Math.max(26, Math.abs(losX - prevX) * 0.42));
+      const dPath = `M ${prevX.toFixed(1)} 105 Q ${midTrajX.toFixed(1)} ${(105 - lift).toFixed(1)} ${losX.toFixed(1)} 105`;
+      trajectorySvg = `
+        <line x1="${prevX.toFixed(1)}" y1="105" x2="${losX.toFixed(1)}" y2="105" stroke="rgba(255,255,255,0.42)" stroke-width="1.5" stroke-dasharray="5 4" />
+        <path d="${dPath}" fill="none" stroke="rgba(86, 212, 255, 0.42)" stroke-width="7" stroke-linecap="round" />
+        <path d="${dPath}" fill="none" stroke="#7CE2FF" stroke-width="2.6" stroke-linecap="round" />
+        <circle cx="${prevX.toFixed(1)}" cy="105" r="3.8" fill="#FFFFFF" fill-opacity="0.85" />
+      `;
+    } else {
+      trajectorySvg = `
+        <line x1="${prevX.toFixed(1)}" y1="105" x2="${losX.toFixed(1)}" y2="105" stroke="rgba(252, 201, 52, 0.36)" stroke-width="7.5" stroke-linecap="round" />
+        <line x1="${prevX.toFixed(1)}" y1="105" x2="${losX.toFixed(1)}" y2="105" stroke="#FCC934" stroke-width="2.8" stroke-linecap="round" />
+        <circle cx="${prevX.toFixed(1)}" cy="105" r="3.8" fill="#FFFFFF" fill-opacity="0.85" />
+      `;
+    }
+    if (Math.abs(deltaYd) >= 1) {
+      const badgeX = Math.max(endzoneW + 30, Math.min(W - endzoneW - 30, midTrajX));
+      const badgeTxt = `${deltaYd > 0 ? '+' : ''}${deltaYd} ${game.lastPlayWasPass ? 'AIR' : 'YD'}`;
+      trajectorySvg += `
+        <g transform="translate(${(badgeX - 24).toFixed(1)}, 122)">
+          <rect x="0" y="0" width="48" height="17" rx="8.5" fill="rgba(12, 20, 28, 0.88)" stroke="rgba(255,255,255,0.2)" stroke-width="1" />
+          <text x="24" y="11.8" fill="${game.lastPlayWasPass ? '#7CE2FF' : '#FCC934'}" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="11" text-anchor="middle">${badgeTxt}</text>
+        </g>
+      `;
+    }
+  }
+
   const dirArrow =
     game.possession === 'away'
       ? `<polygon points="${(losX + 18).toFixed(1)},105 ${(losX + 9).toFixed(1)},99 ${(losX + 9).toFixed(1)},111" fill="#FCD34D" />`
@@ -1760,11 +1941,19 @@ function renderGridironSvg() {
   const awayLabel = escapeXml(game.awayName.slice(0, 10).toUpperCase());
   const homeLabel = escapeXml(game.homeName.slice(0, 10).toUpperCase());
 
+  const rzBadgeSvg =
+    awayInRz || homeInRz
+      ? `
+      <g transform="translate(${endzoneW + 8}, 14)">
+        <rect x="0" y="0" width="76" height="22" rx="11" fill="rgba(153, 27, 27, 0.9)" stroke="rgba(255, 228, 230, 0.45)" stroke-width="1" />
+        <text x="38" y="14.5" fill="#FFE4E6" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="11.5" letter-spacing="1" text-anchor="middle">RED ZONE</text>
+      </g>`
+      : '';
+
   let windOverlaySvg = '';
   if (activeSidelineWeather && Number.isFinite(Number(activeSidelineWeather.windMph))) {
     const wMph = Math.round(Number(activeSidelineWeather.windMph) || 0);
     const wCard = escapeXml(activeSidelineWeather.windCardinal || 'N');
-    // Meteorological windDeg is FROM; +180 points WHERE the wind is blowing across the field
     const blowDeg = ((Number(activeSidelineWeather.windDeg) || 0) + 180) % 360;
     const tF = Number.isFinite(Number(activeSidelineWeather.tempF))
       ? `${activeSidelineWeather.tempF}°F • `
@@ -1776,21 +1965,26 @@ function renderGridironSvg() {
           <line x1="0" y1="5" x2="0" y2="-5" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" />
           <polygon points="0,-7 -3.5,-1.5 3.5,-1.5" fill="#38BDF8" />
         </g>
-        <text x="26" y="16" fill="#E8F4FA" font-family="system-ui, sans-serif" font-weight="700" font-size="11">${tF}💨 ${wMph} mph ${wCard}</text>
+        <text x="26" y="16" fill="#E8F4FA" font-family="system-ui, sans-serif" font-weight="700" font-size="11">${tF}${wMph} mph ${wCard}</text>
       </g>
     `;
   }
 
   svg.innerHTML = `
-    <rect x="0" y="0" width="${W}" height="${H}" fill="#1c4c2b" />
-    <rect x="6" y="8" width="${endzoneW - 6}" height="${H - 16}" fill="${game.awayColor}" fill-opacity="0.88" />
-    <text x="${(endzoneW / 2 + 3).toFixed(1)}" y="${H / 2}" fill="#FFFFFF" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="18" letter-spacing="2" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${(endzoneW / 2 + 3).toFixed(1)} ${H / 2})">${awayLabel}</text>
+    <rect x="0" y="0" width="${W}" height="${H}" fill="#1a4728" />
+    <rect x="6" y="8" width="${endzoneW - 6}" height="${H - 16}" fill="${game.awayColor}" fill-opacity="0.92" />
+    <rect x="6" y="8" width="${endzoneW - 6}" height="${H - 16}" fill="url(#ez-slash-pattern)" />
+    <text x="${(endzoneW / 2 + 3).toFixed(1)}" y="${H / 2}" fill="#FFFFFF" stroke="rgba(0,0,0,0.45)" stroke-width="2.2" paint-order="stroke" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="18.5" letter-spacing="2" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${(endzoneW / 2 + 3).toFixed(1)} ${H / 2})">${awayLabel}</text>
 
-    <rect x="${W - endzoneW}" y="8" width="${endzoneW - 6}" height="${H - 16}" fill="${game.homeColor}" fill-opacity="0.88" />
-    <text x="${(W - endzoneW / 2 - 3).toFixed(1)}" y="${H / 2}" fill="#FFFFFF" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="18" letter-spacing="2" text-anchor="middle" dominant-baseline="middle" transform="rotate(90 ${(W - endzoneW / 2 - 3).toFixed(1)} ${H / 2})">${homeLabel}</text>
+    <rect x="${W - endzoneW}" y="8" width="${endzoneW - 6}" height="${H - 16}" fill="${game.homeColor}" fill-opacity="0.92" />
+    <rect x="${W - endzoneW}" y="8" width="${endzoneW - 6}" height="${H - 16}" fill="url(#ez-slash-pattern)" />
+    <text x="${(W - endzoneW / 2 - 3).toFixed(1)}" y="${H / 2}" fill="#FFFFFF" stroke="rgba(0,0,0,0.45)" stroke-width="2.2" paint-order="stroke" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="18.5" letter-spacing="2" text-anchor="middle" dominant-baseline="middle" transform="rotate(90 ${(W - endzoneW / 2 - 3).toFixed(1)} ${H / 2})">${homeLabel}</text>
 
     ${grassBands}
+    ${redZoneSvg}
+    ${midfieldMedallionSvg}
     ${noRunSvg}
+    ${hashTicksSvg}
     ${linesSvg}
 
     <rect x="6" y="8" width="${W - 12}" height="${H - 16}" fill="none" stroke="#F9F6EE" stroke-width="2.5" />
@@ -1801,11 +1995,13 @@ function renderGridironSvg() {
     <line x1="${fdX.toFixed(1)}" y1="9" x2="${fdX.toFixed(1)}" y2="${H - 9}" stroke="#F5B324" stroke-width="3.2" />
     <line x1="${losX.toFixed(1)}" y1="9" x2="${losX.toFixed(1)}" y2="${H - 9}" stroke="#38BDF8" stroke-width="2.8" />
 
+    ${trajectorySvg}
     ${dirArrow}
     <g transform="translate(${losX.toFixed(1)}, 105)">
       <ellipse cx="0" cy="0" rx="11" ry="7" fill="#B8441B" stroke="#FFF8EE" stroke-width="1.8" />
       <line x1="-4.5" y1="0" x2="4.5" y2="0" stroke="#FFF8EE" stroke-width="1.4" />
     </g>
+    ${rzBadgeSvg}
     ${windOverlaySvg}
   `;
 }
@@ -2161,6 +2357,27 @@ function renderScorebug() {
   applyHighlightedTeamPalette();
   $('away-team-name').textContent = game.awayName;
   $('home-team-name').textContent = game.homeName;
+
+  const awayCrestEl = $('away-team-crest');
+  if (awayCrestEl) {
+    awayCrestEl.innerHTML = buildTeamCrestHtml(
+      game.awayName,
+      game.awayColor,
+      game.awayLogoUrl || '',
+      38,
+      scoringTargetSide === 'away'
+    );
+  }
+  const homeCrestEl = $('home-team-crest');
+  if (homeCrestEl) {
+    homeCrestEl.innerHTML = buildTeamCrestHtml(
+      game.homeName,
+      game.homeColor,
+      game.homeLogoUrl || '',
+      38,
+      scoringTargetSide === 'home'
+    );
+  }
 
   const awayEl = $('away-score-display');
   const homeEl = $('home-score-display');
@@ -2538,7 +2755,7 @@ function renderDirectoryTeamsList() {
     btn.className = `dir-team-item ${isSel ? 'selected' : ''}`;
     btn.innerHTML = `
       <div class="dir-team-left">
-        <span class="dir-team-swatch" style="background:${team.color}"></span>
+        ${buildTeamCrestHtml(team.shortName || team.displayName, team.color, team.logo || '', 24)}
         <span class="dir-team-name-txt">${escapeXml(team.displayName)}</span>
       </div>
       <span class="dir-team-div-tag">${escapeXml(team.division === 'nfl' ? 'NFL' : team.division.toUpperCase().replace('_', ' '))}</span>
@@ -2638,9 +2855,11 @@ function applyDirectoryTeamToGame(side) {
   if (side === 'away') {
     game.awayName = cleanName;
     game.awayColor = sanitizeHexColor(t.color, '#C44D21');
+    game.awayLogoUrl = t.logo || '';
   } else {
     game.homeName = cleanName;
     game.homeColor = sanitizeHexColor(t.color, '#1B5E3A');
+    game.homeLogoUrl = t.logo || '';
   }
 
   // Switch active rulebook automatically to Pro (NFL) or College (NCAA) if game hasn't started scoring yet
@@ -2778,8 +2997,9 @@ function renderBoxScoreAndFeed() {
   ths += '<th>Total</th>';
   $('boxscore-thead').innerHTML = `<tr>${ths}</tr>`;
 
-  const makeRow = (name, color, scores, total) => {
-    let tds = `<td><span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:${color};margin-right:6px;"></span>${escapeXml(name)}</td>`;
+  const makeRow = (name, color, logoUrl, scores, total) => {
+    const crest = buildTeamCrestHtml(name, color, logoUrl, 22);
+    let tds = `<td style="display:flex;align-items:center;gap:7px;">${crest}<span>${escapeXml(name)}</span></td>`;
     for (let i = 0; i < colCount; i += 1) {
       tds += `<td>${scores[i] ?? 0}</td>`;
     }
@@ -2788,8 +3008,8 @@ function renderBoxScoreAndFeed() {
   };
 
   $('boxscore-tbody').innerHTML =
-    makeRow(game.awayName, game.awayColor, game.awayPeriodScores, game.awayScore) +
-    makeRow(game.homeName, game.homeColor, game.homePeriodScores, game.homeScore);
+    makeRow(game.awayName, game.awayColor, game.awayLogoUrl || '', game.awayPeriodScores, game.awayScore) +
+    makeRow(game.homeName, game.homeColor, game.homeLogoUrl || '', game.homePeriodScores, game.homeScore);
 
   $('play-count-label').textContent = `${game.plays.length} ${game.plays.length === 1 ? 'play' : 'plays'}`;
 
@@ -3593,9 +3813,13 @@ function initEventListeners() {
     e.preventDefault();
     pushUndoSnapshot();
     stopClock();
-    game.awayName = clampString($('setup-away-name').value, 40, 'Away');
+    const nextAway = clampString($('setup-away-name').value, 40, 'Away');
+    if (nextAway.toLowerCase() !== String(game.awayName || '').toLowerCase()) game.awayLogoUrl = '';
+    game.awayName = nextAway;
     game.awayColor = sanitizeHexColor($('setup-away-color').value, '#C44D21');
-    game.homeName = clampString($('setup-home-name').value, 40, 'Home');
+    const nextHome = clampString($('setup-home-name').value, 40, 'Home');
+    if (nextHome.toLowerCase() !== String(game.homeName || '').toLowerCase()) game.homeLogoUrl = '';
+    game.homeName = nextHome;
     game.homeColor = sanitizeHexColor($('setup-home-color').value, '#1B5E3A');
     const newPeriods = Number($('setup-periods').value) === 2 ? 2 : 4;
     const newMinutes = Math.min(30, Math.max(1, Math.round(Number($('setup-minutes').value) || 15)));
@@ -4106,6 +4330,8 @@ function applyLiveEspnWebSnapshot(eg) {
   game.homeName = eg.homeName;
   game.awayColor = eg.awayColorHex;
   game.homeColor = eg.homeColorHex;
+  game.awayLogoUrl = eg.awayLogo || '';
+  game.homeLogoUrl = eg.homeLogo || '';
   game.title = `${eg.awayName} vs ${eg.homeName}`;
   game.awayScore = eg.awayScore;
   game.homeScore = eg.homeScore;
@@ -4117,7 +4343,13 @@ function applyLiveEspnWebSnapshot(eg) {
   scoringTargetSide = eg.possessionSide;
   game.down = eg.down;
   game.yardsToGo = eg.yardsToGo;
-  game.ballOn = Math.max(1, Math.min(game.fieldLength - 1, eg.ballOn100));
+  const nextSpot = Math.max(1, Math.min(game.fieldLength - 1, eg.ballOn100));
+  if (game.ballOn !== nextSpot) {
+    game.prevBallOn = game.ballOn;
+    const lp = String(eg.lastPlayText || '').toLowerCase();
+    game.lastPlayWasPass = lp.includes('pass') || lp.includes('complete');
+  }
+  game.ballOn = nextSpot;
   game.status = eg.isHalftime ? 'halftime' : eg.state === 'post' ? 'final' : 'live';
 
   const cols = Math.max(
@@ -4428,9 +4660,11 @@ function renderBayflHubModal() {
           if (side === 'away') {
             game.awayName = fullName;
             game.awayColor = sanitizeHexColor(club.primaryHex, '#C8102E');
+            game.awayLogoUrl = '';
           } else {
             game.homeName = fullName;
             game.homeColor = sanitizeHexColor(club.primaryHex, '#1B5E3A');
+            game.homeLogoUrl = '';
           }
           game.title = `${game.awayName} @ ${game.homeName} (${cfg.seasonYear} BAYFL)`;
           renderAll();
@@ -5884,8 +6118,8 @@ function openWebPaAndWatchModal() {
           ${webWatchSyncEnabled ? '✓ Watch 4 Live Sync: ON' : 'Enable Watch 4 Live Sync'}
         </button>
         <button type="button" id="btn-new-watch4-pin" class="secondary-btn">New PIN</button>
-        <a href="/downloads/SidelineFamily-PixelWatch4.apk?v=3.7" download="SidelineFamily-PixelWatch4.apk" class="primary-btn" style="text-decoration:none;">
-          ⬇ Download Watch 4 APK (v3.7)
+        <a href="/downloads/SidelineFamily-PixelWatch4.apk?v=3.8" download="SidelineFamily-PixelWatch4.apk" class="primary-btn" style="text-decoration:none;">
+          ⬇ Download Watch 4 APK (v3.8)
         </a>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">

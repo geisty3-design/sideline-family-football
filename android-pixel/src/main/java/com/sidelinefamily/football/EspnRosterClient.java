@@ -38,6 +38,7 @@ public final class EspnRosterClient {
         public final String shortName;
         public final String abbreviation;
         public final String colorHex;
+        public final String logoUrl;
 
         public DirectoryTeam(
                 String id,
@@ -48,7 +49,8 @@ public final class EspnRosterClient {
                 String displayName,
                 String shortName,
                 String abbreviation,
-                String colorHex) {
+                String colorHex,
+                String logoUrl) {
             this.id = id;
             this.league = league;
             this.division = division;
@@ -58,6 +60,7 @@ public final class EspnRosterClient {
             this.shortName = shortName;
             this.abbreviation = abbreviation;
             this.colorHex = colorHex;
+            this.logoUrl = logoUrl == null ? "" : logoUrl;
         }
     }
 
@@ -141,10 +144,12 @@ public final class EspnRosterClient {
                         if (id.isEmpty()) continue;
                         String display = t.optString("displayName", "NFL Team");
                         String shortN = t.optString("shortDisplayName", t.optString("name", display));
+                        String abbr = t.optString("abbreviation", "");
                         out.add(new DirectoryTeam(
                                 id, "nfl", "nfl", "Pro (NFL)", "pro_nfl",
-                                display, shortN, t.optString("abbreviation", ""),
-                                normalizeHex(t.optString("color", ""), "#1E3A5F")));
+                                display, shortN, abbr,
+                                normalizeHex(t.optString("color", ""), "#1E3A5F"),
+                                extractTeamLogoUrl(t, "nfl", id, abbr)));
                     }
 
                     for (JSONObject t : extractTeamObjects(allCfb)) {
@@ -152,6 +157,7 @@ public final class EspnRosterClient {
                         if (id.isEmpty()) continue;
                         String display = t.optString("displayName", "College Team");
                         String shortN = t.optString("shortDisplayName", t.optString("location", display));
+                        String abbr = t.optString("abbreviation", "");
                         String div;
                         String divLabel;
                         if (fbsIds.contains(id)) {
@@ -169,8 +175,9 @@ public final class EspnRosterClient {
                         }
                         out.add(new DirectoryTeam(
                                 id, "college-football", div, divLabel, "college",
-                                display, shortN, t.optString("abbreviation", ""),
-                                normalizeHex(t.optString("color", ""), "#8B2635")));
+                                display, shortN, abbr,
+                                normalizeHex(t.optString("color", ""), "#8B2635"),
+                                extractTeamLogoUrl(t, "college-football", id, abbr)));
                     }
 
                     Collections.sort(out, new Comparator<DirectoryTeam>() {
@@ -424,6 +431,30 @@ public final class EspnRosterClient {
         return out;
     }
 
+    private static String extractTeamLogoUrl(
+            JSONObject teamObj, String league, String id, String abbrev) {
+        if (teamObj != null) {
+            String direct = teamObj.optString("logo", "").trim();
+            if (direct.startsWith("https://")) return direct;
+            JSONArray logos = teamObj.optJSONArray("logos");
+            if (logos != null && logos.length() > 0) {
+                JSONObject first = logos.optJSONObject(0);
+                if (first != null) {
+                    String href = first.optString("href", "").trim();
+                    if (href.startsWith("https://")) return href;
+                }
+            }
+        }
+        if ("nfl".equals(league) && abbrev != null && !abbrev.trim().isEmpty()) {
+            return "https://a.espncdn.com/i/teamlogos/nfl/500/"
+                    + abbrev.trim().toLowerCase(Locale.US) + ".png";
+        }
+        if (id != null && !id.trim().isEmpty()) {
+            return "https://a.espncdn.com/i/teamlogos/ncaa/500/" + id.trim() + ".png";
+        }
+        return "";
+    }
+
     public static final class LiveScoreboardGame {
         public final String eventId;
         public final String league; // "nfl" | "college-football"
@@ -437,6 +468,7 @@ public final class EspnRosterClient {
         public final String awayName;
         public final String awayAbbrev;
         public final String awayColorHex;
+        public final String awayLogoUrl;
         public final int awayScore;
         public final List<Integer> awayLinescores;
 
@@ -444,6 +476,7 @@ public final class EspnRosterClient {
         public final String homeName;
         public final String homeAbbrev;
         public final String homeColorHex;
+        public final String homeLogoUrl;
         public final int homeScore;
         public final List<Integer> homeLinescores;
 
@@ -470,12 +503,14 @@ public final class EspnRosterClient {
                 String awayName,
                 String awayAbbrev,
                 String awayColorHex,
+                String awayLogoUrl,
                 int awayScore,
                 List<Integer> awayLinescores,
                 String homeTeamId,
                 String homeName,
                 String homeAbbrev,
                 String homeColorHex,
+                String homeLogoUrl,
                 int homeScore,
                 List<Integer> homeLinescores,
                 int period,
@@ -499,12 +534,14 @@ public final class EspnRosterClient {
             this.awayName = awayName;
             this.awayAbbrev = awayAbbrev;
             this.awayColorHex = awayColorHex;
+            this.awayLogoUrl = awayLogoUrl == null ? "" : awayLogoUrl;
             this.awayScore = awayScore;
             this.awayLinescores = awayLinescores;
             this.homeTeamId = homeTeamId;
             this.homeName = homeName;
             this.homeAbbrev = homeAbbrev;
             this.homeColorHex = homeColorHex;
+            this.homeLogoUrl = homeLogoUrl == null ? "" : homeLogoUrl;
             this.homeScore = homeScore;
             this.homeLinescores = homeLinescores;
             this.period = period;
@@ -635,6 +672,8 @@ public final class EspnRosterClient {
             String homeAbbr = homeTeam.optString("abbreviation", "HOM");
             String awayColor = normalizeColorHex(awayTeam.optString("color", ""), "#C44D21");
             String homeColor = normalizeColorHex(homeTeam.optString("color", ""), "#1B5E3A");
+            String awayLogo = extractTeamLogoUrl(awayTeam, league, awayId, awayAbbr);
+            String homeLogo = extractTeamLogoUrl(homeTeam, league, homeId, homeAbbr);
 
             int awayScore = parseIntOrZero(awayObj.optString("score", "0"));
             int homeScore = parseIntOrZero(homeObj.optString("score", "0"));
@@ -694,8 +733,8 @@ public final class EspnRosterClient {
             String shortTitle = ev.optString("shortName", awayAbbr + " @ " + homeAbbr);
             list.add(new LiveScoreboardGame(
                     eventId, league, ruleLevelId, shortTitle, state, detail, isHalftime,
-                    awayId, awayName, awayAbbr, awayColor, awayScore, awayLines,
-                    homeId, homeName, homeAbbr, homeColor, homeScore, homeLines,
+                    awayId, awayName, awayAbbr, awayColor, awayLogo, awayScore, awayLines,
+                    homeId, homeName, homeAbbr, homeColor, homeLogo, homeScore, homeLines,
                     period, clockSecs, possSide, down, distance, ballOn100,
                     awayTO, homeTO, lastPlayId, lastPlayText));
         }

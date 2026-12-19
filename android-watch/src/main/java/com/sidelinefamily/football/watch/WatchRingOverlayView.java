@@ -1,5 +1,6 @@
 package com.sidelinefamily.football.watch;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -8,11 +9,13 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import com.sidelinefamily.football.UiTheme;
 
 /**
  * Circular Actua AMOLED chronograph bezel & dual-clock 360-degree arc ring engineered
  * specifically for the curved circular display of Google Pixel Watch 4 (41mm & 45mm).
+ * Supports smooth 120Hz team-color ValueAnimator morphing AND <2%-lit-pixel Burn-In-Safe Wireframe AOD.
  */
 public final class WatchRingOverlayView extends View {
 
@@ -27,6 +30,9 @@ public final class WatchRingOverlayView extends View {
     private final RectF innerOval = new RectF();
 
     private int activeTeamColor = 0xFFC44D21;
+    private int targetTeamColor = 0xFFC44D21;
+    private ValueAnimator colorMorphAnimator;
+
     private float gameClockFraction = 1f;
     private float playClockFraction = 1f;
     private boolean gameClockRunning = false;
@@ -35,6 +41,11 @@ public final class WatchRingOverlayView extends View {
     private boolean playClockUrgent = false;
     private int activePage = 0;
     private int totalPages = 4;
+
+    // Burn-in-safe Wireframe Ambient Always-On Display (AOD) mode
+    private boolean ambientMode = false;
+    private float burnInOffsetX = 0f;
+    private float burnInOffsetY = 0f;
 
     private int lastW = 0;
     private int lastH = 0;
@@ -51,6 +62,13 @@ public final class WatchRingOverlayView extends View {
         dotPaint.setStyle(Paint.Style.FILL);
     }
 
+    public void setAmbientMode(boolean ambient, float offsetX, float offsetY) {
+        this.ambientMode = ambient;
+        this.burnInOffsetX = offsetX;
+        this.burnInOffsetY = offsetY;
+        invalidate();
+    }
+
     public void updateWatchState(
             int highlightedTeamColor,
             float gameFrac,
@@ -60,7 +78,7 @@ public final class WatchRingOverlayView extends View {
             boolean playRunning,
             boolean playUrgent,
             int pageIdx) {
-        this.activeTeamColor = 0xFF000000 | (highlightedTeamColor & 0x00FFFFFF);
+        final int nextColor = 0xFF000000 | (highlightedTeamColor & 0x00FFFFFF);
         this.gameClockFraction = Math.max(0f, Math.min(1f, gameFrac));
         this.gameClockRunning = gameRunning;
         this.underTwoMinutes = twoMinAlert;
@@ -69,8 +87,28 @@ public final class WatchRingOverlayView extends View {
         this.playClockUrgent = playUrgent;
         this.activePage = pageIdx;
 
-        if (getWidth() > 0 && getHeight() > 0 && lastAuraColor != this.activeTeamColor) {
-            rebuildAura(getWidth(), getHeight());
+        if (nextColor != this.targetTeamColor) {
+            this.targetTeamColor = nextColor;
+            if (getWidth() > 0 && getHeight() > 0 && !ambientMode) {
+                if (colorMorphAnimator != null) colorMorphAnimator.cancel();
+                final int fromColor = this.activeTeamColor;
+                colorMorphAnimator = ValueAnimator.ofFloat(0f, 1f);
+                colorMorphAnimator.setDuration(240L);
+                colorMorphAnimator.setInterpolator(new DecelerateInterpolator(1.5f));
+                colorMorphAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                    @Override
+                    public void onAnimationUpdate(ValueAnimator animation) {
+                        float t = ((Float) animation.getAnimatedValue()).floatValue();
+                        activeTeamColor = UiTheme.blendColors(fromColor, nextColor, t);
+                        rebuildAura(getWidth(), getHeight());
+                        invalidate();
+                    }
+                });
+                colorMorphAnimator.start();
+            } else {
+                this.activeTeamColor = nextColor;
+                rebuildAura(getWidth(), getHeight());
+            }
         }
         invalidate();
     }
@@ -107,6 +145,42 @@ public final class WatchRingOverlayView extends View {
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0) return;
+
+        // Burn-in-safe Wireframe Ambient AOD (<2% lit pixels, zero radial aura, 1.1dp hollow ring)
+        if (ambientMode) {
+            float cx = w * 0.5f + burnInOffsetX;
+            float cy = h * 0.5f + burnInOffsetY;
+            float minR = Math.min(w, h) * 0.5f;
+            float rWire = minR - UiTheme.dp(getContext(), 9.5f);
+
+            outerOval.set(cx - rWire, cy - rWire, cx + rWire, cy + rWire);
+            trackPaint.setStrokeWidth(UiTheme.dp(getContext(), 0.9f));
+            trackPaint.setColor(0x229AA8B6);
+            canvas.drawArc(outerOval, -90f, 360f, false, trackPaint);
+
+            outerArcPaint.setStrokeWidth(UiTheme.dp(getContext(), 1.3f));
+            outerArcPaint.setColor(0x90B8C4CE);
+            float sweep = Math.max(4f, 360f * gameClockFraction);
+            canvas.drawArc(outerOval, -90f, sweep, false, outerArcPaint);
+
+            // 12 sparse hour/5-minute cardinal wireframe ticks only
+            tickPaint.setStrokeWidth(UiTheme.dp(getContext(), 0.9f));
+            tickPaint.setColor(0x409AA8B6);
+            for (int i = 0; i < 12; i++) {
+                double rad = Math.toRadians(i * 30.0 - 90.0);
+                float cos = (float) Math.cos(rad);
+                float sin = (float) Math.sin(rad);
+                float len = UiTheme.dp(getContext(), 3.2f);
+                canvas.drawLine(
+                        cx + cos * (rWire - UiTheme.dp(getContext(), 3.5f) - len),
+                        cy + sin * (rWire - UiTheme.dp(getContext(), 3.5f) - len),
+                        cx + cos * (rWire - UiTheme.dp(getContext(), 3.5f)),
+                        cy + sin * (rWire - UiTheme.dp(getContext(), 3.5f)),
+                        tickPaint);
+            }
+            return;
+        }
+
         if (w != lastW || h != lastH || lastAuraColor != activeTeamColor) {
             lastW = w;
             lastH = h;

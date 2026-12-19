@@ -3,7 +3,7 @@
 **Sideline Family** is a full-featured American Football scorekeeper, official rulebook & penalty enforcer, live NFL & NCAA (D1–D3) roster importer, and **Android 18** native Google Pixel app designed for families from Saturday morning Youth Flag Football all the way up to Sunday Pro NFL.
 
 - **Live Web App:** https://sideline-family.cloud.run *(also active at https://sideline-family-football-160011858577.us-east1.run.app)*
-- **Google Pixel & Pixel Watch 4 Installer (`v3.7.0` Standalone Pixel Watch 4 App + Two-Way Sync + OTA):** https://sideline-family.cloud.run/?install=pixel
+- **Google Pixel & Pixel Watch 4 Installer (`v3.8.0` Pro-Studio Polish + Wireframe Watch AOD + Two-Way Sync + OTA):** https://sideline-family.cloud.run/?install=pixel
 - **Direct Pixel Watch 4 APK (`SidelineFamily-PixelWatch4.apk`):** https://sideline-family.cloud.run/downloads/SidelineFamily-PixelWatch4.apk
 - **GitHub Releases (`SidelineFamily-Pixel.apk` & `SidelineFamily-PixelWatch4.apk`):** https://github.com/geisty3-design/sideline-family-football/releases
 
@@ -11,6 +11,12 @@
 
 ## Features
 
+- **Pro-Studio Broadcast Polish Suite (`v3.8.0` — Native Pixel Phone, Pixel Watch 4 & Web):**
+  - **🛡 Broadcast Team Shield Crests & Live ESPN NFL/NCAA Logos (`ProStudioUi.java`, `EspnRosterClient.java`, `src/main.js`):** Beveled metallic/glass varsity shields with diagonal athletic sash and automatic condensed monograms (`FT`, `TIG`, `EAG`), plus async `LruCache` transparent official logo rendering for all 32 NFL and 750+ NCAA D1–D3 teams across the Scorebug, Box Score, Play Feed, and Pixel Watch 4 Orbs.
+  - **✦ Custom 2dp Geometric Vector Icon Engine (Zero "Emoji Soup"):** Monochromatic anti-aliased `Canvas` vector `Path` icons (`ProStudioUi.VectorIconDrawable`) and `2px`-stroke inline SVGs that inherit dynamic team foreground colors across toolbars, bottom dock, primary gameday controls, and Pixel Watch 4 faces.
+  - **⚡ Kinetic `"TOUCHDOWN!"` Broadcast Slash Takeover, Tabular Display Numerals (`tnum`) & Frosted `UNDO` Snackbar:** ESPN/FOX-style diagonal team-color `"TOUCHDOWN!"` graphic takeover on `+6` plays, zero-jitter `tnum` condensed numerals, zero-jump scroll preservation + `260ms` 120Hz `ValueAnimator` team-color morphing (`AmbientMeshView.java`), and an Android 18 floating frosted snackbar with inline 1-tap **`UNDO`** (replacing raw grey OS `Toast` popups).
+  - **🏟 Next-Gen Stats Broadcast Turf Canvas (`GridironFieldView.java`, `#gridiron-svg`):** Dual middle-third stadium hash marks every yard, directional goal-line triangles (`◂20`, `40▸`), Red Zone crimson turf glow inside the 20s, diagonal endzone varsity slashes + outlined wordmarks, midfield shield medallion, and live **Last-Play Trajectory Pass Arcs & Ground Rush Lasers** (`prevBallOn` → `ballOn`).
+  - **⌚ True Wear OS Burn-In-Safe Wireframe Ambient Always-On Display (AOD) on Pixel Watch 4 (`WatchMainActivity.java`, `WatchRingOverlayView.java`):** Automatically transitions after 22s of wrist inactivity (or 1-tap `Preview AOD`) into a `<2%`-lit-pixel `#000000` Wireframe Scorebug with a `±2.2dp` 60-second pixel-orbit shift and instant touch or **Rotating Crown** wake.
 - **Standalone Native Google Pixel Watch 4 Wear OS App & Two-Way Live Sync (`v3.7.0` — `android-watch/`, `/api/watch-sync`):**
   - **⌚ True Standalone Wear OS Smartwatch App (`SidelineFamily-PixelWatch4.apk`, `com.sidelinefamily.football.watch`):** Built natively for the **Google Pixel Watch 4** (`41mm` & `45mm` curved Actua AMOLED dome display) with `<uses-feature android:name="android.hardware.type.watch" />` and `com.google.android.wearable.standalone = true`—runs 100% independently in your watch app launcher even when your phone is zipped inside your bag!
   - **👑 360° Chronograph Dual-Clock Bezel & Rotating Crown Control (`WatchRingOverlayView.java`, `WatchMainActivity.java`):** True-black `#000000` battery-saving OLED dial with 60 bezel ticks, outer 360° Game Clock arc + inner 360° Play/7s Flag Pass Clock arc, Dynamic Highlighted-Team Coloring, horizontal 4-face swipe (`Scorebug` ↔ `Score` ↔ `Chains` ↔ `Sync & Rules`), and **Pixel Watch 4 Rotating Crown** support (cycles faces on Scorebug, dials `±1 yd` live on Chains with micro-haptic clicks, and scrolls rulebooks).

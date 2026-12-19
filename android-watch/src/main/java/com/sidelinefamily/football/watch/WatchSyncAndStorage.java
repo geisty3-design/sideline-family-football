@@ -28,6 +28,7 @@ public final class WatchSyncAndStorage {
     private static final String KEY_SYNC_ENABLED = "watch_sync_enabled";
     private static final String KEY_KEEP_AWAKE = "watch_keep_awake";
     private static final String KEY_CROWN_YARD_MODE = "watch_crown_yard_mode";
+    private static final String KEY_AUTO_AOD = "watch_auto_wireframe_aod";
 
     public static final String CLOUD_BASE_URL = "https://sideline-family.cloud.run";
     public static final String GITHUB_REPO = "geisty3-design/sideline-family-football";
@@ -90,6 +91,14 @@ public final class WatchSyncAndStorage {
 
     public void setCrownYardageMode(boolean on) {
         prefs.edit().putBoolean(KEY_CROWN_YARD_MODE, on).apply();
+    }
+
+    public boolean isAutoAodEnabled() {
+        return prefs.getBoolean(KEY_AUTO_AOD, true);
+    }
+
+    public void setAutoAodEnabled(boolean on) {
+        prefs.edit().putBoolean(KEY_AUTO_AOD, on).apply();
     }
 
     // --- Two-Way 6-Digit PIN Sync ---

@@ -2892,3 +2892,135 @@ html[data-theme='night'] .pat-choice-btn.skip {
     padding: 0.72rem 1.1rem 1.2rem;
   }
 }
+
+/* ==========================================================================
+   v3.8 PRO-STUDIO POLISH: BROADCAST TEAM CRESTS, TABULAR NUMERALS & TD SLASH
+   ========================================================================== */
+.score-numeral,
+.clock-readout,
+.playclock-readout,
+.down-distance-display,
+.score-pts-badge,
+.boxscore-total,
+.a18-live-score,
+.a18-live-clock {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.btn-with-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.44rem;
+}
+
+.alert-undo-btn {
+  background: #f5b324;
+  color: #141e18;
+  font-family: var(--font-display, "Barlow Condensed", sans-serif);
+  font-weight: 800;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 0.28rem 0.78rem;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.alert-undo-btn:hover {
+  filter: brightness(1.06);
+  transform: scale(1.04);
+}
+
+.team-crest-badge,
+.mini-crest-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  position: relative;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.34));
+}
+
+.team-crest-badge svg,
+.mini-crest-badge svg {
+  display: block;
+}
+
+.scorebug {
+  position: relative;
+  overflow: hidden;
+}
+
+.td-broadcast-banner {
+  position: absolute;
+  inset: 12px 14px auto 14px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem 1.2rem;
+  border-radius: 20px;
+  border: 2px solid #fcc934;
+  background: linear-gradient(
+    118deg,
+    var(--td-banner-color, #c44d21) 0%,
+    color-mix(in srgb, var(--td-banner-color, #c44d21) 72%, #ffffff) 48%,
+    rgba(12, 18, 25, 0.96) 76%
+  );
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.52);
+  pointer-events: none;
+  animation: tdSlashIn 0.34s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+}
+
+.td-broadcast-banner::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 12%;
+  width: 58px;
+  background: repeating-linear-gradient(
+    -24deg,
+    rgba(252, 201, 52, 0.28) 0 16px,
+    transparent 16px 28px
+  );
+  pointer-events: none;
+}
+
+.td-banner-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.04;
+}
+
+.td-banner-headline {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 800;
+  font-size: 1.75rem;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.td-banner-sub {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fcc934;
+}
+
+@keyframes tdSlashIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-42px) scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}

@@ -138,6 +138,7 @@ ${PHONE_JAVA_DIR}/FootballRulesEngine.java
 ${PHONE_JAVA_DIR}/BayflLeagueManager.java
 ${PHONE_JAVA_DIR}/GameState.java
 ${PHONE_JAVA_DIR}/UiTheme.java
+${PHONE_JAVA_DIR}/ProStudioUi.java
 EOF
 
 javac \
