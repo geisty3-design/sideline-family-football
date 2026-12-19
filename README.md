@@ -3,7 +3,7 @@
 **Sideline Family** is a full-featured American Football scorekeeper, official rulebook & penalty enforcer, live NFL & NCAA (D1–D3) roster importer, and **Android 18** native Google Pixel app designed for families from Saturday morning Youth Flag Football all the way up to Sunday Pro NFL.
 
 - **Live Web App:** https://sideline-family.cloud.run *(also active at https://sideline-family-football-160011858577.us-east1.run.app)*
-- **Google Pixel & Pixel Watch 4 Installer (`v3.8.0` Pro-Studio Polish + Wireframe Watch AOD + Two-Way Sync + OTA):** https://sideline-family.cloud.run/?install=pixel
+- **Google Pixel & Pixel Watch 4 Installer (`v3.9.0` Home Widget + Watch-Face Pill + Telestrator + Win-Prob + Foil Cards + OTA):** https://sideline-family.cloud.run/?install=pixel
 - **Direct Pixel Watch 4 APK (`SidelineFamily-PixelWatch4.apk`):** https://sideline-family.cloud.run/downloads/SidelineFamily-PixelWatch4.apk
 - **GitHub Releases (`SidelineFamily-Pixel.apk` & `SidelineFamily-PixelWatch4.apk`):** https://github.com/geisty3-design/sideline-family-football/releases
 
@@ -11,6 +11,12 @@
 
 ## Features
 
+- **Wave 4 Pro Flagship Suite (`v3.9.0` — Native Pixel Phone, Pixel Watch 4 & Web):**
+  - **📱 Android 18 Pixel Launcher Live Scorebug Home-Screen Widget & ⌚ Pixel Watch 4 Watch-Face Live Ongoing Pill (`SidelineHomeWidgetProvider.java`, `WatchOngoingComplicationHelper.java`):** Resizable `4×2` native Pixel Launcher Home-Screen Scorebug Widget rendering beveled team shields, cached NFL/NCAA logos, tabular scores, clock, and down & distance with **1-tap `+6 AWAY`, `DOWN ›`, and `+6 HOME`** right on your home screen (+ 1-tap `Pin Home Widget` in Sideline Toolbox), paired with a Wear OS 4/5/6 **Watch-Face Live Ongoing Score Pill** & quick actions on **Pixel Watch 4**.
+  - **🎥 Coach's Film-Room "Madden / Romo" Telestrator & `0.5×` Slow-Mo Replay (`BroadcastHighlightRecorder.java`, `src/wave4Suite.js`):** Draw glowing **Route Arrows (`↗`)**, **Spotlight Circles (`◯`)**, and **Freehand Chalk (`✎`)** in Madden Yellow, Pass Cyan, or Blitz Red right on top of the live Highlight Cam viewfinder—burning your telestrator breakdown and live ESPN scorebug directly onto **`1.0×` HD or `0.5×` Slow-Motion H.264 MP4 clips** (plus 1-tap Still Breakdown PNG export).
+  - **📈 Live Win-Probability Curve & Division-Aware "4th-Down Analytics Coach" (`Wave4ProSuite.java`, `src/wave4Suite.js`):** Plots an ESPN Next-Gen Stats dual-team Win-Probability (`0.5%`–`99.5%`) curve across every play and automatically evaluates **`GO FOR IT`** vs **`PUNT`** (honoring BAYFL `+20` Walk-Off Punts, Flag Coach Punts, and 5-yd Flag No-Run Zones!) vs **`FIELD GOAL`** (honoring division FG points `3`/`4` and live stadium wind speed!).
+  - **✨ 3D-Tiltable Holographic Foil Athlete Trading Cards (`Wave4ProSuite.java`, `src/wave4Suite.js`):** Interactive touch-tiltable metallic prism foil football cards for family athletes with **`Flip Front ↔ Back`** scouting dossier, custom Pixel gallery photo picker (or custom-illustrated Varsity Helmet & Jersey silhouette in team colors), and **1-tap `1080×1520` Collector Foil PNG export**.
+  - **🎙 Live Sportscaster Audio Commentary Over Bleacher QR Cast (`server.js`, `SidelineSafetyAndCastManager.java`, `src/main.js`):** Parents & grandparents watching via `?cast=XXXXXX` can toggle **`🔊 Live Audio: ON`** to hear live touchdowns, Hammond Organ `"CHARGE!"` / Crowd Roar / 3rd-Down Bell stingers, and custom voice booth announcements streamed straight from the scorekeeper's Pixel!
 - **Pro-Studio Broadcast Polish Suite (`v3.8.0` — Native Pixel Phone, Pixel Watch 4 & Web):**
   - **🛡 Broadcast Team Shield Crests & Live ESPN NFL/NCAA Logos (`ProStudioUi.java`, `EspnRosterClient.java`, `src/main.js`):** Beveled metallic/glass varsity shields with diagonal athletic sash and automatic condensed monograms (`FT`, `TIG`, `EAG`), plus async `LruCache` transparent official logo rendering for all 32 NFL and 750+ NCAA D1–D3 teams across the Scorebug, Box Score, Play Feed, and Pixel Watch 4 Orbs.
   - **✦ Custom 2dp Geometric Vector Icon Engine (Zero "Emoji Soup"):** Monochromatic anti-aliased `Canvas` vector `Path` icons (`ProStudioUi.VectorIconDrawable`) and `2px`-stroke inline SVGs that inherit dynamic team foreground colors across toolbars, bottom dock, primary gameday controls, and Pixel Watch 4 faces.

@@ -294,4 +294,10 @@ public final class BayflLeagueManager {
                 .remove(KEY_CUSTOM_CLUBS_JSON)
                 .apply();
     }
+
+    public static boolean hasTwentyYardWalkOffPunt(String levelId) {
+        return "bayfl_mighty_mites".equals(levelId)
+                || "bayfl_mites".equals(levelId)
+                || "bayfl_midgets".equals(levelId);
+    }
 }

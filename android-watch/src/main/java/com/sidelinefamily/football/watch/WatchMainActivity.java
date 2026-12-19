@@ -1,10 +1,14 @@
 package com.sidelinefamily.football.watch;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -40,6 +44,7 @@ import java.util.Locale;
  * Features:
  * - True-black #000000 OLED circular chronograph UI with 360-degree dual-clock arcs
  * - Burn-In-Safe Wireframe Ambient Always-On Display (AOD) with <2% lit pixels & 60s pixel orbit
+ * - Watch-Face Live Ongoing Score Pill & Complication Indicator (Wear OS 4/5/6)
  * - Broadcast Team Shield Crests + cached NFL/NCAA logos & 2dp geometric vector icons
  * - Dynamic Highlighted-Team Coloring (120Hz ValueAnimator morphing on tap)
  * - Pixel Watch 4 Rotating Crown support (cycles faces on Face 1, dials ±1 yd on Chains, or scrolls)
@@ -54,6 +59,7 @@ public final class WatchMainActivity extends Activity {
     private static final int PAGE_CHAINS = 2;
     private static final int PAGE_SYNC = 3;
     private static final int TOTAL_PAGES = 4;
+    private static final int REQ_WATCH_NOTIF = 501;
 
     private static final long AOD_INACTIVITY_MS = 22000L;
     private static final int GOLD_BG = 0xFFF5B324;
@@ -229,6 +235,7 @@ public final class WatchMainActivity extends Activity {
                         clockHandler.removeCallbacks(gameClockTick);
                     }
                     store.saveGameLocally(game);
+                    refreshWatchFaceOngoingPillIfEnabled();
                     boolean tdArrived = (game.awayScore - prevAway >= 6) || (game.homeScore - prevHome >= 6);
                     if (game.awayScore > prevAway || game.homeScore > prevHome) {
                         haptics.touchdownCelebration();
@@ -280,8 +287,10 @@ public final class WatchMainActivity extends Activity {
         });
 
         buildWatchScaffold();
+        handleWatchQuickActionIntent(getIntent());
         renderCurrentFace();
         scheduleAmbientAodTimer();
+        refreshWatchFaceOngoingPillIfEnabled();
 
         if (store.isSyncEnabled()) {
             syncStatusBadge = "● SYNC " + store.formatPin();
@@ -290,10 +299,84 @@ public final class WatchMainActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (ambientAodActive) {
+            wakeFromWireframeAmbientAod();
+        }
+        handleWatchQuickActionIntent(intent);
+        renderCurrentFace();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_WATCH_NOTIF) {
+            if (grantResults != null && grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                store.setWatchFaceOngoingEnabled(true);
+                refreshWatchFaceOngoingPillIfEnabled();
+                toast("Watch-Face Live Pill ON!");
+                renderCurrentFace();
+            } else {
+                toast("Allow Notifications in Watch Settings");
+            }
+        }
+    }
+
+    private void handleWatchQuickActionIntent(Intent intent) {
+        if (intent == null) return;
+        String qa = intent.getStringExtra(WatchOngoingComplicationHelper.EXTRA_WATCH_QUICK_ACTION);
+        if (qa == null || qa.isEmpty()) return;
+        intent.removeExtra(WatchOngoingComplicationHelper.EXTRA_WATCH_QUICK_ACTION);
+        activePage = PAGE_SCOREBUG;
+        if (WatchOngoingComplicationHelper.ACTION_AWAY_TD.equals(qa)) {
+            highlightedSide = "away";
+            recordWatchScore("away", 6, "Touchdown", true);
+        } else if (WatchOngoingComplicationHelper.ACTION_HOME_TD.equals(qa)) {
+            highlightedSide = "home";
+            recordWatchScore("home", 6, "Touchdown", true);
+        } else if (WatchOngoingComplicationHelper.ACTION_NEXT_DOWN.equals(qa)) {
+            advanceNextDown();
+        }
+    }
+
+    private void toggleWatchFaceOngoingPill() {
+        if (store.isWatchFaceOngoingEnabled()) {
+            store.setWatchFaceOngoingEnabled(false);
+            WatchOngoingComplicationHelper.cancel(this);
+            haptics.buttonClick();
+            toast("Watch-Face Live Pill OFF");
+            renderCurrentFace();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_WATCH_NOTIF);
+            return;
+        }
+        store.setWatchFaceOngoingEnabled(true);
+        refreshWatchFaceOngoingPillIfEnabled();
+        haptics.buttonClick();
+        toast("Watch-Face Live Pill ON!");
+        renderCurrentFace();
+    }
+
+    private void refreshWatchFaceOngoingPillIfEnabled() {
+        if (store != null && game != null && store.isWatchFaceOngoingEnabled()) {
+            WatchOngoingComplicationHelper.publishOrUpdate(this, game, gameClockRunning);
+        }
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         if (store != null && game != null) {
             store.saveGameLocally(game);
+            refreshWatchFaceOngoingPillIfEnabled();
         }
     }
 
@@ -1174,6 +1257,28 @@ public final class WatchMainActivity extends Activity {
         col.addView(aodRow);
         col.addView(spaceV(5));
 
+        boolean wfPill = store.isWatchFaceOngoingEnabled();
+        TextView wfBtn = makeWatchPill(
+                wfPill ? "Watch-Face Live Pill: ON" : "Watch-Face Live Pill: OFF",
+                wfPill ? theme.secondary : 0xCC1A222A,
+                wfPill ? theme.onSecondary : 0xFFD6E0E8,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        toggleWatchFaceOngoingPill();
+                    }
+                });
+        ProStudioUi.attachStartIcon(
+                this,
+                wfBtn,
+                ProStudioUi.ICON_WATCH,
+                wfPill ? theme.onSecondary : GOLD_BG,
+                12f,
+                4f);
+        col.addView(wfBtn);
+        col.addView(spaceV(5));
+
         // 19 Rulebooks + 12 BAYFL Clubs Matchup Picker
         TextView ruleBtn = makeWatchPill(
                 lvl.shortName + " ▾",
@@ -1842,6 +1947,7 @@ public final class WatchMainActivity extends Activity {
 
     private void persistAndSync() {
         store.saveGameLocally(game);
+        refreshWatchFaceOngoingPillIfEnabled();
         if (!applyingRemoteSync && store.isSyncEnabled()) {
             store.pushStateFromWatchAsync(game, gameClockRunning);
         }

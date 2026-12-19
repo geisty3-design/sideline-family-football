@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private static final int REQ_VOICE_PLAY = 418;
     private static final int REQ_POST_NOTIF = 419;
     private static final int REQ_CAMERA_HIGHLIGHT = 420;
+    private static final int REQ_PICK_CARD_PHOTO = 421;
 
     private static final int GOLD_BANNER_BG = 0xFFF5B324;
     private static final int GOLD_BANNER_FG = 0xFF14221B;
@@ -81,8 +82,11 @@ public class MainActivity extends Activity {
     private BroadcastHighlightRecorder activeHighlightRecorder;
     private SharedPreferences prefs;
 
-    // v3.4.0 Overachiever UI state
+    // v3.4.0+ & v3.9.0 Pro Flagship UI state
     private boolean driveChartExpanded = false;
+    private boolean winProbExpanded = true;
+    private String pendingCardPhotoPlayerKey = "";
+    private Runnable activeCardPhotoLoadedCallback = null;
     private TextView tvLightningBannerCountdown;
     private int lastBleacherReactionTotal = 0;
 
@@ -337,6 +341,21 @@ public class MainActivity extends Activity {
             ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             if (results != null && !results.isEmpty()) {
                 executeVoiceTranscript(results.get(0));
+            }
+        } else if (requestCode == REQ_PICK_CARD_PHOTO && resultCode == RESULT_OK && data != null) {
+            Uri picked = data.getData();
+            if (picked != null) {
+                File saved = Wave4ProSuite.saveCustomCardPhotoFromUri(
+                        this, pendingCardPhotoPlayerKey, picked);
+                if (saved != null) {
+                    soundEngine.triggerTick();
+                    toast("Athlete portrait added to Holographic Foil Card!");
+                    if (activeCardPhotoLoadedCallback != null) {
+                        activeCardPhotoLoadedCallback.run();
+                    }
+                } else {
+                    toast("Could not load selected photo.");
+                }
             }
         }
     }
@@ -1248,7 +1267,9 @@ public class MainActivity extends Activity {
         contentColumn.addView(buildFieldTrackerCard(lvl));
         contentColumn.addView(spaceV(18));
 
-        // 8. Visual Drive Chart, Period-by-Period Box Score & Play-by-Play Log Cards
+        // 8. Live Win-Probability Curve & 4th-Down Analytics Coach, Drive Chart, Box Score & Play Log
+        contentColumn.addView(buildWinProbabilityAndFourthDownCard(lvl));
+        contentColumn.addView(spaceV(18));
         contentColumn.addView(buildDriveChartCard());
         contentColumn.addView(spaceV(18));
         contentColumn.addView(buildBoxScoreCard());
@@ -1629,6 +1650,72 @@ public class MainActivity extends Activity {
                 }));
 
         body.addView(sec3);
+        body.addView(spaceV(14));
+
+        // Category 4: Pro Flagship Studio — Home Widget, Analytics Coach, Foil Cards & Telestrator
+        LinearLayout sec4 = makeGlassCard(theme.glassTileBg);
+        sec4.addView(makeText("4. Pro Flagship Studio (v3.9)", 13.5f, GOLD_BANNER_BG, true));
+        sec4.addView(spaceV(10));
+
+        addToolboxPair(
+                sec4,
+                "📱 Pin Home Widget",
+                "Live Pixel Launcher scorebug + 1-tap TD",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        SidelineHomeWidgetProvider.refreshAllWidgets(MainActivity.this, game);
+                        boolean ok = SidelineHomeWidgetProvider.requestPinToHomeScreen(MainActivity.this);
+                        soundEngine.triggerTick();
+                        if (ok) {
+                            toast("Tap 'Add to Home screen' on the Pixel prompt!");
+                        } else {
+                            toast("Long-press your Pixel Home Screen → Widgets → Sideline Family!");
+                        }
+                    }
+                },
+                "📈 Win-Prob & 4th Down",
+                "Next-Gen WP% curve & Go/Punt/FG AI",
+                theme.secondaryContainer,
+                theme.onSecondaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showWinProbAndAnalyticsCoachSheet();
+                    }
+                });
+        sec4.addView(spaceV(10));
+
+        addToolboxPair(
+                sec4,
+                "✨ Foil Trading Cards",
+                "3D holographic card + 1080×1520 PNG",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showHolographicTradingCardSheet(null);
+                    }
+                },
+                "🎥 Telestrator & 0.5×",
+                "Draw Madden routes on Slow-Mo MP4",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showBroadcastHighlightCamSheet();
+                    }
+                });
+
+        body.addView(sec4);
         dlg.show();
     }
 
@@ -2839,6 +2926,17 @@ public class MainActivity extends Activity {
                         showBayflYouthHubSheet();
                     }
                 }));
+        card.addView(spaceV(8));
+        card.addView(makePillButton(
+                "✨ Holographic Foil Athlete Trading Card Studio",
+                GOLD_BANNER_BG,
+                GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showHolographicTradingCardSheet(null);
+                    }
+                }));
         card.addView(spaceV(12));
 
         // Quick Add Family Athlete Form
@@ -2902,6 +3000,13 @@ public class MainActivity extends Activity {
                         11.5f, theme.textSecondary, false));
                 row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+                row.addView(makeTopChip("✨ Card", GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showHolographicTradingCardSheet(pl);
+                    }
+                }));
+                row.addView(spaceH(6));
                 row.addView(makeTopChip("Tag Now", theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -4315,6 +4420,20 @@ public class MainActivity extends Activity {
 
         if (paAnnouncer != null) {
             paAnnouncer.announcePlayEvent(game, side, points, label, selectedPlayerTag, isTD);
+        }
+        if (safetyCastMgr != null && safetyCastMgr.isBleacherCastEnabled()) {
+            String whoCall = (selectedPlayerTag != null && !selectedPlayerTag.trim().isEmpty())
+                    ? (" by " + selectedPlayerTag.trim())
+                    : "";
+            String scoreCall = game.awayName + " " + game.awayScore + ", "
+                    + game.homeName + " " + game.homeScore + "!";
+            String castVoice = isTD
+                    ? ("Touchdown " + teamName + whoCall + "! " + scoreCall)
+                    : (points > 0
+                            ? (label + " for " + teamName + whoCall + "! " + scoreCall)
+                            : (teamName + " highlight: " + label + whoCall + "."));
+            String castStinger = isTD ? "td" : (points > 0 ? "whistle" : "");
+            safetyCastMgr.pushCastCommentaryCalloutAsync(game, castVoice, castStinger);
         }
 
         if (isTD) {
@@ -6394,6 +6513,7 @@ public class MainActivity extends Activity {
 
     private void syncLockScreenAndBleacherCast() {
         if (safetyCastMgr == null || game == null) return;
+        SidelineHomeWidgetProvider.refreshAllWidgets(this, game);
         if (safetyCastMgr.isLockScreenScorebugEnabled()) {
             String extra = safetyCastMgr.isLightningDelayActive()
                     ? ("⚡ LIGHTNING " + GameState.formatClock(safetyCastMgr.getLightningRemainingSeconds()))
@@ -6932,6 +7052,95 @@ public class MainActivity extends Activity {
                             }
                         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f));
                 body.addView(btns);
+                body.addView(spaceV(12));
+
+                // Pillar 5: Live Sportscaster Audio Commentary Over Bleacher QR Cast
+                LinearLayout boothCard = makeGlassCard(theme.glassTileBg);
+                boothCard.addView(makeText("🎙 Live Sportscaster Audio to Bleacher Phones", 14.5f, GOLD_BANNER_BG, true));
+                boothCard.addView(spaceV(4));
+                boothCard.addView(makeText(
+                        "Spectators who tap '🔊 Live Audio: ON' on their phone automatically hear touchdowns, scores, organ stingers & your live booth announcements!",
+                        11.5f, theme.textSecondary, false));
+                boothCard.addView(spaceV(8));
+
+                final EditText etCallout = makeInput("Custom booth callout (e.g. Great flag pull by Maya #7!)");
+                boothCard.addView(etCallout);
+                boothCard.addView(spaceV(8));
+
+                boothCard.addView(makePillButton(
+                        "🎙 Broadcast Voice Callout to Stands",
+                        theme.primary,
+                        theme.onPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                String txt = etCallout.getText().toString().trim();
+                                if (txt.isEmpty()) {
+                                    txt = game.awayName + " " + game.awayScore + ", "
+                                            + game.homeName + " " + game.homeScore + "! "
+                                            + game.formatDownAndDistance() + ".";
+                                }
+                                if (!safetyCastMgr.isBleacherCastEnabled()) {
+                                    safetyCastMgr.setBleacherCastEnabled(true, game);
+                                }
+                                safetyCastMgr.pushCastCommentaryCalloutAsync(game, txt, "whistle");
+                                if (paAnnouncer != null) {
+                                    paAnnouncer.speakDirect(txt);
+                                }
+                                soundEngine.triggerTick();
+                                etCallout.setText("");
+                                toast("🎙 Broadcasted live audio callout to Bleacher QR spectators!");
+                            }
+                        }));
+                boothCard.addView(spaceV(8));
+
+                HorizontalScrollView stingerScroll = new HorizontalScrollView(MainActivity.this);
+                stingerScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout stRow = new LinearLayout(MainActivity.this);
+                stRow.setOrientation(LinearLayout.HORIZONTAL);
+                stRow.addView(makeTopChip("🎺 CHARGE!", GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (!safetyCastMgr.isBleacherCastEnabled()) {
+                            safetyCastMgr.setBleacherCastEnabled(true, game);
+                        }
+                        safetyCastMgr.pushCastCommentaryCalloutAsync(
+                                game, "Let's hear some noise from the bleachers! Charge!", "charge");
+                        if (paAnnouncer != null) paAnnouncer.playStadiumOrganCharge();
+                        toast("🎺 Sent Organ CHARGE! to spectator phones!");
+                    }
+                }));
+                stRow.addView(spaceH(6));
+                stRow.addView(makeTopChip("📣 TD Roar", theme.secondaryContainer, theme.onSecondaryContainer, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (!safetyCastMgr.isBleacherCastEnabled()) {
+                            safetyCastMgr.setBleacherCastEnabled(true, game);
+                        }
+                        String scoreStr = game.awayName + " " + game.awayScore + ", "
+                                + game.homeName + " " + game.homeScore + "!";
+                        safetyCastMgr.pushCastCommentaryCalloutAsync(game, "Touchdown! " + scoreStr, "td");
+                        if (paAnnouncer != null) paAnnouncer.playCrowdTouchdownRoar();
+                        toast("📣 Sent Touchdown Roar to spectator phones!");
+                    }
+                }));
+                stRow.addView(spaceH(6));
+                stRow.addView(makeTopChip("🔔 3rd Down", theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (!safetyCastMgr.isBleacherCastEnabled()) {
+                            safetyCastMgr.setBleacherCastEnabled(true, game);
+                        }
+                        String off = "away".equals(game.possession) ? game.awayName : game.homeName;
+                        safetyCastMgr.pushCastCommentaryCalloutAsync(
+                                game, "Big third down coming up for " + off + "!", "bell");
+                        if (paAnnouncer != null) paAnnouncer.playThirdDownBell();
+                        toast("🔔 Sent 3rd-Down Bell to spectator phones!");
+                    }
+                }));
+                stingerScroll.addView(stRow);
+                boothCard.addView(stingerScroll);
+                body.addView(boothCard);
             }
         };
         renderCast[0].run();
@@ -7351,7 +7560,7 @@ public class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(makeText("🎥 Broadcast Highlight Cam (Scorebug MP4)", 17.5f, theme.textPrimary, true),
+        top.addView(makeText("🎥 Highlight Cam & Madden Telestrator", 17.5f, theme.textPrimary, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         top.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
             @Override
@@ -7362,7 +7571,7 @@ public class MainActivity extends Activity {
         body.addView(top);
         body.addView(spaceV(4));
         body.addView(makeText(
-                "Record a 10s or 15s sideline highlight with the live ESPN-style scorebug, clock, and down & distance burned directly onto the MP4 video!",
+                "Draw route arrows or spotlight circles right on the viewfinder! Your telestrator chalk & live ESPN scorebug burn directly onto 1.0× or 0.5× Slow-Mo MP4 clips.",
                 11.5f, theme.textSecondary, false));
         body.addView(spaceV(8));
 
@@ -7382,12 +7591,148 @@ public class MainActivity extends Activity {
             body.addView(spaceV(8));
         }
 
+        // Madden / Romo Telestrator Toolbar (Tool + Pen Color + 0.5x Slow-Mo + Undo/Clear)
+        final LinearLayout teleWrap = new LinearLayout(this);
+        teleWrap.setOrientation(LinearLayout.VERTICAL);
+        final Runnable[] refreshTeleBar = new Runnable[1];
+        refreshTeleBar[0] = new Runnable() {
+            @Override
+            public void run() {
+                teleWrap.removeAllViews();
+
+                HorizontalScrollView toolScroll = new HorizontalScrollView(MainActivity.this);
+                toolScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout toolRow = new LinearLayout(MainActivity.this);
+                toolRow.setOrientation(LinearLayout.HORIZONTAL);
+
+                final int curTool = recorder.getActiveTool();
+                final boolean slowMo = recorder.isSlowMotionHalfSpeed();
+
+                int[][] toolDefs = {
+                    {BroadcastHighlightRecorder.TOOL_ARROW, 0},
+                    {BroadcastHighlightRecorder.TOOL_CIRCLE, 1},
+                    {BroadcastHighlightRecorder.TOOL_FREEHAND, 2},
+                    {BroadcastHighlightRecorder.TOOL_OFF, 3}
+                };
+                String[] toolNames = {"↗ Route Arrow", "◯ Spotlight", "✎ Freehand", "✋ Off"};
+                for (int i = 0; i < toolDefs.length; i++) {
+                    final int tCode = toolDefs[i][0];
+                    boolean active = curTool == tCode;
+                    if (i > 0) toolRow.addView(spaceH(6));
+                    toolRow.addView(makeTopChip(
+                            toolNames[i],
+                            active ? GOLD_BANNER_BG : theme.glassTileBg,
+                            active ? GOLD_BANNER_FG : theme.textPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    recorder.setActiveTool(tCode);
+                                    soundEngine.triggerTick();
+                                    refreshTeleBar[0].run();
+                                }
+                            }));
+                }
+
+                toolRow.addView(spaceH(8));
+                toolRow.addView(makeTopChip(
+                        slowMo ? "🐢 0.5× Slow-Mo: ON" : "▶ 1.0× Speed (Tap 0.5×)",
+                        slowMo ? theme.secondary : theme.glassTileBg,
+                        slowMo ? theme.onSecondary : theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                recorder.setSlowMotionHalfSpeed(!recorder.isSlowMotionHalfSpeed());
+                                soundEngine.triggerTick();
+                                refreshTeleBar[0].run();
+                            }
+                        }));
+                toolScroll.addView(toolRow);
+                teleWrap.addView(toolScroll);
+                teleWrap.addView(spaceV(6));
+
+                HorizontalScrollView colorScroll = new HorizontalScrollView(MainActivity.this);
+                colorScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout colorRow = new LinearLayout(MainActivity.this);
+                colorRow.setOrientation(LinearLayout.HORIZONTAL);
+
+                final int curCol = recorder.getActiveColor();
+                final int[] penColors = {
+                    BroadcastHighlightRecorder.COLOR_MADDEN_YELLOW,
+                    BroadcastHighlightRecorder.COLOR_PASS_CYAN,
+                    BroadcastHighlightRecorder.COLOR_BLITZ_RED
+                };
+                final String[] penLabels = {"● Yellow", "● Cyan", "● Red"};
+                for (int i = 0; i < penColors.length; i++) {
+                    final int pc = penColors[i];
+                    boolean sel = curCol == pc;
+                    if (i > 0) colorRow.addView(spaceH(6));
+                    colorRow.addView(makeTopChip(
+                            (sel ? "✓ " : "") + penLabels[i],
+                            sel ? pc : theme.glassTileBg,
+                            sel ? 0xFF0E151B : pc,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    recorder.setActiveColor(pc);
+                                    if (recorder.getActiveTool() == BroadcastHighlightRecorder.TOOL_OFF) {
+                                        recorder.setActiveTool(BroadcastHighlightRecorder.TOOL_ARROW);
+                                    }
+                                    soundEngine.triggerTick();
+                                    refreshTeleBar[0].run();
+                                }
+                            }));
+                }
+
+                colorRow.addView(spaceH(8));
+                colorRow.addView(makeTopChip("↶ Undo Chalk", theme.glassTileBg, theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                recorder.undoLastTelestratorStroke();
+                                soundEngine.triggerTick();
+                            }
+                        }));
+                colorRow.addView(spaceH(6));
+                colorRow.addView(makeTopChip("✕ Clear", theme.errorContainer, theme.onErrorContainer,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                recorder.clearTelestratorStrokes();
+                                soundEngine.triggerTick();
+                            }
+                        }));
+                colorRow.addView(spaceH(6));
+                colorRow.addView(makeTopChip("🖼 Save Still PNG", theme.primaryContainer, theme.onPrimaryContainer,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                try {
+                                    File png = recorder.exportTelestratorStillPng();
+                                    soundEngine.triggerTick();
+                                    shareSharedMediaFile(
+                                            png,
+                                            "image/png",
+                                            "🏈 Coach's Telestrator Breakdown — " + game.awayName + " vs " + game.homeName);
+                                } catch (Exception e) {
+                                    toast("Could not export Telestrator PNG: " + e.getMessage());
+                                }
+                            }
+                        }));
+
+                colorScroll.addView(colorRow);
+                teleWrap.addView(colorScroll);
+            }
+        };
+        refreshTeleBar[0].run();
+        body.addView(teleWrap);
+        body.addView(spaceV(8));
+
         View viewfinder = recorder.createViewfinderView(dp(340));
         body.addView(viewfinder);
         body.addView(spaceV(8));
 
         final TextView tvStatus = makeText(
-                "Ready • Point your Pixel at the field and tap Record!",
+                "Ready • Draw telestrator routes on the viewfinder & tap Record!",
                 12.5f, GOLD_BANNER_BG, true);
         body.addView(tvStatus);
         body.addView(spaceV(8));
@@ -7421,14 +7766,16 @@ public class MainActivity extends Activity {
                 new BroadcastHighlightRecorder.RecordCallback() {
                     @Override
                     public void onProgress(int elapsedSec, int targetSec) {
-                        tvStatus.setText("🔴 RECORDING HD MP4 (" + elapsedSec + "s / " + targetSec + "s) — Scorebug Live!");
+                        String modeLbl = recorder.isSlowMotionHalfSpeed() ? "0.5× SLOW-MO MP4" : "HD MP4";
+                        tvStatus.setText("🔴 RECORDING " + modeLbl + " (" + elapsedSec + "s / " + targetSec + "s) — Telestrator + Scorebug Live!");
                     }
 
                     @Override
                     public void onFinished(File mp4File) {
                         lastMp4Holder[0] = mp4File;
                         soundEngine.playEvent("whistle");
-                        tvStatus.setText("✓ Highlight MP4 Ready (" + (mp4File.length() / 1024) + " KB) — Tap Share below!");
+                        String tag = recorder.isSlowMotionHalfSpeed() ? "0.5× Slow-Mo MP4" : "Highlight MP4";
+                        tvStatus.setText("✓ " + tag + " Ready (" + (mp4File.length() / 1024) + " KB) — Tap Share below!");
                         shareRow.setVisibility(View.VISIBLE);
                     }
 
@@ -8289,6 +8636,445 @@ public class MainActivity extends Activity {
             }
         };
         renderSheet[0].run();
+        dlg.show();
+    }
+
+    // =========================================================================
+    // WAVE 4 PRO FLAGSHIP SUITE (v3.9.0):
+    // - Live Win-Probability Curve & Division-Aware 4th-Down Analytics Coach
+    // - Interactive 3D-Tiltable Holographic Foil Athlete Trading Card Studio
+    // =========================================================================
+    private View buildWinProbabilityAndFourthDownCard(FootballRulesEngine.LevelSpec lvl) {
+        boolean isFourthDown = game.down == 4 && !"final".equals(game.status);
+        LinearLayout card = makeGlassCard(theme.glassCardBg);
+        if (isFourthDown) {
+            card.setBackground(UiTheme.roundedShape(
+                    this, theme.glassCardBg, 28f, GOLD_BANNER_BG, 2.2f));
+        }
+
+        SidelineSafetyAndCastManager.WeatherSnapshot wx =
+                safetyCastMgr != null ? safetyCastMgr.getCachedWeather() : null;
+        int windMph = wx != null ? wx.windMph : 0;
+
+        List<Wave4ProSuite.WinProbPoint> series = Wave4ProSuite.computeWinProbabilitySeries(game);
+        Wave4ProSuite.WinProbPoint latest = series.get(series.size() - 1);
+
+        LinearLayout hdr = new LinearLayout(this);
+        hdr.setOrientation(LinearLayout.HORIZONTAL);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+
+        String titleText = isFourthDown
+                ? "🧠 4TH-DOWN ANALYTICS COACH & WIN PROB"
+                : "📈 Live Win Probability & 4th-Down Coach";
+        TextView tvTitle = makeText(
+                titleText, 15.5f, isFourthDown ? GOLD_BANNER_BG : theme.textPrimary, true);
+        hdr.addView(tvTitle, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        hdr.addView(makeTopChip("Coach AI", theme.secondaryContainer, theme.onSecondaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showWinProbAndAnalyticsCoachSheet();
+                    }
+                }));
+        hdr.addView(spaceH(6));
+        hdr.addView(makeTopChip(
+                winProbExpanded ? "Hide ▴" : "Chart ▾",
+                theme.glassTileBg,
+                theme.textSecondary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        winProbExpanded = !winProbExpanded;
+                        soundEngine.triggerTick();
+                        renderCurrentTab();
+                    }
+                }));
+        card.addView(hdr);
+
+        card.addView(spaceV(4));
+        String wpSummary = String.format(
+                Locale.US,
+                "%s %.1f%%   •   %s %.1f%%",
+                game.awayName,
+                latest.awayWinProb() * 100f,
+                game.homeName,
+                latest.homeWinProb() * 100f);
+        TextView tvNums = makeText(wpSummary, 13f, theme.textSecondary, true);
+        ProStudioUi.applyTabularSans(tvNums, 0.02f);
+        card.addView(tvNums);
+
+        if (winProbExpanded || isFourthDown) {
+            card.addView(spaceV(10));
+            Wave4ProSuite.WinProbabilityChartView chart =
+                    new Wave4ProSuite.WinProbabilityChartView(this);
+            chart.bindGame(game);
+            card.addView(chart, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(148)));
+
+            Wave4ProSuite.FourthDownAdvice adv =
+                    Wave4ProSuite.evaluateFourthDownCoach(game, lvl, windMph);
+            card.addView(spaceV(10));
+
+            LinearLayout recBox = new LinearLayout(this);
+            recBox.setOrientation(LinearLayout.VERTICAL);
+            recBox.setPadding(dp(14), dp(11), dp(14), dp(11));
+            recBox.setBackground(UiTheme.roundedShape(
+                    this,
+                    isFourthDown ? UiTheme.withAlpha(GOLD_BANNER_BG, 38) : theme.glassTileBg,
+                    18f,
+                    isFourthDown ? GOLD_BANNER_BG : theme.glassRimStroke,
+                    isFourthDown ? 1.8f : 1f));
+
+            TextView recHeadline = makeText(
+                    (isFourthDown ? "★ 4TH DOWN CALL: " : "Situational Model: ")
+                            + adv.recommendedAction
+                            + String.format(Locale.US, "  (+%.1f%% WP)", adv.edgePct),
+                    13.5f,
+                    isFourthDown ? GOLD_BANNER_BG : theme.textPrimary,
+                    true);
+            ProStudioUi.applyTabularSans(recHeadline, 0.01f);
+            recBox.addView(recHeadline);
+            recBox.addView(spaceV(3));
+            recBox.addView(makeText(adv.rationale, 11.5f, theme.textSecondary, false));
+
+            String breakdown = String.format(
+                    Locale.US,
+                    "Go: %.1f%% WP (%.0f%% conv)  •  %s: %.1f%% WP%s",
+                    adv.goWinProbPct,
+                    adv.goConversionPct,
+                    adv.puntLabel,
+                    adv.puntWinProbPct,
+                    adv.fgAllowed
+                            ? String.format(Locale.US, "  •  FG: %.1f%% WP (%.0f%% make)",
+                                    adv.fgWinProbPct, adv.fgMakePct)
+                            : "");
+            recBox.addView(spaceV(4));
+            TextView tvBreak = makeText(breakdown, 11f, theme.primary, true);
+            ProStudioUi.applyTabularSans(tvBreak, 0f);
+            recBox.addView(tvBreak);
+
+            card.addView(recBox);
+        }
+
+        return card;
+    }
+
+    private void showWinProbAndAnalyticsCoachSheet() {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(makeText("📈 Win-Prob & 4th-Down Analytics Coach", 17.5f, theme.textPrimary, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        top.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dlg.dismiss();
+            }
+        }));
+        body.addView(top);
+        body.addView(spaceV(4));
+
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        SidelineSafetyAndCastManager.WeatherSnapshot wx =
+                safetyCastMgr != null ? safetyCastMgr.getCachedWeather() : null;
+        int windMph = wx != null ? wx.windMph : 0;
+
+        body.addView(makeText(
+                "Calibrated for " + lvl.shortName + " (" + game.fieldLength + "-Yd Field"
+                        + (lvl.noRunZones ? " • 5-Yd Flag No-Run Zones" : "")
+                        + (BayflLeagueManager.hasTwentyYardWalkOffPunt(lvl.id) ? " • BAYFL +20 Walk-Off Punt" : "")
+                        + (windMph > 0 ? (" • Live Wind " + windMph + " mph") : "") + ").",
+                11.5f, theme.textSecondary, false));
+        body.addView(spaceV(10));
+
+        Wave4ProSuite.WinProbabilityChartView chart =
+                new Wave4ProSuite.WinProbabilityChartView(this);
+        chart.bindGame(game);
+        body.addView(chart, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(186)));
+        body.addView(spaceV(12));
+
+        Wave4ProSuite.FourthDownAdvice adv =
+                Wave4ProSuite.evaluateFourthDownCoach(game, lvl, windMph);
+
+        LinearLayout recCard = makeGlassCard(theme.glassTileBg);
+        recCard.addView(makeText(
+                "★ OPTIMAL CALL: " + adv.recommendedAction
+                        + String.format(Locale.US, " (+%.1f%% Win Prob)", adv.edgePct),
+                15.5f, GOLD_BANNER_BG, true));
+        recCard.addView(spaceV(4));
+        recCard.addView(makeText(adv.rationale, 12.5f, theme.textPrimary, false));
+        recCard.addView(spaceV(10));
+
+        recCard.addView(makeAnalyticsDecisionBar(
+                "1. GO FOR IT (" + String.format(Locale.US, "%.0f%% conversion odds", adv.goConversionPct) + ")",
+                adv.goWinProbPct,
+                adv.recommendedAction.startsWith("GO")));
+        recCard.addView(spaceV(8));
+        recCard.addView(makeAnalyticsDecisionBar(
+                "2. " + adv.puntLabel,
+                adv.puntWinProbPct,
+                adv.recommendedAction.contains("PUNT")));
+        recCard.addView(spaceV(8));
+        if (adv.fgAllowed) {
+            recCard.addView(makeAnalyticsDecisionBar(
+                    "3. " + adv.fgLabel + String.format(Locale.US, " (%.0f%% make odds)", adv.fgMakePct),
+                    adv.fgWinProbPct,
+                    adv.recommendedAction.startsWith("FIELD GOAL")));
+        } else {
+            recCard.addView(makeText(
+                    "3. " + adv.fgLabel + " — Field goal kicks are disabled in " + lvl.shortName + ".",
+                    11.5f, theme.textSecondary, false));
+        }
+
+        body.addView(recCard);
+        dlg.show();
+    }
+
+    private View makeAnalyticsDecisionBar(String title, float wpPct, boolean isRecommended) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12), dp(10), dp(12), dp(10));
+        box.setBackground(UiTheme.roundedShape(
+                this,
+                isRecommended ? theme.primaryContainer : theme.glassCardBg,
+                16f,
+                isRecommended ? GOLD_BANNER_BG : theme.glassRimStroke,
+                isRecommended ? 1.8f : 1f));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(makeText(
+                (isRecommended ? "✓ " : "") + title,
+                12.5f,
+                isRecommended ? theme.onPrimaryContainer : theme.textPrimary,
+                true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView pctTv = makeText(
+                String.format(Locale.US, "%.1f%% WP", wpPct),
+                13.5f,
+                isRecommended ? GOLD_BANNER_BG : theme.primary,
+                true);
+        ProStudioUi.applyTabularSans(pctTv, 0.01f);
+        row.addView(pctTv);
+        box.addView(row);
+        return box;
+    }
+
+    private void showHolographicTradingCardSheet(GameState.RosterPlayer initialPlayer) {
+        final List<GameState.RosterPlayer> savedPlayers = dbHelper.listFamilyPlayers();
+        final List<SidelineDatabaseHelper.SavedGameSummary> savedGames = dbHelper.listSavedGames();
+
+        final GameState.RosterPlayer[] selectedHolder = new GameState.RosterPlayer[1];
+        if (initialPlayer != null) {
+            selectedHolder[0] = initialPlayer;
+        } else if (!savedPlayers.isEmpty()) {
+            selectedHolder[0] = savedPlayers.get(0);
+        } else {
+            selectedHolder[0] = new GameState.RosterPlayer(
+                    -1, "Family MVP", "12", "QB / WR", "Offense", scoringTargetSide, game.levelId);
+        }
+
+        final LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+        dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(android.content.DialogInterface d) {
+                activeCardPhotoLoadedCallback = null;
+            }
+        });
+
+        final Runnable[] renderStudio = new Runnable[1];
+        renderStudio[0] = new Runnable() {
+            @Override
+            public void run() {
+                body.removeAllViews();
+                final GameState.RosterPlayer curPl = selectedHolder[0];
+                final Wave4ProSuite.AthleteCardStats cardStats =
+                        Wave4ProSuite.buildAthleteCardStats(game, savedGames, curPl);
+                final String photoKey = curPl.name + "_" + curPl.jersey;
+                final Bitmap savedPhoto =
+                        Wave4ProSuite.loadSavedCardPhotoOrNull(MainActivity.this, photoKey);
+
+                LinearLayout top = new LinearLayout(MainActivity.this);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                top.addView(makeText("✨ Holographic Foil Trading Cards", 17.5f, theme.textPrimary, true),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                top.addView(makeTopChip("Close", theme.glassTileBg, theme.textSecondary, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                    }
+                }));
+                body.addView(top);
+                body.addView(spaceV(4));
+                body.addView(makeText(
+                        "Drag your finger across the card to tilt the 3D holographic prism foil, tap Flip for official back-of-card scouting stats, add a Pixel photo, or share a 1080×1520 collector PNG!",
+                        11.5f, theme.textSecondary, false));
+                body.addView(spaceV(8));
+
+                if (!savedPlayers.isEmpty()) {
+                    HorizontalScrollView pScroll = new HorizontalScrollView(MainActivity.this);
+                    pScroll.setHorizontalScrollBarEnabled(false);
+                    LinearLayout pRow = new LinearLayout(MainActivity.this);
+                    pRow.setOrientation(LinearLayout.HORIZONTAL);
+                    for (int i = 0; i < savedPlayers.size(); i++) {
+                        final GameState.RosterPlayer candidate = savedPlayers.get(i);
+                        boolean active = candidate.name.equals(curPl.name)
+                                && candidate.jersey.equals(curPl.jersey);
+                        if (i > 0) pRow.addView(spaceH(6));
+                        pRow.addView(makeTopChip(
+                                candidate.displayTag(),
+                                active ? GOLD_BANNER_BG : theme.glassTileBg,
+                                active ? GOLD_BANNER_FG : theme.textPrimary,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        selectedHolder[0] = candidate;
+                                        soundEngine.triggerTick();
+                                        renderStudio[0].run();
+                                    }
+                                }));
+                    }
+                    pScroll.addView(pRow);
+                    body.addView(pScroll);
+                    body.addView(spaceV(8));
+                }
+
+                // Quick custom name/jersey/pos override row
+                LinearLayout customRow = new LinearLayout(MainActivity.this);
+                customRow.setOrientation(LinearLayout.HORIZONTAL);
+                final EditText etCName = makeInput("Name");
+                etCName.setText(curPl.name);
+                final EditText etCJersey = makeInput("#");
+                etCJersey.setText(curPl.jersey);
+                final EditText etCPos = makeInput("Pos");
+                etCPos.setText(curPl.position);
+                customRow.addView(etCName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f));
+                customRow.addView(spaceH(6));
+                customRow.addView(etCJersey, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.55f));
+                customRow.addView(spaceH(6));
+                customRow.addView(etCPos, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.75f));
+                customRow.addView(spaceH(6));
+                customRow.addView(makeTopChip(
+                        "away".equals(curPl.side) ? game.awayName : game.homeName,
+                        theme.secondaryContainer,
+                        theme.onSecondaryContainer,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                String nextSide = "away".equals(curPl.side) ? "home" : "away";
+                                selectedHolder[0] = new GameState.RosterPlayer(
+                                        curPl.dbId,
+                                        etCName.getText().toString().trim(),
+                                        etCJersey.getText().toString().trim(),
+                                        etCPos.getText().toString().trim(),
+                                        curPl.unit,
+                                        nextSide,
+                                        game.levelId);
+                                soundEngine.triggerTick();
+                                renderStudio[0].run();
+                            }
+                        }));
+                body.addView(customRow);
+                body.addView(spaceV(6));
+
+                body.addView(makeTopChip("↻ Apply Name / # / Position to Card", theme.glassTileBg, theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                selectedHolder[0] = new GameState.RosterPlayer(
+                                        curPl.dbId,
+                                        etCName.getText().toString().trim(),
+                                        etCJersey.getText().toString().trim(),
+                                        etCPos.getText().toString().trim(),
+                                        curPl.unit,
+                                        curPl.side,
+                                        game.levelId);
+                                soundEngine.triggerTick();
+                                renderStudio[0].run();
+                            }
+                        }));
+                body.addView(spaceV(10));
+
+                // Interactive 3D-Tiltable Holographic Foil Card View
+                final Wave4ProSuite.HolographicTradingCardView cardView =
+                        new Wave4ProSuite.HolographicTradingCardView(MainActivity.this);
+                cardView.bindCard(cardStats, savedPhoto);
+                LinearLayout.LayoutParams cvLp =
+                        new LinearLayout.LayoutParams(dp(274), dp(386));
+                cvLp.gravity = Gravity.CENTER_HORIZONTAL;
+                body.addView(cardView, cvLp);
+                body.addView(spaceV(10));
+
+                LinearLayout actRow = new LinearLayout(MainActivity.this);
+                actRow.setOrientation(LinearLayout.HORIZONTAL);
+                actRow.addView(makePillButton(
+                        "🔄 Flip Front ↔ Back",
+                        theme.secondaryContainer,
+                        theme.onSecondaryContainer,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                soundEngine.triggerTick();
+                                cardView.flipCardAnimated();
+                            }
+                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                actRow.addView(spaceH(8));
+                actRow.addView(makePillButton(
+                        "📷 Pick Athlete Photo",
+                        theme.glassTileBg,
+                        theme.textPrimary,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                pendingCardPhotoPlayerKey = photoKey;
+                                activeCardPhotoLoadedCallback = renderStudio[0];
+                                try {
+                                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                                    pick.setType("image/*");
+                                    startActivityForResult(
+                                            Intent.createChooser(pick, "Choose Athlete Photo"),
+                                            REQ_PICK_CARD_PHOTO);
+                                } catch (Exception e) {
+                                    toast("Photo picker unavailable on this device.");
+                                }
+                            }
+                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                body.addView(actRow);
+                body.addView(spaceV(8));
+
+                body.addView(makePillButton(
+                        "📤 Share 1080×1520 Foil Trading Card PNG",
+                        GOLD_BANNER_BG,
+                        GOLD_BANNER_FG,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                try {
+                                    soundEngine.playEvent("td");
+                                    Wave4ProSuite.exportAndShareTradingCardPng(
+                                            MainActivity.this,
+                                            cardStats,
+                                            savedPhoto,
+                                            cardView.isBackSide());
+                                } catch (Exception e) {
+                                    toast("Could not export Trading Card PNG: " + e.getMessage());
+                                }
+                            }
+                        }));
+            }
+        };
+        renderStudio[0].run();
         dlg.show();
     }
 }

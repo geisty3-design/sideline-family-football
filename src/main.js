@@ -72,6 +72,20 @@ import {
   shareOrDownloadVideoBlob,
   speakWebPaText,
 } from './wave2Suite.js';
+import {
+  TELESTRATOR_COLORS,
+  computeWebAthleteCardStats,
+  computeWebWinProbSeries,
+  drawWebCollectorFoilCard,
+  drawWebFilmRoomBadge,
+  drawWebTelestratorStrokes,
+  evaluateWebFourthDownCoach,
+  exportWebTradingCardPng,
+  renderWebWinProbSvg,
+} from './wave4Suite.js';
+
+let bleacherLiveAudioEnabled = false;
+let lastBleacherCommentarySeq = 0;
 
 // --- Web Audio Sideline Whistle & Horn (zero external asset files) ---
 let soundEnabled = true;
@@ -1398,9 +1412,22 @@ function recordPlay({ side, points, label, isTD = false }) {
     pendingPatSide = null;
   }
 
+  const taggedAthlete = selectedPlayerTag;
   clearPlayerSelection();
   renderAll();
   scheduleCloudAutoSync();
+
+  if (webCastEnabled && !isSpectatorReadOnly) {
+    const whoStr = taggedAthlete ? ` by ${taggedAthlete}` : '';
+    const scoreStr = `${game.awayName} ${game.awayScore}, ${game.homeName} ${game.homeScore}!`;
+    const voiceLine = isTD
+      ? `Touchdown ${teamName}${whoStr}! ${scoreStr}`
+      : points > 0
+        ? `${label} for ${teamName}${whoStr}! ${scoreStr}`
+        : `${teamName} highlight: ${label}${whoStr}.`;
+    const stinger = isTD ? 'td' : points > 0 ? 'whistle' : '';
+    pushWebBleacherCastNow(voiceLine, stinger);
+  }
 
   if (isTD) {
     const tdColor = side === 'home' ? game.homeColor : game.awayColor;
@@ -2957,6 +2984,40 @@ async function saveCheckedDirectoryPlayersToCloud() {
 
 function renderBoxScoreAndFeed() {
   const lvl = getLevelById(game.levelId);
+  // Wave 4 Pillar 3: Live Win-Probability SVG Curve & Division-Aware 4th-Down Analytics Coach
+  const wpWrap = $('win-prob-svg-wrap');
+  const advBox = $('fourth-down-advice-box');
+  const wpCard = $('win-prob-card');
+  const wpTitle = $('win-prob-card-title');
+  if (wpWrap && advBox) {
+    const isFourth = game.down === 4 && game.status !== 'final';
+    if (wpCard) {
+      wpCard.style.borderColor = isFourth ? '#FCC934' : '';
+      wpCard.style.boxShadow = isFourth ? '0 0 0 1.5px rgba(252,201,52,0.55)' : '';
+    }
+    if (wpTitle) {
+      wpTitle.textContent = isFourth
+        ? '🧠 4TH-DOWN ANALYTICS COACH & WIN PROB'
+        : '📈 Live Win Prob & 4th-Down Coach';
+    }
+    const wpSeries = computeWebWinProbSeries(game);
+    wpWrap.innerHTML = renderWebWinProbSvg(game, wpSeries);
+    const windMph = Number(activeSidelineWeather?.windMph || 0);
+    const inNrz = !($('no-run-zone-badge')?.classList.contains('hidden'));
+    const adv = evaluateWebFourthDownCoach(game, lvl, windMph, inNrz);
+    advBox.innerHTML = `
+      <div style="padding:8px 11px;border-radius:14px;background:${isFourth ? 'rgba(252,201,52,0.13)' : 'rgba(255,255,255,0.04)'};border:1px solid ${isFourth ? '#FCC934' : 'rgba(255,255,255,0.08)'};font-size:0.81rem;">
+        <div style="font-weight:800;color:${isFourth ? '#FCC934' : 'inherit'};">
+          ${isFourth ? '★ 4TH DOWN CALL: ' : 'Situational Model: '}${escapeXml(adv.recommendedAction)} (+${adv.edgePct.toFixed(1)}% WP)
+        </div>
+        <div style="opacity:0.82;margin-top:2px;">${escapeXml(adv.rationale)}</div>
+        <div style="font-family:var(--font-mono);font-size:0.75rem;margin-top:4px;opacity:0.9;">
+          Go: ${adv.goWinProbPct.toFixed(1)}% WP (${adv.goConversionPct.toFixed(0)}%) • ${escapeXml(adv.puntLabel)}: ${adv.puntWinProbPct.toFixed(1)}% WP${adv.fgAllowed ? ` • FG: ${adv.fgWinProbPct.toFixed(1)}% WP` : ''}
+        </div>
+      </div>
+    `;
+  }
+
   const drives = buildWebDriveChart(game, lvl.defaultStartYard || 20);
   if ($('drive-count-label')) {
     $('drive-count-label').textContent = `${drives.length} ${drives.length === 1 ? 'drive' : 'drives'}`;
@@ -3043,12 +3104,12 @@ function renderRosterView() {
   const container = $('roster-list-container');
 
   if (!currentUser) {
-    container.innerHTML = `<div class="empty-state">Add your first family athlete above—you'll be prompted to sign in with Google so their highlights stay saved across games.</div>`;
+    container.innerHTML = `<div class="empty-state">Add your first family athlete above—you'll be prompted to sign in with Google so their highlights stay saved across games. (Or tap <strong>✨ Foil Trading Cards</strong> above right now!)</div>`;
     return;
   }
 
   if (familyRoster.length === 0) {
-    container.innerHTML = `<div class="empty-state">No family athletes added yet. Add a name and jersey number above for 1-tap touchdown tagging!</div>`;
+    container.innerHTML = `<div class="empty-state">No family athletes added yet. Add a name and jersey number above for 1-tap touchdown tagging &amp; Holographic Foil Cards!</div>`;
     return;
   }
 
@@ -3071,10 +3132,20 @@ function renderRosterView() {
       </div>
       <div class="saved-card-sub">Current Game: <strong>${activePts} pts</strong> • ${activeHighlights} tagged ${activeHighlights === 1 ? 'play' : 'plays'}</div>
       <div class="saved-card-actions">
+        <button type="button" class="primary-btn btn-open-foil-card">✨ Foil Card</button>
         <button type="button" class="secondary-btn btn-tag-now">Tag on Scoreboard</button>
         <button type="button" class="danger-text-btn btn-remove-player">Remove</button>
       </div>
     `;
+
+    card.querySelector('.btn-open-foil-card').addEventListener('click', () => {
+      openWebTradingCardModal({
+        name: player.name,
+        jersey: player.jersey,
+        position: player.position,
+        side: player.defaultSide === 'away' ? 'away' : 'home',
+      });
+    });
 
     card.querySelector('.btn-tag-now').addEventListener('click', () => {
       selectedPlayerTag = tagLabel;
@@ -5348,18 +5419,21 @@ function ensureWebCastCredentials() {
   }
 }
 
-async function pushWebBleacherCastNow() {
+async function pushWebBleacherCastNow(commentaryText = '', stingerType = '') {
   if (!webCastEnabled || isSpectatorReadOnly) return;
   ensureWebCastCredentials();
   try {
+    const payload = {
+      roomCode: webCastRoom,
+      writeToken: webCastToken,
+      gameState: game,
+    };
+    if (commentaryText) payload.commentaryText = String(commentaryText).trim().slice(0, 240);
+    if (stingerType) payload.stingerType = String(stingerType).trim();
     const resp = await fetch('/api/bleacher-cast', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        roomCode: webCastRoom,
-        writeToken: webCastToken,
-        gameState: game,
-      }),
+      body: JSON.stringify(payload),
     });
     if (resp.ok) {
       const data = await resp.json();
@@ -5388,8 +5462,8 @@ function scheduleWebBleacherCastSync() {
 function openBleacherCastModal() {
   ensureWebCastCredentials();
   const body = openOverachieverModal(
-    '📺 Live Family Bleacher QR Cast',
-    'Parents & grandparents scan this QR code for a zero-login live scoreboard and can tap 👏 🔥 🏈 📣 cheers!'
+    '📺 Live Family Bleacher QR Cast & Booth Audio',
+    'Parents & grandparents scan this QR code for a zero-login live scoreboard, tap 👏 🔥 🏈 📣 cheers, and hear live booth commentary!'
   );
   if (!body) return;
 
@@ -5422,6 +5496,20 @@ function openBleacherCastModal() {
           Bleacher Cheers: 👏 ${webCastReactions.clap || 0} • 🔥 ${webCastReactions.fire || 0} • 🏈 ${webCastReactions.football || 0} • 📣 ${webCastReactions.cheer || 0}
           ${recentCheers ? `<br/>Latest: ${recentCheers}` : ''}
         </div>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.1);">
+      <strong style="color:#FCC934;">🎙 Live Sportscaster Audio to Bleacher Phones</strong>
+      <p class="panel-caption">Spectators who toggle <strong>🔊 Live Audio: ON</strong> hear touchdowns, organ stingers &amp; your live booth voice callouts!</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        <input id="inp-cast-booth-callout" type="text" maxlength="200" placeholder="Custom booth callout (e.g. Great TD grab by Leo #12!)" style="flex:1;min-width:210px;padding:7px 10px;border-radius:10px;" />
+        <button type="button" id="btn-send-booth-callout" class="primary-btn">🎙 Broadcast to Stands</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+        <button type="button" id="btn-cast-stinger-charge" class="secondary-btn">🎺 Organ CHARGE!</button>
+        <button type="button" id="btn-cast-stinger-td" class="secondary-btn">📣 TD Roar</button>
+        <button type="button" id="btn-cast-stinger-bell" class="secondary-btn">🔔 3rd-Down Bell</button>
       </div>
     </div>
   `;
@@ -5463,7 +5551,45 @@ function openBleacherCastModal() {
     if (webCastEnabled) await pushWebBleacherCastNow();
     openBleacherCastModal();
   });
+  const sendBoothAudio = async (txt, stinger) => {
+    if (!webCastEnabled) webCastEnabled = true;
+    await pushWebBleacherCastNow(txt, stinger);
+    if (stinger === 'charge') playWebStadiumOrganCharge();
+    else if (stinger === 'td') playWebCrowdTouchdownRoar();
+    else if (stinger === 'bell') playWebThirdDownBell();
+    if (txt) speakWebPaText(txt);
+    showAlert('🎙 Broadcasted live sportscaster audio to Bleacher QR spectators!');
+  };
+  card.querySelector('#btn-send-booth-callout').addEventListener('click', () => {
+    const inp = card.querySelector('#inp-cast-booth-callout');
+    const txt =
+      inp.value.trim() ||
+      `${game.awayName} ${game.awayScore}, ${game.homeName} ${game.homeScore}! ${formatDownAndDistance()}.`;
+    inp.value = '';
+    sendBoothAudio(txt, 'whistle');
+  });
+  card.querySelector('#btn-cast-stinger-charge').addEventListener('click', () =>
+    sendBoothAudio("Let's hear it from the bleachers! Charge!", 'charge')
+  );
+  card.querySelector('#btn-cast-stinger-td').addEventListener('click', () =>
+    sendBoothAudio(`Touchdown! ${buildScoreCalloutSpeech(game)}`, 'td')
+  );
+  card.querySelector('#btn-cast-stinger-bell').addEventListener('click', () => {
+    const off = game.possession === 'away' ? game.awayName : game.homeName;
+    sendBoothAudio(`Big third down coming up for ${off}!`, 'bell');
+  });
   body.appendChild(card);
+}
+
+function playReceivedBleacherCommentary(comm) {
+  if (!bleacherLiveAudioEnabled || !comm) return;
+  if (comm.stinger === 'charge') playWebStadiumOrganCharge();
+  else if (comm.stinger === 'td') playWebCrowdTouchdownRoar();
+  else if (comm.stinger === 'bell') playWebThirdDownBell();
+  else if (comm.stinger === 'whistle') playToneSequence('whistle');
+  if (comm.text) {
+    setTimeout(() => speakWebPaText(comm.text), comm.stinger ? 380 : 40);
+  }
 }
 
 async function pollBleacherSpectatorOnce() {
@@ -5478,13 +5604,33 @@ async function pollBleacherSpectatorOnce() {
     }
     const data = await resp.json();
     if (data && data.gameState) {
+      const prevAway = game.awayScore;
+      const prevHome = game.homeScore;
+      const wasHydrated = lastBleacherCommentarySeq > 0;
       hydrateGameFromDoc(null, data.gameState, true);
+
+      if (data.commentary && Number(data.commentary.seq) > lastBleacherCommentarySeq) {
+        const shouldPlay = lastBleacherCommentarySeq > 0 || Date.now() - Number(data.commentary.at || 0) < 12000;
+        lastBleacherCommentarySeq = Number(data.commentary.seq);
+        if (shouldPlay) {
+          playReceivedBleacherCommentary(data.commentary);
+        }
+      } else if (wasHydrated && bleacherLiveAudioEnabled && (game.awayScore > prevAway || game.homeScore > prevHome)) {
+        const awayScored = game.awayScore > prevAway;
+        const delta = awayScored ? game.awayScore - prevAway : game.homeScore - prevHome;
+        playWebCrowdTouchdownRoar();
+        speakWebPaText(
+          `${delta >= 6 ? 'Touchdown' : 'Score'} ${awayScored ? game.awayName : game.homeName}! ${buildScoreCalloutSpeech(game)}`
+        );
+      }
+
       if ($('bleacher-spectator-title')) {
         $('bleacher-spectator-title').textContent = `📺 Live Bleacher Cast (${bleacherSpectatorRoom}):`;
       }
       if ($('bleacher-spectator-sub')) {
         const tot = data.reactions?.total || 0;
-        $('bleacher-spectator-sub').textContent = `Live from sideline${tot ? ` • ${tot} cheers sent` : ''} — Tap to cheer:`;
+        const boothNote = data.commentary?.text ? ` • 🎙 "${data.commentary.text}"` : '';
+        $('bleacher-spectator-sub').textContent = `Live from sideline${tot ? ` • ${tot} cheers` : ''}${boothNote}`;
       }
     }
   } catch {
@@ -5777,26 +5923,35 @@ function updateWave2HeaderBadges() {
   }
 }
 
-// --- Pillar 1: Broadcast Highlight Cam Recorder (Live Camera + Burned ESPN Scorebug) ---
+// --- Pillar 1 + Wave 4 Pillar 2: Broadcast Highlight Cam & Madden/Romo Telestrator + 0.5x Slow-Mo ---
 function openWebHighlightCamModal() {
   cleanupActiveWebHighlightSession();
   const body = openOverachieverModal(
-    '🎥 Broadcast Highlight Cam (Scorebug Video)',
-    'Record a 10s or 15s sideline clip with the live ESPN-style scorebug burned directly onto the video!'
+    '🎥 Highlight Cam & Madden Telestrator (0.5× Slow-Mo)',
+    'Draw route arrows or spotlight circles right on the viewfinder! Your telestrator chalk & live ESPN scorebug burn directly onto 1.0× or 0.5× Slow-Mo video!'
   );
   if (!body) return;
 
+  let activeTool = 'arrow'; // 'arrow' | 'circle' | 'freehand' | 'off'
+  let activeColor = TELESTRATOR_COLORS[0].hex;
+  let slowMoHalfSpeed = false;
+  const telestratorStrokes = [];
+  let inProgressStroke = null;
+  let frozenSlowMoFrameCanvas = null;
+
   body.innerHTML = `
     <div class="saved-item-card" style="align-items:center;">
+      <div id="web-tele-toolbar" style="display:flex;flex-direction:column;gap:6px;width:100%;margin-bottom:8px;"></div>
       <video id="web-hl-video" playsinline muted style="display:none;"></video>
-      <canvas id="web-hl-canvas" width="540" height="720" style="width:100%;max-width:340px;height:auto;border-radius:18px;background:#0D1A14;display:block;margin:0 auto;"></canvas>
+      <canvas id="web-hl-canvas" width="540" height="720" style="width:100%;max-width:340px;height:auto;border-radius:18px;background:#0D1A14;display:block;margin:0 auto;touch-action:none;cursor:crosshair;"></canvas>
       <div id="web-hl-status" class="panel-caption" style="text-align:center;color:#F5B324;font-weight:700;margin-top:6px;">
-        Connecting camera viewfinder (automatic Turf Replay fallback if no camera)...
+        Draw telestrator routes on the viewfinder &amp; tap Record 10s or 15s!
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
-        <button type="button" id="btn-web-hl-cam" class="secondary-btn">📷 Use Rear Camera</button>
+        <button type="button" id="btn-web-hl-cam" class="secondary-btn">📷 Rear Cam</button>
         <button type="button" id="btn-web-hl-rec10" class="primary-btn">🔴 Record 10s</button>
         <button type="button" id="btn-web-hl-rec15" class="primary-btn">🔴 Record 15s</button>
+        <button type="button" id="btn-web-hl-png" class="secondary-btn">🖼 Save Still PNG</button>
         <button type="button" id="btn-web-hl-stop" class="ghost-dark-btn hidden">⏹ Stop</button>
       </div>
       <div id="web-hl-share-wrap" class="hidden" style="margin-top:8px;text-align:center;">
@@ -5805,12 +5960,101 @@ function openWebHighlightCamModal() {
     </div>
   `;
 
+  const teleBar = body.querySelector('#web-tele-toolbar');
+  const renderTeleToolbar = () => {
+    const tools = [
+      ['arrow', '↗ Route Arrow'],
+      ['circle', '◯ Spotlight'],
+      ['freehand', '✎ Freehand'],
+      ['off', '✋ Off'],
+    ];
+    teleBar.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+        ${tools
+          .map(
+            ([id, lbl]) =>
+              `<button type="button" data-tele-tool="${id}" class="${activeTool === id ? 'primary-btn' : 'secondary-btn'}" style="padding:5px 10px;font-size:0.78rem;">${lbl}</button>`
+          )
+          .join('')}
+        <button type="button" id="btn-tele-slowmo" class="${slowMoHalfSpeed ? 'primary-btn' : 'secondary-btn'}" style="padding:5px 10px;font-size:0.78rem;">
+          ${slowMoHalfSpeed ? '🐢 0.5× Slow-Mo: ON' : '▶ 1.0× Speed (Tap 0.5×)'}
+        </button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+        ${TELESTRATOR_COLORS.map(
+          (c) =>
+            `<button type="button" data-tele-col="${c.hex}" class="${activeColor === c.hex ? 'primary-btn' : 'secondary-btn'}" style="padding:5px 10px;font-size:0.78rem;border-left:5px solid ${c.hex};">${c.label}</button>`
+        ).join('')}
+        <button type="button" id="btn-tele-undo" class="ghost-dark-btn" style="padding:5px 10px;font-size:0.78rem;">↶ Undo</button>
+        <button type="button" id="btn-tele-clear" class="danger-text-btn" style="padding:5px 10px;font-size:0.78rem;">✕ Clear</button>
+      </div>
+    `;
+    teleBar.querySelectorAll('[data-tele-tool]').forEach((b) => {
+      b.addEventListener('click', () => {
+        activeTool = b.getAttribute('data-tele-tool') || 'arrow';
+        renderTeleToolbar();
+      });
+    });
+    teleBar.querySelectorAll('[data-tele-col]').forEach((b) => {
+      b.addEventListener('click', () => {
+        activeColor = b.getAttribute('data-tele-col') || '#FCC934';
+        if (activeTool === 'off') activeTool = 'arrow';
+        renderTeleToolbar();
+      });
+    });
+    teleBar.querySelector('#btn-tele-slowmo').addEventListener('click', () => {
+      slowMoHalfSpeed = !slowMoHalfSpeed;
+      renderTeleToolbar();
+    });
+    teleBar.querySelector('#btn-tele-undo').addEventListener('click', () => {
+      telestratorStrokes.pop();
+    });
+    teleBar.querySelector('#btn-tele-clear').addEventListener('click', () => {
+      telestratorStrokes.length = 0;
+      inProgressStroke = null;
+    });
+  };
+  renderTeleToolbar();
+
   const video = body.querySelector('#web-hl-video');
   const canvas = body.querySelector('#web-hl-canvas');
   const ctx = canvas.getContext('2d');
   const statusEl = body.querySelector('#web-hl-status');
   const stopBtn = body.querySelector('#web-hl-stop');
   const shareWrap = body.querySelector('#web-hl-share-wrap');
+
+  const toNorm = (ev) => {
+    const r = canvas.getBoundingClientRect();
+    return [
+      Math.max(0.01, Math.min(0.99, (ev.clientX - r.left) / r.width)),
+      Math.max(0.01, Math.min(0.99, (ev.clientY - r.top) / r.height)),
+    ];
+  };
+  canvas.addEventListener('pointerdown', (ev) => {
+    if (activeTool === 'off') return;
+    canvas.setPointerCapture?.(ev.pointerId);
+    inProgressStroke = { tool: activeTool, color: activeColor, points: [toNorm(ev)] };
+  });
+  canvas.addEventListener('pointermove', (ev) => {
+    if (!inProgressStroke) return;
+    const pt = toNorm(ev);
+    if (inProgressStroke.tool === 'circle') {
+      inProgressStroke.points[1] = pt;
+    } else {
+      const last = inProgressStroke.points[inProgressStroke.points.length - 1];
+      if (!last || Math.hypot(pt[0] - last[0], pt[1] - last[1]) >= 0.012) {
+        inProgressStroke.points.push(pt);
+      }
+    }
+  });
+  const endPointer = () => {
+    if (inProgressStroke && inProgressStroke.points.length >= 2) {
+      telestratorStrokes.push(inProgressStroke);
+    }
+    inProgressStroke = null;
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
 
   let mediaStream = null;
   let cameraReady = false;
@@ -5824,7 +6068,7 @@ function openWebHighlightCamModal() {
 
   const startCamera = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      statusEl.textContent = '🏟 Turf Replay Broadcast Mode ready — tap Record 10s or 15s!';
+      statusEl.textContent = '🏟 Turf Replay + Madden Telestrator ready — draw routes & tap Record!';
       return;
     }
     try {
@@ -5838,25 +6082,40 @@ function openWebHighlightCamModal() {
       video.srcObject = mediaStream;
       await video.play();
       cameraReady = true;
-      statusEl.textContent = '📷 Live Camera + Scorebug Ready — Tap Record 10s or 15s!';
+      statusEl.textContent = '📷 Live Camera + Madden Telestrator Ready — Draw routes & tap Record!';
     } catch {
       cameraReady = false;
-      statusEl.textContent = '🏟 Turf Replay Broadcast Mode ready (camera permission declined or unavailable).';
+      statusEl.textContent = '🏟 Turf Replay + Telestrator ready (camera permission declined or unavailable).';
     }
   };
 
   const renderLoop = () => {
-    frameTick += 1;
+    frameTick += slowMoHalfSpeed ? 0.5 : 1;
     if (cameraReady && video.readyState >= 2) {
-      const vw = video.videoWidth || 540;
-      const vh = video.videoHeight || 720;
-      const scale = Math.max(canvas.width / vw, canvas.height / vh);
-      const dw = vw * scale;
-      const dh = vh * scale;
-      ctx.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+      if (!slowMoHalfSpeed || Math.floor(frameTick * 2) % 2 === 0 || !frozenSlowMoFrameCanvas) {
+        if (!frozenSlowMoFrameCanvas) {
+          frozenSlowMoFrameCanvas = document.createElement('canvas');
+          frozenSlowMoFrameCanvas.width = canvas.width;
+          frozenSlowMoFrameCanvas.height = canvas.height;
+        }
+        const fctx = frozenSlowMoFrameCanvas.getContext('2d');
+        const vw = video.videoWidth || 540;
+        const vh = video.videoHeight || 720;
+        const scale = Math.max(canvas.width / vw, canvas.height / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        fctx.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+      }
+      ctx.drawImage(frozenSlowMoFrameCanvas, 0, 0);
     } else {
       drawWebAnimatedTurfBackdrop(ctx, canvas.width, canvas.height, frameTick);
     }
+
+    const allStrokes = inProgressStroke
+      ? [...telestratorStrokes, inProgressStroke]
+      : telestratorStrokes;
+    drawWebTelestratorStrokes(ctx, canvas.width, canvas.height, allStrokes);
+
     drawWebBurnedScorebug(
       ctx,
       canvas.width,
@@ -5867,6 +6126,7 @@ function openWebHighlightCamModal() {
       getPeriodShortLabel(game.period, game.totalPeriods),
       isRec
     );
+    drawWebFilmRoomBadge(ctx, canvas.width, slowMoHalfSpeed, allStrokes.length > 0);
     rafId = requestAnimationFrame(renderLoop);
   };
   rafId = requestAnimationFrame(renderLoop);
@@ -5881,7 +6141,7 @@ function openWebHighlightCamModal() {
     }
     shareWrap.classList.add('hidden');
     const canvasStream = canvas.captureStream(24);
-    if (mediaStream) {
+    if (mediaStream && !slowMoHalfSpeed) {
       mediaStream.getAudioTracks().forEach((at) => canvasStream.addTrack(at));
     }
     const mp4Supported = MediaRecorder.isTypeSupported?.('video/mp4');
@@ -5902,14 +6162,16 @@ function openWebHighlightCamModal() {
       stopBtn.classList.add('hidden');
       lastVideoBlob = new Blob(chunks, { type: mimeType });
       playToneSequence('whistle');
-      statusEl.textContent = `✓ Highlight Clip Ready (${Math.round(lastVideoBlob.size / 1024)} KB) — Tap Share / Download below!`;
+      const modeTag = slowMoHalfSpeed ? '0.5× Slow-Mo Clip' : 'Highlight Clip';
+      statusEl.textContent = `✓ ${modeTag} Ready (${Math.round(lastVideoBlob.size / 1024)} KB) — Tap Share / Download below!`;
       shareWrap.classList.remove('hidden');
     };
     isRec = true;
     stopBtn.classList.remove('hidden');
     mediaRecorder.start(250);
     let elapsed = 0;
-    statusEl.textContent = `🔴 RECORDING (0s / ${durationSec}s) — Scorebug Burn-In Active!`;
+    const modeLbl = slowMoHalfSpeed ? '0.5× SLOW-MO' : 'HD';
+    statusEl.textContent = `🔴 RECORDING ${modeLbl} (0s / ${durationSec}s) — Telestrator + Scorebug Active!`;
     recStopTimer = setInterval(() => {
       elapsed += 1;
       if (elapsed >= durationSec) {
@@ -5917,7 +6179,7 @@ function openWebHighlightCamModal() {
         recStopTimer = null;
         if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
       } else {
-        statusEl.textContent = `🔴 RECORDING (${elapsed}s / ${durationSec}s) — Scorebug Burn-In Active!`;
+        statusEl.textContent = `🔴 RECORDING ${modeLbl} (${elapsed}s / ${durationSec}s) — Telestrator + Scorebug Active!`;
       }
     }, 1000);
   };
@@ -5925,6 +6187,19 @@ function openWebHighlightCamModal() {
   body.querySelector('#btn-web-hl-cam').addEventListener('click', startCamera);
   body.querySelector('#btn-web-hl-rec10').addEventListener('click', () => beginRecording(10));
   body.querySelector('#btn-web-hl-rec15').addEventListener('click', () => beginRecording(15));
+  body.querySelector('#btn-web-hl-png').addEventListener('click', () => {
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'SidelineFamily-Telestrator.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }, 'image/png');
+  });
   stopBtn.addEventListener('click', () => {
     if (recStopTimer) {
       clearInterval(recStopTimer);
@@ -6118,8 +6393,8 @@ function openWebPaAndWatchModal() {
           ${webWatchSyncEnabled ? '✓ Watch 4 Live Sync: ON' : 'Enable Watch 4 Live Sync'}
         </button>
         <button type="button" id="btn-new-watch4-pin" class="secondary-btn">New PIN</button>
-        <a href="/downloads/SidelineFamily-PixelWatch4.apk?v=3.8" download="SidelineFamily-PixelWatch4.apk" class="primary-btn" style="text-decoration:none;">
-          ⬇ Download Watch 4 APK (v3.8)
+        <a href="/downloads/SidelineFamily-PixelWatch4.apk?v=3.9" download="SidelineFamily-PixelWatch4.apk" class="primary-btn" style="text-decoration:none;">
+          ⬇ Download Watch 4 APK (v3.9)
         </a>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">
@@ -6537,10 +6812,228 @@ function initWave2OverachieverSuite() {
   }
 }
 
+// ============================================================================
+// WAVE 4 PRO FLAGSHIP SUITE (v3.9.0 — WIN-PROB COACH, FOIL CARDS & LIVE CAST AUDIO)
+// ============================================================================
+function openWebWinProbCoachModal() {
+  cleanupActiveWebHighlightSession();
+  $('modal-toolbox')?.classList.add('hidden');
+  const lvl = getLevelById(game.levelId);
+  const body = openOverachieverModal(
+    '📈 Live Win-Probability & 4th-Down Analytics Coach',
+    `Calibrated for ${lvl.shortName} (${game.fieldLength}-Yd Field${lvl.noRunZones ? ' • 5-Yd Flag No-Run Zones' : ''}${isBayflWalkOff20PuntLevel(lvl.id) ? ' • BAYFL +20 Walk-Off Punt' : ''})`
+  );
+  if (!body) return;
+
+  const series = computeWebWinProbSeries(game);
+  const svgMarkup = renderWebWinProbSvg(game, series);
+  const windMph = Number(activeSidelineWeather?.windMph || 0);
+  const inNrz = !($('no-run-zone-badge')?.classList.contains('hidden'));
+  const adv = evaluateWebFourthDownCoach(game, lvl, windMph, inNrz);
+
+  const mkRow = (title, wpPct, isRec) => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:${isRec ? 'rgba(252,201,52,0.16)' : 'rgba(255,255,255,0.04)'};border:1.5px solid ${isRec ? '#FCC934' : 'rgba(255,255,255,0.1)'};">
+      <strong>${isRec ? '✓ ' : ''}${escapeXml(title)}</strong>
+      <span style="font-family:var(--font-mono);font-weight:800;color:${isRec ? '#FCC934' : '#56D4FF'};">${wpPct.toFixed(1)}% WP</span>
+    </div>
+  `;
+
+  body.innerHTML = `
+    <div class="saved-item-card">
+      ${svgMarkup}
+    </div>
+    <div class="saved-item-card">
+      <div style="font-size:1.05rem;font-weight:900;color:#FCC934;">
+        ★ OPTIMAL CALL: ${escapeXml(adv.recommendedAction)} (+${adv.edgePct.toFixed(1)}% Win Prob)
+      </div>
+      <div class="panel-caption" style="margin-top:4px;">${escapeXml(adv.rationale)}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+        ${mkRow(`1. GO FOR IT (${adv.goConversionPct.toFixed(0)}% conversion odds)`, adv.goWinProbPct, adv.recommendedAction.startsWith('GO'))}
+        ${mkRow(`2. ${adv.puntLabel}`, adv.puntWinProbPct, adv.recommendedAction.includes('PUNT'))}
+        ${
+          adv.fgAllowed
+            ? mkRow(`3. ${adv.fgLabel} (${adv.fgMakePct.toFixed(0)}% make odds)`, adv.fgWinProbPct, adv.recommendedAction.startsWith('FIELD GOAL'))
+            : `<div class="panel-caption">3. ${escapeXml(adv.fgLabel)} — Field goal kicks are disabled in ${escapeXml(lvl.shortName)}.</div>`
+        }
+      </div>
+    </div>
+  `;
+}
+
+function openWebTradingCardModal(initialPlayer = null) {
+  cleanupActiveWebHighlightSession();
+  $('modal-toolbox')?.classList.add('hidden');
+  const body = openOverachieverModal(
+    '✨ 3D Holographic Foil Athlete Trading Cards',
+    'Drag or move across the card to tilt the holographic prism foil, flip Front ↔ Back for official scouting stats, add a photo, or export a 1080×1520 Collector PNG!'
+  );
+  if (!body) return;
+
+  const rosterFallback = familyRoster[0]
+    ? {
+        name: familyRoster[0].name,
+        jersey: familyRoster[0].jersey || '1',
+        position: familyRoster[0].position || 'ATH',
+        side: familyRoster[0].defaultSide === 'away' ? 'away' : 'home',
+      }
+    : { name: 'Family MVP', jersey: '12', position: 'QB / WR', side: scoringTargetSide };
+
+  let current = initialPlayer ? { ...initialPlayer } : { ...rosterFallback };
+  let isBack = false;
+  let tiltX = 0.2;
+  let tiltY = -0.15;
+  let loadedPhotoImg = null;
+
+  const renderCardStudio = () => {
+    const lvl = getLevelById(game.levelId);
+    const cardStats = computeWebAthleteCardStats(game, savedGames, current, lvl.shortName);
+
+    const chipsHtml = familyRoster
+      .map(
+        (pl, idx) =>
+          `<button type="button" data-card-ridx="${idx}" class="${
+            pl.name === current.name && String(pl.jersey || '') === String(current.jersey || '')
+              ? 'primary-btn'
+              : 'secondary-btn'
+          }" style="padding:5px 10px;font-size:0.8rem;">${escapeXml(pl.jersey ? `${pl.name} #${pl.jersey}` : pl.name)}</button>`
+      )
+      .join('');
+
+    body.innerHTML = `
+      ${chipsHtml ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">${chipsHtml}</div>` : ''}
+      <div class="saved-item-card">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <input id="inp-fc-name" type="text" maxlength="28" value="${escapeXml(current.name)}" placeholder="Athlete Name" style="flex:1;min-width:130px;padding:7px 10px;border-radius:10px;" />
+          <input id="inp-fc-num" type="text" maxlength="4" value="${escapeXml(current.jersey)}" placeholder="#" style="width:62px;padding:7px 10px;border-radius:10px;" />
+          <input id="inp-fc-pos" type="text" maxlength="16" value="${escapeXml(current.position)}" placeholder="Pos" style="width:95px;padding:7px 10px;border-radius:10px;" />
+          <button type="button" id="btn-fc-side" class="secondary-btn">${current.side === 'away' ? escapeXml(game.awayName) : escapeXml(game.homeName)}</button>
+          <button type="button" id="btn-fc-apply" class="secondary-btn">↻ Apply</button>
+        </div>
+
+        <div style="perspective:900px;margin:12px auto 6px;display:flex;justify-content:center;">
+          <canvas id="web-foil-card-canvas" width="540" height="760" style="width:270px;height:380px;border-radius:20px;touch-action:none;cursor:grab;transition:transform 0.14s ease-out;box-shadow:0 18px 40px rgba(0,0,0,0.45);"></canvas>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
+          <button type="button" id="btn-fc-flip" class="secondary-btn">🔄 Flip ${isBack ? 'to Front' : 'to Back Stats'}</button>
+          <label class="secondary-btn" style="cursor:pointer;">
+            📷 Add Athlete Photo
+            <input id="inp-fc-photo" type="file" accept="image/*" style="display:none;" />
+          </label>
+          <button type="button" id="btn-fc-export" class="primary-btn">📤 Share 1080×1520 Foil PNG</button>
+        </div>
+      </div>
+    `;
+
+    const cv = body.querySelector('#web-foil-card-canvas');
+    const cctx = cv.getContext('2d');
+    const paintCard = () => {
+      drawWebCollectorFoilCard(cctx, cv.width, cv.height, cardStats, loadedPhotoImg, isBack, tiltX, tiltY);
+      cv.style.transform = `rotateY(${(tiltX * 10).toFixed(1)}deg) rotateX(${(-tiltY * 8).toFixed(1)}deg)`;
+    };
+    paintCard();
+
+    cv.addEventListener('pointermove', (ev) => {
+      const r = cv.getBoundingClientRect();
+      tiltX = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width - 0.5) * 2));
+      tiltY = Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height - 0.5) * 2));
+      paintCard();
+    });
+    cv.addEventListener('pointerleave', () => {
+      tiltX = 0.2;
+      tiltY = -0.15;
+      cv.style.transform = 'rotateY(0deg) rotateX(0deg)';
+      drawWebCollectorFoilCard(cctx, cv.width, cv.height, cardStats, loadedPhotoImg, isBack, tiltX, tiltY);
+    });
+
+    body.querySelectorAll('[data-card-ridx]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const pl = familyRoster[Number(b.getAttribute('data-card-ridx'))];
+        if (pl) {
+          current = {
+            name: pl.name,
+            jersey: pl.jersey || '1',
+            position: pl.position || 'ATH',
+            side: pl.defaultSide === 'away' ? 'away' : 'home',
+          };
+          renderCardStudio();
+        }
+      });
+    });
+
+    const syncInputs = () => {
+      current.name = body.querySelector('#inp-fc-name').value.trim() || 'Family MVP';
+      current.jersey = body.querySelector('#inp-fc-num').value.trim() || '1';
+      current.position = body.querySelector('#inp-fc-pos').value.trim() || 'ATH';
+    };
+    body.querySelector('#btn-fc-side').addEventListener('click', () => {
+      syncInputs();
+      current.side = current.side === 'away' ? 'home' : 'away';
+      renderCardStudio();
+    });
+    body.querySelector('#btn-fc-apply').addEventListener('click', () => {
+      syncInputs();
+      renderCardStudio();
+    });
+    body.querySelector('#btn-fc-flip').addEventListener('click', () => {
+      syncInputs();
+      isBack = !isBack;
+      renderCardStudio();
+    });
+    body.querySelector('#inp-fc-photo').addEventListener('change', (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          loadedPhotoImg = img;
+          renderCardStudio();
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+    body.querySelector('#btn-fc-export').addEventListener('click', () => {
+      syncInputs();
+      const latestStats = computeWebAthleteCardStats(game, savedGames, current, lvl.shortName);
+      playToneSequence('td');
+      exportWebTradingCardPng(latestStats, loadedPhotoImg, isBack);
+    });
+  };
+
+  renderCardStudio();
+}
+
+function initWave4ProSuite() {
+  $('btn-open-winprob-coach')?.addEventListener('click', openWebWinProbCoachModal);
+  $('btn-toolbox-winprob')?.addEventListener('click', openWebWinProbCoachModal);
+  $('btn-roster-tab-foil-cards')?.addEventListener('click', () => openWebTradingCardModal());
+  $('btn-toolbox-foil-cards')?.addEventListener('click', () => openWebTradingCardModal());
+  $('btn-toolbox-telestrator')?.addEventListener('click', () => {
+    $('modal-toolbox')?.classList.add('hidden');
+    openWebHighlightCamModal();
+  });
+
+  const liveAudioBtn = $('btn-bleacher-live-audio');
+  if (liveAudioBtn) {
+    liveAudioBtn.addEventListener('click', () => {
+      bleacherLiveAudioEnabled = !bleacherLiveAudioEnabled;
+      liveAudioBtn.setAttribute('aria-pressed', String(bleacherLiveAudioEnabled));
+      liveAudioBtn.textContent = bleacherLiveAudioEnabled ? '🔊 Live Audio: ON' : '🔇 Live Audio: OFF';
+      if (bleacherLiveAudioEnabled) {
+        playWebStadiumOrganCharge();
+        speakWebPaText(`Live stadium audio connected! ${buildScoreCalloutSpeech(game)}`);
+      }
+    });
+  }
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
 initOverachieverSuite();
 initWave2OverachieverSuite();
+initWave4ProSuite();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();

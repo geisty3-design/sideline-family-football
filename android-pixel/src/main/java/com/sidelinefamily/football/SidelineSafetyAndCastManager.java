@@ -346,8 +346,24 @@ public final class SidelineSafetyAndCastManager {
         return latestReactionSummary;
     }
 
+    private volatile String pendingCastCommentaryText = "";
+    private volatile String pendingCastStingerType = "";
+
     public void pushCastSnapshotAsync(GameState g) {
         if (!isBleacherCastEnabled() || g == null) return;
+        queuedOfflineGameJson = g.toJsonString();
+        flushQueuedCastIfNeeded();
+    }
+
+    public void pushCastCommentaryCalloutAsync(
+            GameState g, String commentaryText, String stingerType) {
+        if (!isBleacherCastEnabled() || g == null) return;
+        if (commentaryText != null && !commentaryText.trim().isEmpty()) {
+            pendingCastCommentaryText = commentaryText.trim();
+        }
+        if (stingerType != null && !stingerType.trim().isEmpty()) {
+            pendingCastStingerType = stingerType.trim();
+        }
         queuedOfflineGameJson = g.toJsonString();
         flushQueuedCastIfNeeded();
     }
@@ -356,6 +372,10 @@ public final class SidelineSafetyAndCastManager {
         if (!isBleacherCastEnabled() || castSyncInFlight) return;
         final String stateJson = queuedOfflineGameJson;
         if (stateJson == null || stateJson.isEmpty()) return;
+        final String commText = pendingCastCommentaryText;
+        final String stinger = pendingCastStingerType;
+        pendingCastCommentaryText = "";
+        pendingCastStingerType = "";
         queuedOfflineGameJson = null;
         castSyncInFlight = true;
 
@@ -371,6 +391,12 @@ public final class SidelineSafetyAndCastManager {
                     reqBody.put("roomCode", room);
                     reqBody.put("writeToken", token);
                     reqBody.put("gameState", new JSONObject(stateJson));
+                    if (commText != null && !commText.isEmpty()) {
+                        reqBody.put("commentaryText", commText);
+                    }
+                    if (stinger != null && !stinger.isEmpty()) {
+                        reqBody.put("stingerType", stinger);
+                    }
 
                     URL url = new URL(CLOUD_BASE_URL + "/api/bleacher-cast");
                     HttpURLConnection conn = (HttpURLConnection) url.openConnection();
@@ -414,6 +440,12 @@ public final class SidelineSafetyAndCastManager {
                     if (failed && queuedOfflineGameJson == null) {
                         // Keep latest state queued so next tick/play auto-resyncs when cell signal returns
                         queuedOfflineGameJson = stateJson;
+                        if (commText != null && !commText.isEmpty() && pendingCastCommentaryText.isEmpty()) {
+                            pendingCastCommentaryText = commText;
+                        }
+                        if (stinger != null && !stinger.isEmpty() && pendingCastStingerType.isEmpty()) {
+                            pendingCastStingerType = stinger;
+                        }
                         offlineQueued = true;
                     }
                     castSyncInFlight = false;

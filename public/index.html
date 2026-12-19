@@ -209,6 +209,7 @@
           <span id="bleacher-spectator-sub">Connected to live Pixel sideline feed! Send a cheer:</span>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button id="btn-bleacher-live-audio" type="button" class="inline-action-btn" aria-pressed="false" title="Hear live touchdowns, organ stingers &amp; booth commentary">🔇 Live Audio: OFF</button>
           <button type="button" class="inline-action-btn" data-bleacher-react="clap">👏 Clap</button>
           <button type="button" class="inline-action-btn" data-bleacher-react="fire">🔥 Big Play</button>
           <button type="button" class="inline-action-btn" data-bleacher-react="football">🏈 TD!</button>
@@ -495,8 +496,17 @@
           </div>
         </div>
 
-        <!-- Right Column: Visual Drive Chart, Box Score & Play-by-Play Feed -->
+        <!-- Right Column: Live Win-Prob & 4th-Down Coach, Visual Drive Chart, Box Score & Play-by-Play Feed -->
         <aside class="feed-stack">
+          <div id="win-prob-card" class="panel-card">
+            <div class="panel-header">
+              <h3 id="win-prob-card-title" class="panel-title">📈 Live Win Prob &amp; 4th-Down Coach</h3>
+              <button id="btn-open-winprob-coach" type="button" class="inline-action-btn">Coach AI</button>
+            </div>
+            <div id="win-prob-svg-wrap"></div>
+            <div id="fourth-down-advice-box" style="margin-top:8px;"></div>
+          </div>
+
           <div id="drive-chart-card" class="panel-card">
             <div class="panel-header">
               <h3 class="panel-title">📈 Visual Drive Chart</h3>
@@ -534,10 +544,13 @@
           <div>
             <h2 class="panel-heading-lg">Family Athletes &amp; Team Rosters</h2>
             <p class="panel-caption">
-              Add family players for 1-tap play attribution, pick from 12 official BAYFL Youth Member Clubs, or import live rosters across all 32 NFL franchises and 750+ NCAA D1–D3 programs.
+              Add family players for 1-tap play attribution, mint 3D Holographic Foil Trading Cards, pick from 12 official BAYFL Youth Member Clubs, or import live rosters across all 32 NFL franchises and 750+ NCAA D1–D3 programs.
             </p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-roster-tab-foil-cards" type="button" class="primary-btn">
+              <span>✨ Foil Trading Cards</span>
+            </button>
             <button id="btn-roster-tab-bayfl" type="button" class="secondary-btn">
               <span>🏈 BAYFL Clubs &amp; 2027</span>
             </button>
@@ -892,38 +905,38 @@
       <div class="pixel-install-grid">
         <div class="pixel-options-col">
           <div class="pixel-option-box">
-            <span class="pixel-badge">OPTION 1 • 100% NATIVE PIXEL PHONE APK (v3.8 • PRO-STUDIO CRESTS, VECTORS &amp; NEXT-GEN FIELD)</span>
+            <span class="pixel-badge">OPTION 1 • 100% NATIVE PIXEL PHONE APK (v3.9 • HOME WIDGET, TELESTRATOR, WIN-PROB &amp; FOIL CARDS)</span>
             <h3 class="pixel-opt-heading">Standalone Native Pixel Phone App (<code>SidelineFamily-Pixel.apk</code>)</h3>
             <p class="panel-caption">
-              100% native compiled Android 18 phone app — Pro-Studio Geometric Vector Icons, Broadcast Team Shield Crests &amp; Live NFL/NCAA Logos, Next-Gen Stats Turf (Hash Marks, Red Zone Glow &amp; Pass/Rush Trajectory Arcs), Kinetic <code>TOUCHDOWN!</code> Slash Takeover, Frosted In-App <code>UNDO</code> Snackbar, 120Hz Team-Color Morphing, Two-Way Live Sync with Pixel Watch 4, and GitHub OTA Auto-Updater.
+              100% native compiled Android 18 phone app — Pixel Launcher Live Scorebug Home-Screen Widget (+1-tap Pin &amp; +6 TD), Madden/Romo Coach's Telestrator &amp; <code>0.5×</code> Slow-Mo MP4 Replay, Next-Gen Win-Probability Curve &amp; Division-Aware 4th-Down Analytics Coach, 3D-Tiltable Holographic Foil Athlete Trading Cards, Live Sportscaster Audio Over Bleacher QR Cast, Broadcast Team Shield Crests, and GitHub OTA Auto-Updater.
             </p>
             <a
               id="link-download-pixel-apk"
-              href="/downloads/SidelineFamily-Pixel.apk?v=3.8"
+              href="/downloads/SidelineFamily-Pixel.apk?v=3.9"
               download="SidelineFamily-Pixel.apk"
               class="primary-btn pixel-download-link"
             >
-              Download SidelineFamily-Pixel.apk (v3.8 Pixel Phone)
+              Download SidelineFamily-Pixel.apk (v3.9 Pixel Phone)
             </a>
             <ol class="pixel-steps-list">
-              <li>Already installed <strong>v3.1+</strong> on your Pixel? Just open the app and tap the gold <strong>Update v3.8.0 ready to install</strong> banner!</li>
+              <li>Already installed <strong>v3.1+</strong> on your Pixel? Just open the app and tap the gold <strong>Update v3.9.0 ready to install</strong> banner!</li>
               <li>Or tap <strong>Download</strong> above once to install directly on your Pixel phone.</li>
             </ol>
           </div>
 
           <div class="pixel-option-box">
-            <span class="pixel-badge">OPTION 2 • 100% STANDALONE NATIVE GOOGLE PIXEL WATCH 4 WEAR OS APK (v3.8 • WIREFRAME AOD)</span>
+            <span class="pixel-badge">OPTION 2 • 100% STANDALONE NATIVE GOOGLE PIXEL WATCH 4 WEAR OS APK (v3.9 • WATCH-FACE PILL &amp; AOD)</span>
             <h3 class="pixel-opt-heading">Standalone Native Pixel Watch 4 App (<code>SidelineFamily-PixelWatch4.apk</code>)</h3>
             <p class="panel-caption">
-              True standalone Wear OS app built for the <strong>Pixel Watch 4</strong> circular Actua AMOLED dome display — Burn-In-Safe Wireframe Ambient Always-On Display (AOD) with 60s pixel orbit, Broadcast Team Shield Crests, 360° dual-clock chronograph bezel ring, Rotating Crown yardage &amp; page control, 120Hz Dynamic Team Coloring, eyes-free referee haptic countdowns, all 19 official rulebooks, and 6-digit PIN Two-Way Live Sync!
+              True standalone Wear OS app built for the <strong>Pixel Watch 4</strong> circular Actua AMOLED dome display — Watch-Face Live Ongoing Score Pill &amp; Quick Actions, Burn-In-Safe Wireframe Ambient Always-On Display (AOD) with 60s pixel orbit, Broadcast Team Shield Crests, 360° dual-clock chronograph bezel ring, Rotating Crown yardage &amp; page control, 120Hz Dynamic Team Coloring, eyes-free referee haptic countdowns, all 19 official rulebooks, and 6-digit PIN Two-Way Live Sync!
             </p>
             <a
               id="link-download-watch-apk"
-              href="/downloads/SidelineFamily-PixelWatch4.apk?v=3.8"
+              href="/downloads/SidelineFamily-PixelWatch4.apk?v=3.9"
               download="SidelineFamily-PixelWatch4.apk"
               class="primary-btn pixel-download-link"
             >
-              Download SidelineFamily-PixelWatch4.apk (v3.8 Pixel Watch 4)
+              Download SidelineFamily-PixelWatch4.apk (v3.9 Pixel Watch 4)
             </a>
             <ol class="pixel-steps-list">
               <li>Download <code>SidelineFamily-PixelWatch4.apk</code> onto your <strong>Pixel phone</strong> above, and install the free <strong>Wear Installer 2</strong> app from Google Play on your phone.</li>
@@ -1038,6 +1051,21 @@
             </button>
             <button id="btn-open-live-espn" type="button" class="secondary-btn" title="Auto-sync live ESPN NFL &amp; NCAA games every 20 seconds">
               📡 Live ESPN Sync
+            </button>
+          </div>
+        </div>
+
+        <div class="toolbox-category-card">
+          <h3 class="toolbox-category-title">4. Pro Flagship Studio (v3.9)</h3>
+          <div class="toolbox-actions-grid">
+            <button id="btn-toolbox-winprob" type="button" class="primary-btn" title="Live Win-Probability Curve &amp; Division-Aware 4th-Down Analytics Coach">
+              📈 Win-Prob &amp; 4th Down
+            </button>
+            <button id="btn-toolbox-foil-cards" type="button" class="primary-btn" title="3D-Tiltable Holographic Foil Athlete Trading Cards">
+              ✨ Foil Trading Cards
+            </button>
+            <button id="btn-toolbox-telestrator" type="button" class="secondary-btn" title="Madden/Romo Film-Room Telestrator &amp; 0.5× Slow-Mo Replay">
+              🎥 Telestrator &amp; 0.5×
             </button>
           </div>
         </div>

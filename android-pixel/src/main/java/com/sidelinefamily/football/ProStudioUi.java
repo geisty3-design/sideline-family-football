@@ -148,6 +148,98 @@ public final class ProStudioUi {
     }
 
     /**
+     * Draws a beveled broadcast team shield crest (with cached NFL/NCAA logo or monogram) onto any Canvas
+     * (used by Home-Screen Live Scorebug Widget and Holographic Foil Trading Cards).
+     */
+    public static void drawShieldCrestDirect(
+            Canvas canvas,
+            float left,
+            float top,
+            float size,
+            String teamName,
+            int rawColor,
+            String logoUrl,
+            boolean highlighted) {
+        if (canvas == null || size <= 4f) return;
+        int teamColor = 0xFF000000 | (rawColor & 0x00FFFFFF);
+        String safeUrl = logoUrl == null ? "" : logoUrl.trim();
+        if (!safeUrl.isEmpty() && LOGO_CACHE.get(safeUrl) == null) {
+            requestLogoAsync(safeUrl, null);
+        }
+
+        float pad = Math.max(1.5f, size * 0.05f);
+        float l = left + pad;
+        float t = top + pad;
+        float r = left + size - pad;
+        float b = top + size - pad;
+        float cx = (l + r) * 0.5f;
+
+        Path shield = new Path();
+        shield.moveTo(cx, t);
+        shield.lineTo(r, t + (b - t) * 0.14f);
+        shield.lineTo(r, t + (b - t) * 0.54f);
+        shield.quadTo(r, t + (b - t) * 0.80f, cx, b);
+        shield.quadTo(l, t + (b - t) * 0.80f, l, t + (b - t) * 0.54f);
+        shield.lineTo(l, t + (b - t) * 0.14f);
+        shield.close();
+
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int topLight = UiTheme.blendColors(teamColor, 0xFFFFFFFF, 0.24f);
+        int bottomDark = UiTheme.blendColors(teamColor, 0xFF070B10, 0.42f);
+        fill.setShader(new LinearGradient(
+                0f, t, 0f, b,
+                new int[] {topLight, teamColor, bottomDark},
+                new float[] {0f, 0.48f, 1f},
+                Shader.TileMode.CLAMP));
+        canvas.drawPath(shield, fill);
+
+        int save = canvas.save();
+        canvas.clipPath(shield);
+        Path sash = new Path();
+        sash.moveTo(l, t + (b - t) * 0.55f);
+        sash.lineTo(r, t + (b - t) * 0.18f);
+        sash.lineTo(r, t + (b - t) * 0.40f);
+        sash.lineTo(l, t + (b - t) * 0.77f);
+        sash.close();
+        Paint sashP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        sashP.setColor(0x24FFFFFF);
+        canvas.drawPath(sash, sashP);
+
+        Bitmap logoBmp = safeUrl.isEmpty() ? null : LOGO_CACHE.get(safeUrl);
+        float midY = top + size * 0.49f;
+        if (logoBmp != null && !logoBmp.isRecycled()) {
+            float rad = size * 0.34f;
+            Paint plate = new Paint(Paint.ANTI_ALIAS_FLAG);
+            plate.setColor(0x38FFFFFF);
+            canvas.drawCircle(cx, midY, rad * 1.02f, plate);
+            float box = rad * 1.72f;
+            float sc = Math.min(box / logoBmp.getWidth(), box / logoBmp.getHeight());
+            float dw = logoBmp.getWidth() * sc;
+            float dh = logoBmp.getHeight() * sc;
+            RectF dst = new RectF(cx - dw * 0.5f, midY - dh * 0.5f, cx + dw * 0.5f, midY + dh * 0.5f);
+            canvas.drawBitmap(logoBmp, null, dst, new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+        } else {
+            String mono = computeMonogram(teamName);
+            Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            tp.setTypeface(CONDENSED_BOLD);
+            tp.setTextAlign(Paint.Align.CENTER);
+            float ts = size * (mono.length() >= 3 ? 0.33f : 0.39f);
+            tp.setTextSize(ts);
+            boolean darkTxt = UiTheme.relativeLuminance(teamColor) > 0.58;
+            tp.setColor(darkTxt ? 0xFF0E151B : 0xFFFFFFFF);
+            Paint.FontMetrics fm = tp.getFontMetrics();
+            canvas.drawText(mono, cx, midY - (fm.ascent + fm.descent) * 0.5f, tp);
+        }
+        canvas.restoreToCount(save);
+
+        Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        rim.setStyle(Paint.Style.STROKE);
+        rim.setStrokeWidth(Math.max(1.5f, size * 0.048f));
+        rim.setColor(highlighted ? 0xFFFCC934 : 0xB8FFFFFF);
+        canvas.drawPath(shield, rim);
+    }
+
+    /**
      * Crisp 2dp monochromatic geometric vector icon Drawable drawn on a 24x24 logical grid.
      */
     public static final class VectorIconDrawable extends Drawable {

@@ -43,6 +43,10 @@ public final class LockScreenScorebugReceiver extends BroadcastReceiver {
         liveListener = listener;
     }
 
+    public static LiveActionListener getLiveActionListener() {
+        return liveListener;
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         if (context == null || intent == null) return;
@@ -76,6 +80,7 @@ public final class LockScreenScorebugReceiver extends BroadcastReceiver {
             }
             db.saveActiveDraft(g);
             publishOrUpdate(context, g, false, "");
+            SidelineHomeWidgetProvider.refreshAllWidgets(context, g);
             return;
         }
 
@@ -112,6 +117,7 @@ public final class LockScreenScorebugReceiver extends BroadcastReceiver {
                     g.homeScore));
             db.saveActiveDraft(g);
             publishOrUpdate(context, g, false, "");
+            SidelineHomeWidgetProvider.refreshAllWidgets(context, g);
         }
     }
 

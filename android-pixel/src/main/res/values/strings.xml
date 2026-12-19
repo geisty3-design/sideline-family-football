@@ -7,6 +7,7 @@
     <string name="shortcut_rosters_long">Pull NFL &amp; NCAA D1-D3 Rosters</string>
     <string name="shortcut_games_short">Saved Games</string>
     <string name="shortcut_games_long">Open Saved Family Games</string>
+    <string name="widget_scorebug_desc">Live ESPN-style football scorebug with team crests, game clock, down &amp; distance, and 1-tap +6 Touchdown buttons</string>
     <string name="asset_statements" translatable="false">[{
         \"relation\": [\"delegate_permission/common.handle_all_urls\"],
         \"target\": {

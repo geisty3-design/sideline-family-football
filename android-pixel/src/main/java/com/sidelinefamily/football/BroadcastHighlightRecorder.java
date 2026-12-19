@@ -8,6 +8,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -27,24 +28,53 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
+import android.view.ViewParent;
 import android.widget.FrameLayout;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Pillar 1 (v3.5.0): Native Pixel Camera2 + Hardware H.264 MediaCodec/MediaMuxer
- * "Broadcast Highlight Clip" Recorder.
+ * Native Pixel Camera2 + Hardware H.264 MediaCodec/MediaMuxer
+ * "Broadcast Highlight Clip & Madden/Romo Coach's Telestrator" Recorder (v3.9.0).
  *
- * Renders a live rear-camera viewfinder (with automatic animated Turf Replay fallback if camera
- * permission is declined) and burns the live ESPN/FOX-style Sideline Family Scorebug directly
- * onto every H.264 video frame so parents can text 10s/15s MP4 clips straight from the sideline.
+ * Features:
+ * - Live rear-camera viewfinder (with automatic animated Turf Replay fallback if camera declined)
+ * - Finger-drawn Coach's Film-Room Telestrator (Route Arrows, Spotlight Circles, Freehand Chalk)
+ *   in Madden Yellow, Pass Cyan, or Blitz Red burned directly onto every encoded H.264 MP4 frame
+ * - True 0.5x Slow-Motion Replay encoding (twin-frame 20fps H.264 cadence for 100% player compatibility)
+ * - 1-Tap Coach's Telestrator Still Breakdown PNG export
  */
 public final class BroadcastHighlightRecorder {
+
+    public static final int TOOL_OFF = 0;
+    public static final int TOOL_FREEHAND = 1;
+    public static final int TOOL_ARROW = 2;
+    public static final int TOOL_CIRCLE = 3;
+
+    public static final int COLOR_MADDEN_YELLOW = 0xFFFCC934;
+    public static final int COLOR_PASS_CYAN = 0xFF56D4FF;
+    public static final int COLOR_BLITZ_RED = 0xFFFF4D5E;
+
+    public static final class TelestratorStroke {
+        public final int tool;
+        public final int color;
+        public final List<float[]> points = new CopyOnWriteArrayList<>();
+
+        public TelestratorStroke(int tool, int color) {
+            this.tool = tool;
+            this.color = color;
+        }
+    }
 
     public interface RecordCallback {
         void onProgress(int elapsedSec, int targetSec);
@@ -61,7 +91,7 @@ public final class BroadcastHighlightRecorder {
     private static final int VIDEO_W = 720;
     private static final int VIDEO_H = 1280;
     private static final int FPS = 20;
-    private static final int BITRATE = 3_600_000;
+    private static final int BITRATE = 3_800_000;
 
     private final Context context;
     private final StateProvider stateProvider;
@@ -78,6 +108,11 @@ public final class BroadcastHighlightRecorder {
     private boolean cameraAvailable = false;
 
     private volatile boolean recording = false;
+    private volatile boolean slowMotionHalfSpeed = false;
+    private volatile int activeTool = TOOL_ARROW;
+    private volatile int activeColor = COLOR_MADDEN_YELLOW;
+    private final CopyOnWriteArrayList<TelestratorStroke> strokes = new CopyOnWriteArrayList<>();
+    private volatile TelestratorStroke inProgressStroke = null;
     private Thread encoderThread;
 
     public BroadcastHighlightRecorder(Context context, StateProvider stateProvider) {
@@ -95,6 +130,94 @@ public final class BroadcastHighlightRecorder {
 
     public boolean isRecording() {
         return recording;
+    }
+
+    public boolean isSlowMotionHalfSpeed() {
+        return slowMotionHalfSpeed;
+    }
+
+    public void setSlowMotionHalfSpeed(boolean enabled) {
+        this.slowMotionHalfSpeed = enabled;
+        if (liveOverlayView != null) liveOverlayView.invalidate();
+    }
+
+    public int getActiveTool() {
+        return activeTool;
+    }
+
+    public void setActiveTool(int tool) {
+        this.activeTool = tool;
+        if (liveOverlayView != null) liveOverlayView.invalidate();
+    }
+
+    public int getActiveColor() {
+        return activeColor;
+    }
+
+    public void setActiveColor(int color) {
+        this.activeColor = color;
+        if (liveOverlayView != null) liveOverlayView.invalidate();
+    }
+
+    public int getTelestratorStrokeCount() {
+        return strokes.size();
+    }
+
+    public void undoLastTelestratorStroke() {
+        if (!strokes.isEmpty()) {
+            strokes.remove(strokes.size() - 1);
+            if (liveOverlayView != null) liveOverlayView.invalidate();
+        }
+    }
+
+    public void clearTelestratorStrokes() {
+        strokes.clear();
+        inProgressStroke = null;
+        if (liveOverlayView != null) liveOverlayView.invalidate();
+    }
+
+    public File exportTelestratorStillPng() throws Exception {
+        File dir = new File(context.getCacheDir(), "shares");
+        if (!dir.exists()) dir.mkdirs();
+        File outFile = new File(dir, "SidelineFamily-Telestrator.png");
+        Bitmap camSnap = null;
+        if (cameraAvailable && textureView != null && textureView.isAvailable()) {
+            try {
+                camSnap = textureView.getBitmap(VIDEO_W, VIDEO_H);
+            } catch (Throwable ignored) {
+            }
+        }
+        Bitmap out = Bitmap.createBitmap(VIDEO_W, VIDEO_H, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        List<TelestratorStroke> snapshot = snapshotAllStrokes();
+        drawFullBroadcastFrameWithTelestrator(
+                c,
+                VIDEO_W,
+                VIDEO_H,
+                camSnap,
+                stateProvider.getLatestGameState(),
+                12,
+                40,
+                snapshot,
+                slowMotionHalfSpeed,
+                false);
+        if (camSnap != null && !camSnap.isRecycled()) {
+            camSnap.recycle();
+        }
+        try (FileOutputStream fos = new FileOutputStream(outFile)) {
+            out.compress(Bitmap.CompressFormat.PNG, 96, fos);
+        }
+        out.recycle();
+        return outFile;
+    }
+
+    private List<TelestratorStroke> snapshotAllStrokes() {
+        List<TelestratorStroke> list = new ArrayList<>(strokes);
+        TelestratorStroke cur = inProgressStroke;
+        if (cur != null && cur.points.size() >= 2) {
+            list.add(cur);
+        }
+        return list;
     }
 
     public View createViewfinderView(int heightPx) {
@@ -269,7 +392,10 @@ public final class BroadcastHighlightRecorder {
         try {
             File dir = new File(context.getCacheDir(), "shares");
             if (!dir.exists()) dir.mkdirs();
-            final File outFile = new File(dir, "SidelineFamily-Highlight.mp4");
+            final boolean isSlowMo = slowMotionHalfSpeed;
+            final File outFile = new File(
+                    dir,
+                    isSlowMo ? "SidelineFamily-SlowMo-Highlight.mp4" : "SidelineFamily-Highlight.mp4");
             if (outFile.exists()) outFile.delete();
 
             MediaFormat format =
@@ -290,54 +416,64 @@ public final class BroadcastHighlightRecorder {
                     outFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
             MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
 
-            int totalFrames = targetSec * FPS;
-            long frameIntervalMs = 1000L / FPS;
+            int totalCaptureFrames = targetSec * FPS;
+            int frameRepeats = isSlowMo ? 2 : 1;
+            long captureIntervalMs = 1000L / FPS;
             int lastReportedSec = -1;
+            long encodedSampleIdx = 0L;
 
-            for (int frameIdx = 0; frameIdx < totalFrames && recording; frameIdx++) {
+            for (int frameIdx = 0; frameIdx < totalCaptureFrames && recording; frameIdx++) {
                 long frameStart = System.currentTimeMillis();
                 final Bitmap camSnap = captureCurrentCameraBitmapSafely();
                 GameState g = stateProvider.getLatestGameState();
+                List<TelestratorStroke> currentStrokes = snapshotAllStrokes();
 
-                Canvas canvas = null;
-                try {
-                    if (Build.VERSION.SDK_INT >= 23) {
-                        canvas = inputSurface.lockHardwareCanvas();
-                    } else {
-                        canvas = inputSurface.lockCanvas(null);
-                    }
-                } catch (Throwable fallbackErr) {
+                for (int rep = 0; rep < frameRepeats && recording; rep++) {
+                    Canvas canvas = null;
                     try {
-                        canvas = inputSurface.lockCanvas(null);
-                    } catch (Throwable ignored) {
-                    }
-                }
-
-                if (canvas != null) {
-                    try {
-                        drawFullBroadcastFrame(
-                                canvas,
-                                VIDEO_W,
-                                VIDEO_H,
-                                camSnap,
-                                g,
-                                frameIdx,
-                                totalFrames);
-                    } finally {
+                        if (Build.VERSION.SDK_INT >= 23) {
+                            canvas = inputSurface.lockHardwareCanvas();
+                        } else {
+                            canvas = inputSurface.lockCanvas(null);
+                        }
+                    } catch (Throwable fallbackErr) {
                         try {
-                            inputSurface.unlockCanvasAndPost(canvas);
+                            canvas = inputSurface.lockCanvas(null);
                         } catch (Throwable ignored) {
                         }
                     }
+
+                    if (canvas != null) {
+                        try {
+                            drawFullBroadcastFrameWithTelestrator(
+                                    canvas,
+                                    VIDEO_W,
+                                    VIDEO_H,
+                                    camSnap,
+                                    g,
+                                    frameIdx,
+                                    totalCaptureFrames,
+                                    currentStrokes,
+                                    isSlowMo,
+                                    true);
+                        } finally {
+                            try {
+                                inputSurface.unlockCanvasAndPost(canvas);
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    }
+
+                    long[] muxState = drainEncoderWithFixedPts(
+                            encoder, muxer, bufferInfo, trackIndex, muxerStarted, encodedSampleIdx, false);
+                    trackIndex = (int) muxState[0];
+                    muxerStarted = muxState[1] == 1L;
+                    encodedSampleIdx = muxState[2];
                 }
+
                 if (camSnap != null && !camSnap.isRecycled()) {
                     camSnap.recycle();
                 }
-
-                // Drain encoded H.264 packets
-                int[] muxState = drainEncoder(encoder, muxer, bufferInfo, trackIndex, muxerStarted, false);
-                trackIndex = muxState[0];
-                muxerStarted = muxState[1] == 1;
 
                 final int elapsedSec = (frameIdx + 1) / FPS;
                 if (elapsedSec != lastReportedSec) {
@@ -352,7 +488,7 @@ public final class BroadcastHighlightRecorder {
                 }
 
                 long took = System.currentTimeMillis() - frameStart;
-                long sleepMs = frameIntervalMs - took;
+                long sleepMs = captureIntervalMs - took;
                 if (sleepMs > 2) {
                     try {
                         Thread.sleep(sleepMs);
@@ -362,10 +498,10 @@ public final class BroadcastHighlightRecorder {
                 }
             }
 
-            // Signal EOS and drain remaining H.264 packets
             encoder.signalEndOfInputStream();
-            int[] muxState = drainEncoder(encoder, muxer, bufferInfo, trackIndex, muxerStarted, true);
-            muxerStarted = muxState[1] == 1;
+            long[] muxState = drainEncoderWithFixedPts(
+                    encoder, muxer, bufferInfo, trackIndex, muxerStarted, encodedSampleIdx, true);
+            muxerStarted = muxState[1] == 1L;
 
             recording = false;
             try {
@@ -456,14 +592,16 @@ public final class BroadcastHighlightRecorder {
         return holder[0];
     }
 
-    private static int[] drainEncoder(
+    private static long[] drainEncoderWithFixedPts(
             MediaCodec encoder,
             MediaMuxer muxer,
             MediaCodec.BufferInfo info,
             int trackIdx,
             boolean started,
+            long sampleIdx,
             boolean endOfStream) {
         int spinCount = 0;
+        long frameDurationUs = 1_000_000L / FPS;
         while (spinCount < 45) {
             spinCount++;
             int outIdx = encoder.dequeueOutputBuffer(info, endOfStream ? 10_000L : 0L);
@@ -485,9 +623,8 @@ public final class BroadcastHighlightRecorder {
                     if (info.size != 0 && started) {
                         encodedData.position(info.offset);
                         encodedData.limit(info.offset + info.size);
-                        if (info.presentationTimeUs < 0) {
-                            info.presentationTimeUs = 0;
-                        }
+                        info.presentationTimeUs = sampleIdx * frameDurationUs;
+                        sampleIdx++;
                         muxer.writeSampleData(trackIdx, encodedData, info);
                     }
                 }
@@ -497,7 +634,7 @@ public final class BroadcastHighlightRecorder {
                 }
             }
         }
-        return new int[] {trackIdx, started ? 1 : 0};
+        return new long[] {trackIdx, started ? 1L : 0L, sampleIdx};
     }
 
     public static void drawFullBroadcastFrame(
@@ -508,6 +645,21 @@ public final class BroadcastHighlightRecorder {
             GameState g,
             int frameIdx,
             int totalFrames) {
+        drawFullBroadcastFrameWithTelestrator(
+                c, w, h, cameraFrame, g, frameIdx, totalFrames, null, false, true);
+    }
+
+    public static void drawFullBroadcastFrameWithTelestrator(
+            Canvas c,
+            int w,
+            int h,
+            Bitmap cameraFrame,
+            GameState g,
+            int frameIdx,
+            int totalFrames,
+            List<TelestratorStroke> telestratorStrokes,
+            boolean slowMoActive,
+            boolean showRecDot) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         if (cameraFrame != null && !cameraFrame.isRecycled()) {
             c.drawBitmap(
@@ -547,24 +699,140 @@ public final class BroadcastHighlightRecorder {
             }
         }
 
-        drawBurnedScorebugOverlay(c, w, h, g, true);
+        drawTelestratorLayer(c, w, h, telestratorStrokes);
+        drawBurnedScorebugOverlay(c, w, h, g, showRecDot, slowMoActive,
+                telestratorStrokes != null && !telestratorStrokes.isEmpty());
+    }
+
+    public static void drawTelestratorLayer(
+            Canvas c, int w, int h, List<TelestratorStroke> strokeList) {
+        if (c == null || strokeList == null || strokeList.isEmpty()) return;
+
+        Paint glowP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        glowP.setStyle(Paint.Style.STROKE);
+        glowP.setStrokeCap(Paint.Cap.ROUND);
+        glowP.setStrokeJoin(Paint.Join.ROUND);
+
+        Paint lineP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        lineP.setStyle(Paint.Style.STROKE);
+        lineP.setStrokeCap(Paint.Cap.ROUND);
+        lineP.setStrokeJoin(Paint.Join.ROUND);
+
+        float strokePx = Math.max(5f, w * 0.0125f);
+        glowP.setStrokeWidth(strokePx * 2.15f);
+        lineP.setStrokeWidth(strokePx);
+
+        for (TelestratorStroke st : strokeList) {
+            if (st == null || st.points.size() < 2) continue;
+            int col = 0xFF000000 | (st.color & 0x00FFFFFF);
+            glowP.setColor(0x58000000);
+            lineP.setColor(col);
+
+            if (st.tool == TOOL_CIRCLE) {
+                float[] p0 = st.points.get(0);
+                float[] p1 = st.points.get(st.points.size() - 1);
+                float x0 = p0[0] * w;
+                float y0 = p0[1] * h;
+                float x1 = p1[0] * w;
+                float y1 = p1[1] * h;
+                RectF oval = new RectF(
+                        Math.min(x0, x1), Math.min(y0, y1),
+                        Math.max(x0, x1), Math.max(y0, y1));
+                if (oval.width() < 18f) oval.inset(-14f, 0f);
+                if (oval.height() < 18f) oval.inset(0f, -14f);
+
+                Paint fillSpot = new Paint(Paint.ANTI_ALIAS_FLAG);
+                fillSpot.setStyle(Paint.Style.FILL);
+                fillSpot.setColor((0x24 << 24) | (col & 0x00FFFFFF));
+                c.drawOval(oval, fillSpot);
+                c.drawOval(oval, glowP);
+                c.drawOval(oval, lineP);
+            } else {
+                Path path = new Path();
+                float[] first = st.points.get(0);
+                path.moveTo(first[0] * w, first[1] * h);
+                for (int i = 1; i < st.points.size(); i++) {
+                    float[] pt = st.points.get(i);
+                    path.lineTo(pt[0] * w, pt[1] * h);
+                }
+                c.drawPath(path, glowP);
+                c.drawPath(path, lineP);
+
+                if (st.tool == TOOL_ARROW) {
+                    float[] end = st.points.get(st.points.size() - 1);
+                    int refIdx = Math.max(0, st.points.size() - 4);
+                    float[] prev = st.points.get(refIdx);
+                    float ex = end[0] * w;
+                    float ey = end[1] * h;
+                    float dx = ex - (prev[0] * w);
+                    float dy = ey - (prev[1] * h);
+                    double len = Math.hypot(dx, dy);
+                    if (len > 4.0) {
+                        double ang = Math.atan2(dy, dx);
+                        float headLen = strokePx * 3.4f;
+                        double wing = Math.toRadians(29.0);
+                        Path head = new Path();
+                        head.moveTo(
+                                (float) (ex - headLen * Math.cos(ang - wing)),
+                                (float) (ey - headLen * Math.sin(ang - wing)));
+                        head.lineTo(ex, ey);
+                        head.lineTo(
+                                (float) (ex - headLen * Math.cos(ang + wing)),
+                                (float) (ey - headLen * Math.sin(ang + wing)));
+                        c.drawPath(head, glowP);
+                        c.drawPath(head, lineP);
+                    }
+                }
+            }
+        }
     }
 
     public static void drawBurnedScorebugOverlay(
             Canvas c, int w, int h, GameState g, boolean showRecDot) {
+        drawBurnedScorebugOverlay(c, w, h, g, showRecDot, false, false);
+    }
+
+    public static void drawBurnedScorebugOverlay(
+            Canvas c,
+            int w,
+            int h,
+            GameState g,
+            boolean showRecDot,
+            boolean slowMoActive,
+            boolean telestratorActive) {
         if (g == null) return;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         // Top-left LIVE BROADCAST pill
         float pad = w * 0.04f;
         p.setColor(0xCC0A1219);
-        c.drawRoundRect(new RectF(pad, pad, pad + 260f, pad + 44f), 22f, 22f, p);
+        c.drawRoundRect(new RectF(pad, pad, pad + 264f, pad + 44f), 22f, 22f, p);
         p.setColor(showRecDot ? 0xFFFF4D5E : 0xFF4ADE80);
         c.drawCircle(pad + 22f, pad + 22f, 7f, p);
         p.setColor(Color.WHITE);
         p.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
         p.setTextSize(18f);
         c.drawText("SIDELINE FAMILY HD", pad + 38f, pad + 28f, p);
+
+        // Top-right Slow-Mo / Telestrator Film-Room Badge
+        if (slowMoActive || telestratorActive) {
+            String tag = slowMoActive && telestratorActive
+                    ? "0.5× SLOW-MO • TELESTRATOR"
+                    : (slowMoActive ? "0.5× SLOW-MO REPLAY" : "COACH TELESTRATOR");
+            p.setTextSize(16.5f);
+            float tw = p.measureText(tag) + 32f;
+            RectF badgeRect = new RectF(w - pad - tw, pad, w - pad, pad + 44f);
+            p.setColor(0xE6141E28);
+            c.drawRoundRect(badgeRect, 22f, 22f, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2f);
+            p.setColor(0xFFFCC934);
+            c.drawRoundRect(badgeRect, 22f, 22f, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setTextAlign(Paint.Align.CENTER);
+            c.drawText(tag, badgeRect.centerX(), pad + 28f, p);
+            p.setTextAlign(Paint.Align.LEFT);
+        }
 
         // Bottom ESPN/FOX Broadcast Lower-Third Scorebug
         float bugLeft = w * 0.04f;
@@ -594,18 +862,19 @@ public final class BroadcastHighlightRecorder {
         p.setColor(Color.WHITE);
         p.setTextSize(23f);
         p.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
-        String awayLabel = (("away".equals(g.possession) ? "🏈 " : "") + g.awayName)
+        String awayLabel = (("away".equals(g.possession) ? "● " : "") + g.awayName)
                 .toUpperCase(Locale.US);
         if (awayLabel.length() > 13) awayLabel = awayLabel.substring(0, 13);
         c.drawText(awayLabel, awayRect.left + 14f, awayRect.centerY() + 8f, p);
 
-        String homeLabel = (("home".equals(g.possession) ? "🏈 " : "") + g.homeName)
+        String homeLabel = (("home".equals(g.possession) ? "● " : "") + g.homeName)
                 .toUpperCase(Locale.US);
         if (homeLabel.length() > 13) homeLabel = homeLabel.substring(0, 13);
         c.drawText(homeLabel, homeRect.left + 14f, homeRect.centerY() + 8f, p);
 
         p.setTextAlign(Paint.Align.RIGHT);
         p.setTextSize(38f);
+        p.setFontFeatureSettings("tnum");
         c.drawText(String.valueOf(g.awayScore), awayRect.right - 14f, awayRect.centerY() + 13f, p);
         c.drawText(String.valueOf(g.homeScore), homeRect.right - 14f, homeRect.centerY() + 13f, p);
 
@@ -638,6 +907,53 @@ public final class BroadcastHighlightRecorder {
         }
 
         @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            if (activeTool == TOOL_OFF || getWidth() <= 0 || getHeight() <= 0) {
+                return super.onTouchEvent(event);
+            }
+            float nx = Math.max(0.01f, Math.min(0.99f, event.getX() / getWidth()));
+            float ny = Math.max(0.01f, Math.min(0.99f, event.getY() / getHeight()));
+            int action = event.getActionMasked();
+
+            if (action == MotionEvent.ACTION_DOWN) {
+                ViewParent parent = getParent();
+                if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
+                TelestratorStroke st = new TelestratorStroke(activeTool, activeColor);
+                st.points.add(new float[] {nx, ny});
+                inProgressStroke = st;
+                invalidate();
+                return true;
+            } else if (action == MotionEvent.ACTION_MOVE) {
+                TelestratorStroke st = inProgressStroke;
+                if (st != null) {
+                    if (st.tool == TOOL_CIRCLE) {
+                        if (st.points.size() == 1) {
+                            st.points.add(new float[] {nx, ny});
+                        } else {
+                            st.points.set(1, new float[] {nx, ny});
+                        }
+                    } else {
+                        float[] last = st.points.get(st.points.size() - 1);
+                        if (Math.hypot(nx - last[0], ny - last[1]) >= 0.012) {
+                            st.points.add(new float[] {nx, ny});
+                        }
+                    }
+                    invalidate();
+                }
+                return true;
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                TelestratorStroke st = inProgressStroke;
+                inProgressStroke = null;
+                if (st != null && st.points.size() >= 2) {
+                    strokes.add(st);
+                }
+                invalidate();
+                return true;
+            }
+            return super.onTouchEvent(event);
+        }
+
+        @Override
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             int w = getWidth();
@@ -649,16 +965,19 @@ public final class BroadcastHighlightRecorder {
                 Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
                 p.setColor(0xFFE2EBF3);
                 p.setTextAlign(Paint.Align.CENTER);
-                p.setTextSize(26f);
+                p.setTextSize(24f);
                 p.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
                 canvas.drawText(
                         hasCameraPermission()
                                 ? "Initializing Pixel Camera Viewfinder..."
-                                : "🏟 Turf Replay Mode (Grant Camera for Live Video)",
+                                : "Turf Replay + Telestrator Ready (Draw Routes on Screen!)",
                         w * 0.5f,
-                        h * 0.36f,
+                        h * 0.34f,
                         p);
             }
+
+            List<TelestratorStroke> allStrokes = snapshotAllStrokes();
+            drawTelestratorLayer(canvas, w, h, allStrokes);
 
             canvas.save();
             float scale = (float) w / VIDEO_W;
@@ -668,7 +987,9 @@ public final class BroadcastHighlightRecorder {
                     VIDEO_W,
                     (int) (h / Math.max(0.2f, scale)),
                     g,
-                    recording);
+                    recording,
+                    slowMotionHalfSpeed,
+                    !allStrokes.isEmpty());
             canvas.restore();
         }
     }

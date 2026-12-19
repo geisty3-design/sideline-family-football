@@ -723,7 +723,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
-    sendJson(res, 200, { status: 'ok', version: '3.8.0', timestamp: new Date().toISOString() });
+    sendJson(res, 200, { status: 'ok', version: '3.9.0', timestamp: new Date().toISOString() });
     return;
   }
 
@@ -846,6 +846,7 @@ const server = http.createServer(async (req, res) => {
           updatedAt: room.updatedAt,
           gameState: room.gameState,
           reactions: room.reactions,
+          commentary: room.commentary || null,
         })
       );
       return;
@@ -881,12 +882,30 @@ const server = http.createServer(async (req, res) => {
           total: 0,
           recent: [],
         };
+        const rawCommText = String(body.commentaryText || '')
+          .trim()
+          .slice(0, 240);
+        const rawStinger = String(body.stingerType || '').trim();
+        const allowedStingers = new Set(['td', 'charge', 'bell', 'whistle']);
+        const cleanStinger = allowedStingers.has(rawStinger) ? rawStinger : '';
+
+        let commentary = existing?.commentary || null;
+        if (rawCommText || cleanStinger) {
+          commentary = {
+            seq: (existing?.commentary?.seq || 0) + 1,
+            text: rawCommText,
+            stinger: cleanStinger,
+            at: Date.now(),
+          };
+        }
+
         const updatedAt = Date.now();
         bleacherCastRooms.set(code, {
           writeToken: token,
           updatedAt,
           gameState,
           reactions,
+          commentary,
         });
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
@@ -900,6 +919,7 @@ const server = http.createServer(async (req, res) => {
             updatedAt,
             shareUrl: `https://sideline-family.cloud.run/?cast=${code}`,
             reactions,
+            commentary,
           })
         );
       } catch (err) {
