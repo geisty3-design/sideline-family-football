@@ -29,11 +29,13 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import com.sidelinefamily.football.BayflLeagueManager;
+import com.sidelinefamily.football.EspnRosterClient;
 import com.sidelinefamily.football.FootballRulesEngine;
 import com.sidelinefamily.football.GameState;
 import com.sidelinefamily.football.ProStudioUi;
 import com.sidelinefamily.football.UiTheme;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
@@ -50,7 +52,7 @@ import java.util.Locale;
  * - Pixel Watch 4 Rotating Crown support (cycles faces on Face 1, dials ±1 yd on Chains, or scrolls)
  * - Eyes-free Referee Haptic Countdowns (10s, 5s..1s, 0s horn, 2:00 Warning, Touchdown chime)
  * - Live Two-Way 6-Digit PIN Sync with Pixel Phone & Cloud Run + 100% Offline Watch Storage
- * - All 19 Official Rulebooks (7 BAYFL Youth Divisions + 12 National Rulebooks) & 12 BAYFL Clubs
+ * - All 19 Official Rulebooks + Face 6 Live NFL & NCAA Wrist Score Ticker
  */
 public final class WatchMainActivity extends Activity {
 
@@ -59,7 +61,8 @@ public final class WatchMainActivity extends Activity {
     private static final int PAGE_CHAINS = 2;
     private static final int PAGE_SUBS_MPR = 3;
     private static final int PAGE_SYNC = 4;
-    private static final int TOTAL_PAGES = 5;
+    private static final int PAGE_LIVE_SCORES = 5;
+    private static final int TOTAL_PAGES = 6;
     private static final int REQ_WATCH_NOTIF = 501;
 
     private static final long AOD_INACTIVITY_MS = 22000L;
@@ -70,6 +73,11 @@ public final class WatchMainActivity extends Activity {
     private WatchSoundAndHaptics haptics;
     private GameState game;
     private UiTheme theme;
+
+    private final EspnRosterClient watchEspnClient = new EspnRosterClient();
+    private final List<EspnRosterClient.LiveScoreboardGame> watchLiveGames = new ArrayList<>();
+    private String watchLiveLeagueFilter = "all";
+    private boolean watchLiveLoading = false;
 
     private String highlightedSide = "away";
     private int activePage = PAGE_SCOREBUG;
@@ -628,6 +636,8 @@ public final class WatchMainActivity extends Activity {
                 pageHost.addView(buildSubsAndMprFace());
             } else if (activePage == PAGE_SYNC) {
                 pageHost.addView(buildSyncAndRulesFace());
+            } else if (activePage == PAGE_LIVE_SCORES) {
+                pageHost.addView(buildLiveNflNcaaTickerFace());
             } else {
                 pageHost.addView(buildMainScorebugFace());
             }
@@ -2550,6 +2560,202 @@ public final class WatchMainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         dlg.setContentView(root);
         dlg.show();
+    }
+
+    // =========================================================================
+    // FACE 6: LIVE NFL & NCAA TOP-25 WRIST SCORE TICKER + 1-TAP WATCH MIRROR
+    // =========================================================================
+    private void refreshWatchLiveScores() {
+        if (watchLiveLoading) return;
+        watchLiveLoading = true;
+        watchEspnClient.fetchLiveScoreboard("all", new EspnRosterClient.LiveScoreboardCallback() {
+            @Override
+            public void onSuccess(List<EspnRosterClient.LiveScoreboardGame> games) {
+                watchLiveLoading = false;
+                watchLiveGames.clear();
+                if (games != null) watchLiveGames.addAll(games);
+                if (activePage == PAGE_LIVE_SCORES && !isFinishing()) {
+                    renderCurrentFace();
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                watchLiveLoading = false;
+                if (activePage == PAGE_LIVE_SCORES && !isFinishing()) {
+                    renderCurrentFace();
+                }
+            }
+        });
+    }
+
+    private View buildLiveNflNcaaTickerFace() {
+        if (watchLiveGames.isEmpty() && !watchLiveLoading) {
+            refreshWatchLiveScores();
+        }
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        TextView hdr = makeWatchText("LIVE NFL & NCAA", 10.5f, GOLD_BG, true);
+        ProStudioUi.applyMicroLabel(hdr);
+        hdr.setGravity(Gravity.CENTER);
+        col.addView(hdr);
+        col.addView(spaceV(5));
+
+        LinearLayout filterRow = new LinearLayout(this);
+        filterRow.setOrientation(LinearLayout.HORIZONTAL);
+        filterRow.setGravity(Gravity.CENTER);
+
+        String[][] filters = {
+            {"all", "ALL"},
+            {"nfl", "NFL"},
+            {"college-football", "NCAA"}
+        };
+        for (int i = 0; i < filters.length; i++) {
+            final String fKey = filters[i][0];
+            boolean sel = fKey.equals(watchLiveLeagueFilter);
+            if (i > 0) filterRow.addView(spaceH(4));
+            filterRow.addView(makeWatchPill(
+                    filters[i][1],
+                    sel ? GOLD_BG : 0xCC1B2430,
+                    sel ? GOLD_FG : Color.WHITE,
+                    10f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            watchLiveLeagueFilter = fKey;
+                            renderCurrentFace();
+                        }
+                    }));
+        }
+        filterRow.addView(spaceH(4));
+        filterRow.addView(makeWatchPill("↻", 0xCC1B2430, GOLD_BG, 10.5f, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                haptics.buttonClick();
+                refreshWatchLiveScores();
+                renderCurrentFace();
+            }
+        }));
+        col.addView(filterRow);
+        col.addView(spaceV(6));
+
+        List<EspnRosterClient.LiveScoreboardGame> matching = new ArrayList<>();
+        for (EspnRosterClient.LiveScoreboardGame g : watchLiveGames) {
+            if (!"all".equals(watchLiveLeagueFilter) && !watchLiveLeagueFilter.equals(g.league)) {
+                continue;
+            }
+            matching.add(g);
+        }
+
+        if (matching.isEmpty()) {
+            col.addView(makeWatchText(
+                    watchLiveLoading ? "Loading live scores..." : "No live games in filter",
+                    11f, 0xFFB0BEC5, false));
+            return wrapInCircularScroll(col);
+        }
+
+        int limit = Math.min(24, matching.size());
+        for (int i = 0; i < limit; i++) {
+            final EspnRosterClient.LiveScoreboardGame g = matching.get(i);
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            card.setPadding(dp(10), dp(7), dp(10), dp(7));
+            card.setBackground(UiTheme.roundedShape(
+                    this,
+                    g.isRedZone ? 0x38FF3B4E : 0xCC121A24,
+                    16f,
+                    g.isRedZone ? 0xCCFF3B4E : 0x33FFFFFF,
+                    1f));
+
+            String topTag = (g.isRedZone ? "RED ZONE • " : "")
+                    + (g.statusDetail.isEmpty() ? g.league.toUpperCase(Locale.US) : g.statusDetail);
+            TextView stTv = makeWatchText(topTag, 9.2f, g.isRedZone ? 0xFFFF6E7F : GOLD_BG, true);
+            ProStudioUi.applyMicroLabel(stTv);
+            card.addView(stTv);
+            card.addView(spaceV(3));
+
+            LinearLayout scRow = new LinearLayout(this);
+            scRow.setOrientation(LinearLayout.HORIZONTAL);
+            scRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            ProStudioUi.TeamCrestView cAway = new ProStudioUi.TeamCrestView(this);
+            cAway.bindTeam(g.awayAbbrev, parseWatchHex(g.awayColorHex, 0xFFC44D21), g.awayLogoUrl, false);
+            LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(dp(20), dp(20));
+            aLp.rightMargin = dp(5);
+            scRow.addView(cAway, aLp);
+
+            String lineTxt = "pre".equals(g.state)
+                    ? (g.awayAbbrev + " @ " + g.homeAbbrev)
+                    : (g.awayAbbrev + " " + g.awayScore + " – " + g.homeScore + " " + g.homeAbbrev);
+            TextView scTv = makeWatchText(lineTxt, 14f, Color.WHITE, true);
+            ProStudioUi.applyTabularDisplay(scTv, 0.02f);
+            scRow.addView(scTv);
+
+            ProStudioUi.TeamCrestView cHome = new ProStudioUi.TeamCrestView(this);
+            cHome.bindTeam(g.homeAbbrev, parseWatchHex(g.homeColorHex, 0xFF1B5E3A), g.homeLogoUrl, false);
+            LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(dp(20), dp(20));
+            hLp.leftMargin = dp(5);
+            scRow.addView(cHome, hLp);
+
+            card.addView(scRow);
+
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    pushWatchUndo();
+                    gameClockRunning = false;
+                    playClockRunning = false;
+                    clockHandler.removeCallbacks(gameClockTick);
+                    clockHandler.removeCallbacks(playClockTick);
+                    game.levelId = g.ruleLevelId;
+                    resetPlayClockForLevel(FootballRulesEngine.getLevelById(game.levelId));
+                    game.title = g.shortTitle;
+                    game.awayName = g.awayName;
+                    game.awayColorHex = g.awayColorHex;
+                    game.awayLogoUrl = g.awayLogoUrl;
+                    game.awayScore = g.awayScore;
+                    game.homeName = g.homeName;
+                    game.homeColorHex = g.homeColorHex;
+                    game.homeLogoUrl = g.homeLogoUrl;
+                    game.homeScore = g.homeScore;
+                    game.period = Math.max(1, g.period);
+                    game.clockSeconds = g.clockSeconds > 0 ? g.clockSeconds : 900;
+                    game.possession = g.possessionSide;
+                    game.down = g.down;
+                    game.yardsToGo = g.yardsToGo;
+                    game.ballOn = g.ballOn100;
+                    highlightedSide = g.possessionSide;
+                    persistAndSync();
+                    haptics.touchdownCelebration();
+                    activePage = PAGE_SCOREBUG;
+                    toast("Mirrored " + g.awayAbbrev + " @ " + g.homeAbbrev);
+                    renderCurrentFace();
+                }
+            });
+
+            col.addView(card, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            col.addView(spaceV(5));
+        }
+
+        return wrapInCircularScroll(col);
+    }
+
+    private static int parseWatchHex(String raw, int fallback) {
+        if (raw == null) return fallback;
+        String c = raw.replace("#", "").trim();
+        if (c.length() == 6) {
+            try {
+                return Color.parseColor("#" + c);
+            } catch (Exception ignored) {
+            }
+        }
+        return fallback;
     }
 
     private View spaceV(int dpVal) {

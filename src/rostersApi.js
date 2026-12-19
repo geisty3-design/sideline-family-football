@@ -23,7 +23,20 @@ function inferUnitFromPosition(pos) {
   return 'Roster';
 }
 
-function parseBrowserRosterJson(data) {
+function resolveHeadshotUrl(item, league = 'nfl', id = '') {
+  const direct =
+    typeof item?.headshot === 'string'
+      ? item.headshot
+      : item?.headshot?.href || '';
+  if (direct) return String(direct);
+  if (/^[0-9]+$/.test(String(id || ''))) {
+    const sportPath = league === 'college-football' ? 'college-football' : 'nfl';
+    return `https://a.espncdn.com/i/headshots/${sportPath}/players/full/${id}.png`;
+  }
+  return '';
+}
+
+function parseBrowserRosterJson(data, league = 'nfl') {
   const rawAthletes = data?.athletes || data?.team?.athletes || [];
   const players = [];
   const seen = new Set();
@@ -59,6 +72,7 @@ function parseBrowserRosterJson(data) {
       position: String(pos).toUpperCase().slice(0, 10),
       unit,
       year: String(year),
+      headshot: resolveHeadshotUrl(item, league, id),
     });
   };
 
@@ -195,7 +209,7 @@ export async function fetchTeamRoster(team) {
     league: team.league,
     teamId: team.id,
     teamName: team.displayName,
-    players: parseBrowserRosterJson(data),
+    players: parseBrowserRosterJson(data, team.league),
     sourceNote: 'Official Active Roster',
   };
   clientRosterCache.set(key, payload);

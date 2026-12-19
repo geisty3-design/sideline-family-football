@@ -113,6 +113,15 @@ import {
   saveWebCombineRecord,
   saveWebFormations,
 } from './wave6Suite.js';
+import {
+  buildHeadshotAvatarHtml,
+  getYouthPortraitDataUrl,
+  initWave7LiveHub,
+  openFamilyBleacherPickemModal,
+  promptYouthPortraitPicker,
+  renderTopPerformersStripHtml,
+  resolvePlayerHeadshot,
+} from './wave7LiveHub.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -439,13 +448,18 @@ function triggerWebTouchdownSlashBanner(teamName, teamColor, logoUrl, points = 6
   if (!banner) return;
   const safeColor = sanitizeHexColor(teamColor, '#C44D21');
   banner.style.setProperty('--td-banner-color', safeColor);
+  const activeTag = selectedPlayerTag || $('input-quick-player')?.value?.trim() || '';
+  const scorerHeadshot = activeTag ? resolvePlayerHeadshot(activeTag, loadedGameRosters) : '';
   const crestSlot = $('td-banner-crest');
   if (crestSlot) {
-    crestSlot.innerHTML = buildTeamCrestHtml(teamName, safeColor, logoUrl, 44, true);
+    crestSlot.innerHTML = scorerHeadshot
+      ? buildHeadshotAvatarHtml(activeTag, scorerHeadshot, '#FCC934', 46)
+      : buildTeamCrestHtml(teamName, safeColor, logoUrl, 44, true);
   }
   const sub = $('td-banner-sub');
   if (sub) {
-    sub.textContent = `${String(teamName || 'SIDELINE').toUpperCase()}  •  +${points} PTS`;
+    const who = activeTag ? ` • ${activeTag.toUpperCase()}` : '';
+    sub.textContent = `${String(teamName || 'SIDELINE').toUpperCase()}${who}  •  +${points} PTS`;
   }
   banner.classList.remove('hidden');
   if (tdSlashHideTimer) clearTimeout(tdSlashHideTimer);
@@ -2748,7 +2762,14 @@ function renderActiveLoadedTeamRoster() {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = `player-chip ${selectedPlayerTag === tag ? 'selected' : ''}`;
-    chip.textContent = pl.jersey ? `#${pl.jersey} ${pl.name} (${pl.position})` : `${pl.name} (${pl.position})`;
+    chip.style.display = 'inline-flex';
+    chip.style.alignItems = 'center';
+    chip.style.gap = '6px';
+    const sideHex = scoringTargetSide === 'home' ? game.homeColor : game.awayColor;
+    const labelTxt = pl.jersey ? `#${pl.jersey} ${pl.name} (${pl.position})` : `${pl.name} (${pl.position})`;
+    chip.innerHTML = pl.headshot
+      ? `${buildHeadshotAvatarHtml(pl.name, pl.headshot, sideHex, 22, pl.jersey ? `#${pl.jersey}` : '')}<span>${escapeXml(labelTxt)}</span>`
+      : `<span>${escapeXml(labelTxt)}</span>`;
     chip.addEventListener('click', () => {
       if (selectedPlayerTag === tag) {
         selectedPlayerTag = '';
@@ -3114,6 +3135,11 @@ function renderBoxScoreAndFeed() {
     makeRow(game.awayName, game.awayColor, game.awayLogoUrl || '', game.awayPeriodScores, game.awayScore) +
     makeRow(game.homeName, game.homeColor, game.homeLogoUrl || '', game.homePeriodScores, game.homeScore);
 
+  const perfHost = $('top-performers-strip-host');
+  if (perfHost) {
+    perfHost.innerHTML = renderTopPerformersStripHtml(game, loadedGameRosters);
+  }
+
   $('play-count-label').textContent = String(game.plays.length);
 
   const list = $('play-log-list');
@@ -3127,13 +3153,21 @@ function renderBoxScoreAndFeed() {
     const li = document.createElement('li');
     li.className = 'play-item';
     const ptsText = p.points > 0 ? ` (+${p.points})` : '';
+    const pAccent = p.side === 'home' ? game.homeColor : game.awayColor;
+    const pHeadshot = p.player ? resolvePlayerHeadshot(p.player, loadedGameRosters) : '';
+    const avatarHtml = p.player
+      ? buildHeadshotAvatarHtml(p.player, pHeadshot, pAccent, 28)
+      : '';
     const playerHtml = p.player
       ? `<span class="play-player-badge">${escapeXml(p.player)}</span>`
       : '';
     li.innerHTML = `
-      <div class="play-item-left">
-        <span class="play-meta">${escapeXml(p.periodLabel || '')} • ${escapeXml(p.time || '')}</span>
-        <span class="play-headline">${escapeXml(p.teamName || '')}: ${escapeXml(p.label || '')}${ptsText}${playerHtml}</span>
+      <div class="play-item-left" style="display:flex;align-items:center;gap:9px;">
+        ${avatarHtml}
+        <div style="display:flex;flex-direction:column;">
+          <span class="play-meta">${escapeXml(p.periodLabel || '')} • ${escapeXml(p.time || '')}</span>
+          <span class="play-headline">${escapeXml(p.teamName || '')}: ${escapeXml(p.label || '')}${ptsText}${playerHtml}</span>
+        </div>
       </div>
       <span class="play-running-score">${p.awayScore} – ${p.homeScore}</span>
     `;
@@ -3157,20 +3191,26 @@ function renderRosterView() {
       .filter((pl) => pl.player === tagLabel)
       .reduce((sum, pl) => sum + (Number(pl.points) || 0), 0);
     const activeHighlights = game.plays.filter((pl) => pl.player === tagLabel).length;
+    const portraitUrl = getYouthPortraitDataUrl(tagLabel);
+    const sideAccent = player.defaultSide === 'away' ? game.awayColor : game.homeColor;
 
     const card = document.createElement('div');
     card.className = 'photo-athlete-card';
     card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-        <div>
-          <span class="photo-hero-kicker">${escapeXml(player.position)} • ${player.defaultSide === 'away' ? 'AWAY' : 'HOME'}</span>
-          <h3 style="margin:0;font-family:var(--font-display);font-size:1.55rem;text-transform:uppercase;">${escapeXml(player.name)}</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          ${buildHeadshotAvatarHtml(player.name, portraitUrl, sideAccent, 46, player.jersey ? `#${player.jersey}` : '')}
+          <div style="min-width:0;">
+            <span class="photo-hero-kicker">${escapeXml(player.position)} • ${player.defaultSide === 'away' ? 'AWAY' : 'HOME'}</span>
+            <h3 style="margin:0;font-family:var(--font-display);font-size:1.45rem;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeXml(player.name)}</h3>
+          </div>
         </div>
         <span class="photo-jersey-num">${player.jersey ? `#${escapeXml(player.jersey)}` : 'ATH'}</span>
       </div>
       <div style="font-family:var(--font-mono);font-size:0.74rem;opacity:0.86;">${activePts} PTS • ${activeHighlights} PLAYS</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="photo-glass-btn photo-glass-btn--gold btn-open-foil-card">Foil Card</button>
+        <button type="button" class="photo-glass-btn btn-set-portrait">Portrait</button>
         <button type="button" class="photo-glass-btn btn-tag-now">Tag</button>
         <button type="button" class="photo-glass-btn btn-remove-player" style="margin-left:auto;">✕</button>
       </div>
@@ -3183,6 +3223,10 @@ function renderRosterView() {
         position: player.position,
         side: player.defaultSide === 'away' ? 'away' : 'home',
       });
+    });
+
+    card.querySelector('.btn-set-portrait').addEventListener('click', () => {
+      promptYouthPortraitPicker(tagLabel, () => renderAll());
     });
 
     card.querySelector('.btn-tag-now').addEventListener('click', () => {
@@ -3439,9 +3483,9 @@ function renderAll() {
 // --- View Switching ---
 function switchActiveView(viewName) {
   activeViewName = viewName;
-  for (const name of ['scoreboard', 'roster', 'games', 'rules']) {
-    $(`view-${name}`).classList.toggle('hidden', name !== viewName);
-    $(`tab-btn-${name}`).classList.toggle('active', name === viewName);
+  for (const name of ['scoreboard', 'live', 'roster', 'games', 'rules']) {
+    $(`view-${name}`)?.classList.toggle('hidden', name !== viewName);
+    $(`tab-btn-${name}`)?.classList.toggle('active', name === viewName);
   }
   updateAndroid18LivePill();
 }
@@ -4603,10 +4647,12 @@ function attachLiveEspnWebGame(eg) {
   liveEspnLeague = eg.league;
   liveEspnMatchLabel = `${eg.awayAbbrev} @ ${eg.homeAbbrev}`;
   lastSyncedEspnPlayId = '';
+  if (eg.awayLogo) game.awayLogoUrl = eg.awayLogo;
+  if (eg.homeLogo) game.homeLogoUrl = eg.homeLogo;
   applyLiveEspnWebSnapshot(eg);
 
   if (eg.awayTeamId) {
-    fetchTeamRoster(eg.league, eg.awayTeamId)
+    fetchTeamRoster({ league: eg.league, id: eg.awayTeamId, displayName: eg.awayName })
       .then((res) => {
         if (res?.players?.length) {
           loadedGameRosters.away = {
@@ -4620,7 +4666,7 @@ function attachLiveEspnWebGame(eg) {
       .catch(() => {});
   }
   if (eg.homeTeamId) {
-    fetchTeamRoster(eg.league, eg.homeTeamId)
+    fetchTeamRoster({ league: eg.league, id: eg.homeTeamId, displayName: eg.homeName })
       .then((res) => {
         if (res?.players?.length) {
           loadedGameRosters.home = {
@@ -5594,32 +5640,41 @@ function openBleacherCastModal() {
         <input type="text" readonly value="${escapeXml(shareUrl)}" style="width:100%;padding:8px 10px;border-radius:10px;font-size:0.84rem;" />
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" id="btn-toggle-web-cast" class="${webCastEnabled ? 'secondary-btn' : 'primary-btn'}">
-            ${webCastEnabled ? '⏹ Stop Broadcasting' : '📡 Start Live Bleacher Cast'}
+            ${webCastEnabled ? 'Stop Broadcasting' : 'Start Live Bleacher Cast'}
           </button>
+          <button type="button" id="btn-open-cast-pickem" class="photo-glass-btn photo-glass-btn--gold">Family Pick'em Board</button>
           <button type="button" id="btn-copy-web-cast" class="secondary-btn">Copy Link</button>
           <button type="button" id="btn-new-web-cast-code" class="ghost-dark-btn">New Room Code</button>
         </div>
         <div class="panel-caption">
-          Bleacher Cheers: 👏 ${webCastReactions.clap || 0} • 🔥 ${webCastReactions.fire || 0} • 🏈 ${webCastReactions.football || 0} • 📣 ${webCastReactions.cheer || 0}
+          Bleacher Cheers: Clap ${webCastReactions.clap || 0} • Fire ${webCastReactions.fire || 0} • TD ${webCastReactions.football || 0} • Cheer ${webCastReactions.cheer || 0}
           ${recentCheers ? `<br/>Latest: ${recentCheers}` : ''}
         </div>
       </div>
     </div>
 
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.1);">
-      <strong style="color:#FCC934;">🎙 Live Sportscaster Audio to Bleacher Phones</strong>
-      <p class="panel-caption">Spectators who toggle <strong>🔊 Live Audio: ON</strong> hear touchdowns, organ stingers &amp; your live booth voice callouts!</p>
+      <strong style="color:#FCC934;">Live Sportscaster Audio to Bleacher Phones</strong>
+      <p class="panel-caption">Spectators who toggle <strong>Audio: ON</strong> hear touchdowns, organ stingers &amp; your live booth voice callouts.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
         <input id="inp-cast-booth-callout" type="text" maxlength="200" placeholder="Custom booth callout (e.g. Great TD grab by Leo #12!)" style="flex:1;min-width:210px;padding:7px 10px;border-radius:10px;" />
-        <button type="button" id="btn-send-booth-callout" class="primary-btn">🎙 Broadcast to Stands</button>
+        <button type="button" id="btn-send-booth-callout" class="primary-btn">Broadcast to Stands</button>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-        <button type="button" id="btn-cast-stinger-charge" class="secondary-btn">🎺 Organ CHARGE!</button>
-        <button type="button" id="btn-cast-stinger-td" class="secondary-btn">📣 TD Roar</button>
-        <button type="button" id="btn-cast-stinger-bell" class="secondary-btn">🔔 3rd-Down Bell</button>
+        <button type="button" id="btn-cast-stinger-charge" class="secondary-btn">Organ CHARGE!</button>
+        <button type="button" id="btn-cast-stinger-td" class="secondary-btn">TD Roar</button>
+        <button type="button" id="btn-cast-stinger-bell" class="secondary-btn">3rd-Down Bell</button>
       </div>
     </div>
   `;
+  card.querySelector('#btn-open-cast-pickem')?.addEventListener('click', async () => {
+    if (!webCastEnabled) {
+      webCastEnabled = true;
+      await pushWebBleacherCastNow();
+    }
+    const candidates = familyRoster.map((p) => (p.jersey ? `${p.name} #${p.jersey}` : p.name));
+    openFamilyBleacherPickemModal(webCastRoom, game, openOverachieverModal, candidates);
+  });
   card.querySelector('#btn-toggle-web-cast').addEventListener('click', async () => {
     webCastEnabled = !webCastEnabled;
     const castBtn = $('btn-open-bleacher-cast');
@@ -5627,7 +5682,7 @@ function openBleacherCastModal() {
       await pushWebBleacherCastNow();
       showAlert(`Live Bleacher Cast ON (Room ${webCastRoom})! Have family scan the QR code.`);
     } else if (castBtn) {
-      castBtn.textContent = '📺 Bleacher QR Cast';
+      castBtn.textContent = 'Bleacher QR Cast';
     }
     openBleacherCastModal();
   });
@@ -8456,6 +8511,25 @@ function initWave6ProSuite() {
   $('btn-games-open-vault')?.addEventListener('click', openWebBackupVaultModal);
 }
 
+function initWave7GoToFootballHub() {
+  $('btn-bleacher-pickem')?.addEventListener('click', () => {
+    const room = bleacherSpectatorRoom || webCastRoom;
+    const candidates = familyRoster.map((p) => (p.jersey ? `${p.name} #${p.jersey}` : p.name));
+    openFamilyBleacherPickemModal(room, game, openOverachieverModal, candidates);
+  });
+
+  initWave7LiveHub({
+    openModal: openOverachieverModal,
+    onSwitchView: (v) => switchActiveView(v),
+    onMirrorLiveGame: (match) => {
+      attachLiveEspnWebGame(match);
+      closeOverachieverModal?.();
+      $('modal-overachiever')?.classList.add('hidden');
+      switchActiveView('scoreboard');
+    },
+  });
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
 initOverachieverSuite();
@@ -8463,9 +8537,11 @@ initWave2OverachieverSuite();
 initWave4ProSuite();
 initWave5BroadcastSuite();
 initWave6ProSuite();
+initWave7GoToFootballHub();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();
+
 
 
 

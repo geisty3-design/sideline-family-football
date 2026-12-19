@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
     private SidelineSafetyAndCastManager safetyCastMgr;
     private StadiumPaAnnouncer paAnnouncer;
     private BroadcastHighlightRecorder activeHighlightRecorder;
+    private Wave7LiveHubSuite.LiveHubController liveHubCtrl;
     private SharedPreferences prefs;
 
     // v3.4.0+ to v4.2.0 Pro Broadcast Studio UI & Wave 6 state
@@ -334,9 +335,36 @@ public class MainActivity extends Activity {
         scoringTargetSide = game.possession;
         resetPlayClockToLevelDefault(FootballRulesEngine.getLevelById(game.levelId));
 
+        liveHubCtrl = new Wave7LiveHubSuite.LiveHubController(
+                this,
+                rosterClient,
+                new Wave7LiveHubSuite.HubCallbacks() {
+                    @Override
+                    public void onRequestReRender() {
+                        renderFloatingBottomDock();
+                        if ("live".equals(activeTab) || "scoreboard".equals(activeTab)) {
+                            renderCurrentTab();
+                        }
+                    }
+
+                    @Override
+                    public void onSwitchToTab(String tabName) {
+                        activeTab = tabName;
+                        renderAllChromeAndContent();
+                    }
+
+                    @Override
+                    public void onMirrorLiveGame(EspnRosterClient.LiveScoreboardGame gameItem) {
+                        attachLiveEspnGame(gameItem);
+                        activeTab = "scoreboard";
+                        renderAllChromeAndContent();
+                    }
+                });
+
         buildRootScaffold();
         handleShortcutIntent(getIntent());
         renderAllChromeAndContent();
+        liveHubCtrl.refreshAllAsync(true);
 
         if (safetyCastMgr.isLightningDelayActive()) {
             clockHandler.post(lightningUiTick);
@@ -925,10 +953,12 @@ public class MainActivity extends Activity {
 
         int playerCount = dbHelper.listFamilyPlayers().size();
         int gamesCount = dbHelper.listSavedGames().size();
+        int liveCount = liveHubCtrl != null ? liveHubCtrl.getInProgressCount() : 0;
 
-        addDockItem("scoreboard", "Scoreboard", ProStudioUi.ICON_FOOTBALL, 0);
+        addDockItem("scoreboard", "Score", ProStudioUi.ICON_FOOTBALL, 0);
+        addDockItem("live", "Live", ProStudioUi.ICON_LIVE_SIGNAL, liveCount);
         addDockItem("roster", "Players", ProStudioUi.ICON_PLAYERS, playerCount);
-        addDockItem("games", "Saved", ProStudioUi.ICON_SAVE, gamesCount);
+        addDockItem("games", "Season", ProStudioUi.ICON_SAVE, gamesCount);
         addDockItem("rules", "Rules", ProStudioUi.ICON_RULES, 19);
     }
 
@@ -937,32 +967,32 @@ public class MainActivity extends Activity {
         LinearLayout item = new LinearLayout(this);
         item.setOrientation(LinearLayout.VERTICAL);
         item.setGravity(Gravity.CENTER);
-        item.setPadding(dp(4), dp(4), dp(4), dp(4));
+        item.setPadding(dp(2), dp(4), dp(2), dp(4));
 
         int iconTint = active ? theme.onSecondaryContainer : theme.textSecondary;
         LinearLayout pill = new LinearLayout(this);
         pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER);
-        pill.setMinimumWidth(dp(58));
+        pill.setMinimumWidth(dp(48));
         pill.setMinimumHeight(dp(30));
-        pill.setPadding(dp(10), dp(4), dp(10), dp(4));
+        pill.setPadding(dp(8), dp(4), dp(8), dp(4));
         if (active) {
             pill.setBackground(UiTheme.roundedShape(
                     this, theme.secondaryContainer, 999f, theme.glassRimStroke, 1f));
         }
-        pill.addView(ProStudioUi.makeIconView(this, iconId, iconTint, 16.5f));
+        pill.addView(ProStudioUi.makeIconView(this, iconId, iconTint, 16f));
         if (count > 0) {
-            TextView countTv = makeText(String.valueOf(count), 11.5f, iconTint, true);
+            TextView countTv = makeText(String.valueOf(count), 10.8f, iconTint, true);
             ProStudioUi.applyTabularSans(countTv, 0f);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            clp.leftMargin = dp(5);
+            clp.leftMargin = dp(4);
             pill.addView(countTv, clp);
         }
 
         TextView lbl = makeText(
                 label,
-                11f,
+                10.5f,
                 active ? theme.textPrimary : theme.textSecondary,
                 active);
         lbl.setGravity(Gravity.CENTER);
@@ -1001,7 +1031,11 @@ public class MainActivity extends Activity {
         tvLightningBannerCountdown = null;
         contentColumn.removeAllViews();
 
-        if ("roster".equals(activeTab)) {
+        if ("live".equals(activeTab)) {
+            if (liveHubCtrl != null) {
+                liveHubCtrl.buildFullLiveHubTab(theme, contentColumn, R.drawable.bg_stadium_hero);
+            }
+        } else if ("roster".equals(activeTab)) {
             buildRosterTab();
         } else if ("games".equals(activeTab)) {
             buildSavedGamesTab();
@@ -1294,6 +1328,14 @@ public class MainActivity extends Activity {
 
             contentColumn.addView(syncBar);
             contentColumn.addView(spaceV(14));
+        }
+
+        if (liveHubCtrl != null) {
+            View rzTicker = liveHubCtrl.buildScoreboardRedZoneTicker(theme);
+            if (rzTicker != null) {
+                contentColumn.addView(rzTicker);
+                contentColumn.addView(spaceV(12));
+            }
         }
 
         // 3. Android 18 Photographic Broadcast Scorebug
@@ -3250,6 +3292,12 @@ public class MainActivity extends Activity {
         } else if ("drives".equals(activeTelemetryTab)) {
             wrapper.addView(buildDriveChartCard());
         } else {
+            View perfStrip = Wave7LiveHubSuite.buildTopPerformersStrip(
+                    this, theme, game, loadedMatchupRosters);
+            if (perfStrip != null) {
+                wrapper.addView(perfStrip);
+                wrapper.addView(spaceV(12));
+            }
             wrapper.addView(buildBoxScoreCard());
             wrapper.addView(spaceV(12));
 
@@ -3482,13 +3530,16 @@ public class MainActivity extends Activity {
                     20f,
                     142));
 
-            String numText = (pl.jersey != null && !pl.jersey.trim().isEmpty())
-                    ? ("#" + pl.jersey.trim())
-                    : pl.position;
-            TextView tvNum = makeText(numText, 22f, GOLD_BANNER_BG, true);
-            ProStudioUi.applyTabularDisplay(tvNum, -0.02f);
-            tvNum.setPadding(0, 0, dp(12), 0);
-            row.addView(tvNum);
+            ProStudioUi.HeadshotAvatarView avatar = new ProStudioUi.HeadshotAvatarView(this);
+            avatar.bindAvatar(
+                    pl.name,
+                    pl.jersey,
+                    pl.headshotUrl,
+                    Wave7LiveHubSuite.loadYouthCustomPortrait(this, pl.displayTag()),
+                    sideAccent);
+            LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(dp(44), dp(44));
+            avLp.rightMargin = dp(11);
+            row.addView(avatar, avLp);
 
             LinearLayout info = new LinearLayout(this);
             info.setOrientation(LinearLayout.VERTICAL);
@@ -7720,6 +7771,24 @@ public class MainActivity extends Activity {
                                         : "Bleacher Cast paused.");
                                 renderCurrentTab();
                                 renderCast[0].run();
+                            }
+                        }));
+                body.addView(spaceV(8));
+                body.addView(makePillButton(
+                        "Family Bleacher Pick'em Board",
+                        GOLD_BANNER_BG,
+                        GOLD_BANNER_FG,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (!safetyCastMgr.isBleacherCastEnabled()) {
+                                    safetyCastMgr.setBleacherCastEnabled(true, game);
+                                }
+                                Wave7LiveHubSuite.showFamilyBleacherPickemSheet(
+                                        MainActivity.this,
+                                        theme,
+                                        safetyCastMgr.getCastRoomCode(),
+                                        game);
                             }
                         }));
                 body.addView(spaceV(10));

@@ -83,6 +83,7 @@ public final class GameState {
         public final String unit;
         public final String side; // "away" | "home"
         public final String levelId;
+        public String headshotUrl = "";
 
         public RosterPlayer(
                 long dbId,
@@ -92,6 +93,18 @@ public final class GameState {
                 String unit,
                 String side,
                 String levelId) {
+            this(dbId, name, jersey, position, unit, side, levelId, "");
+        }
+
+        public RosterPlayer(
+                long dbId,
+                String name,
+                String jersey,
+                String position,
+                String unit,
+                String side,
+                String levelId,
+                String headshotUrl) {
             this.dbId = dbId;
             this.name = name == null ? "" : name.trim();
             this.jersey = jersey == null ? "" : jersey.trim();
@@ -99,6 +112,7 @@ public final class GameState {
             this.unit = unit == null ? "Offense" : unit;
             this.side = "away".equals(side) ? "away" : "home";
             this.levelId = levelId == null ? "youth_flag" : levelId;
+            this.headshotUrl = headshotUrl == null ? "" : headshotUrl.trim();
         }
 
         public String displayTag() {

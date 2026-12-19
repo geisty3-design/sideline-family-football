@@ -169,7 +169,37 @@ function inferUnitFromPosition(pos) {
   return 'Roster';
 }
 
-function parseAthletesFromRosterJson(data) {
+function resolveEspnHeadshot(athleteObj, league = 'nfl', idFallback = '') {
+  if (!athleteObj) return '';
+  const direct =
+    typeof athleteObj.headshot === 'string'
+      ? athleteObj.headshot
+      : athleteObj.headshot?.href || '';
+  if (direct) return String(direct);
+  const id = String(athleteObj.id || idFallback || '');
+  if (/^[0-9]+$/.test(id)) {
+    const sportPath = league === 'college-football' ? 'college-football' : 'nfl';
+    return `https://a.espncdn.com/i/headshots/${sportPath}/players/full/${id}.png`;
+  }
+  return '';
+}
+
+function resolveEspnTeamLogo(teamObj, league = 'nfl') {
+  if (!teamObj) return '';
+  const href = teamObj.logo || teamObj.logos?.[0]?.href || '';
+  if (href) return String(href);
+  const abbr = String(teamObj.abbreviation || '').toLowerCase();
+  const id = String(teamObj.id || '');
+  if (league === 'nfl' && abbr) {
+    return `https://a.espncdn.com/i/teamlogos/nfl/500/${abbr}.png`;
+  }
+  if (id) {
+    return `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`;
+  }
+  return '';
+}
+
+function parseAthletesFromRosterJson(data, league = 'nfl') {
   const rawAthletes = data?.athletes || data?.team?.athletes || [];
   const players = [];
   const seen = new Set();
@@ -198,6 +228,7 @@ function parseAthletesFromRosterJson(data) {
       position: String(pos).toUpperCase().slice(0, 10),
       unit,
       year: String(year),
+      headshot: resolveEspnHeadshot(item, league, id),
     });
   };
 
@@ -215,7 +246,7 @@ function parseAthletesFromRosterJson(data) {
   return players;
 }
 
-function extractPlayersFromGameSummary(summaryJson, targetTeamId) {
+function extractPlayersFromGameSummary(summaryJson, targetTeamId, league = 'college-football') {
   const players = [];
   const seen = new Set();
 
@@ -241,6 +272,7 @@ function extractPlayersFromGameSummary(summaryJson, targetTeamId) {
       position: pos,
       unit: inferUnitFromPosition(pos),
       year: '',
+      headshot: resolveEspnHeadshot(athleteObj, league, key),
     });
   };
 
@@ -333,7 +365,7 @@ async function loadTeamRoster(league, teamId) {
     rosterJson = null;
   }
 
-  let players = rosterJson ? parseAthletesFromRosterJson(rosterJson) : [];
+  let players = rosterJson ? parseAthletesFromRosterJson(rosterJson, league) : [];
   let sourceNote = 'Official Active Roster';
   let teamMeta = rosterJson?.team || null;
 
@@ -344,7 +376,7 @@ async function loadTeamRoster(league, teamId) {
         `https://site.api.espn.com/apis/site/v2/sports/football/${league}/teams/${teamId}?enable=roster`
       );
       teamMeta = teamMeta || teamWithRoster?.team || null;
-      players = parseAthletesFromRosterJson(teamWithRoster);
+      players = parseAthletesFromRosterJson(teamWithRoster, league);
     } catch {
       // Proceed to Stage 3
     }
@@ -371,7 +403,7 @@ async function loadTeamRoster(league, teamId) {
           const sumJson = await fetchJsonWithTimeout(
             `https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=${evId}`
           );
-          for (const pl of extractPlayersFromGameSummary(sumJson, teamId)) {
+          for (const pl of extractPlayersFromGameSummary(sumJson, teamId, league)) {
             if (!merged.has(pl.name)) merged.set(pl.name, pl);
           }
         } catch {
@@ -473,6 +505,41 @@ function parseClockToSeconds(disp) {
   return Math.max(0, parseInt(clean, 10) || 0);
 }
 
+function extractEventTopLeaders(comp, awayObj, homeObj, league) {
+  const out = [];
+  const seen = new Set();
+  const pushFromCats = (cats, fallbackAbbrev = '') => {
+    if (!Array.isArray(cats)) return;
+    for (const cat of cats) {
+      const top = cat?.leaders?.[0];
+      const ath = top?.athlete;
+      if (!top || !ath) continue;
+      const name = String(ath.shortName || ath.displayName || '').trim();
+      const val = String(top.displayValue || '').trim();
+      if (!name || !val) continue;
+      const key = `${cat.name || ''}_${ath.id || name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        category: String(cat.shortDisplayName || cat.displayName || cat.name || 'Leader').slice(0, 18),
+        name,
+        jersey: ath.jersey ? String(ath.jersey) : '',
+        position: String(ath.position?.abbreviation || '').slice(0, 6),
+        teamAbbrev: String(ath.team?.abbreviation || fallbackAbbrev || ''),
+        displayValue: val,
+        headshot: resolveEspnHeadshot(ath, league),
+      });
+      if (out.length >= 4) return;
+    }
+  };
+  pushFromCats(comp?.leaders, '');
+  if (out.length < 3) {
+    pushFromCats(awayObj?.leaders, awayObj?.team?.abbreviation || '');
+    pushFromCats(homeObj?.leaders, homeObj?.team?.abbreviation || '');
+  }
+  return out.slice(0, 3);
+}
+
 function parseEspnScoreboardEvents(root, league, ruleLevelId) {
   const events = Array.isArray(root?.events) ? root.events : [];
   const out = [];
@@ -497,6 +564,11 @@ function parseEspnScoreboardEvents(root, league, ruleLevelId) {
       String(stType.name || '').toUpperCase().includes('HALFTIME') ||
       statusDetail.toLowerCase().includes('halftime');
 
+    const awayRawRank = Number(awayObj?.curatedRank?.current || 99);
+    const homeRawRank = Number(homeObj?.curatedRank?.current || 99);
+    const awayRank = awayRawRank >= 1 && awayRawRank <= 25 ? awayRawRank : 0;
+    const homeRank = homeRawRank >= 1 && homeRawRank <= 25 ? homeRawRank : 0;
+
     const sit = comp.situation || null;
     let possessionSide = 'away';
     let down = 1;
@@ -506,6 +578,8 @@ function parseEspnScoreboardEvents(root, league, ruleLevelId) {
     let homeTimeouts = 3;
     let lastPlayId = '';
     let lastPlayText = '';
+    let possessionText = '';
+    let isRedZone = false;
 
     if (sit) {
       if (String(sit.possession || '') === homeId) possessionSide = 'home';
@@ -514,8 +588,9 @@ function parseEspnScoreboardEvents(root, league, ruleLevelId) {
       yardsToGo = sit.distance >= 1 && sit.distance <= 99 ? sit.distance : 10;
       awayTimeouts = Math.max(0, Math.min(3, Number(sit.awayTimeouts ?? 3)));
       homeTimeouts = Math.max(0, Math.min(3, Number(sit.homeTimeouts ?? 3)));
+      possessionText = String(sit.possessionText || '').trim();
       ballOn100 = resolveBallOn100FromPossText(
-        sit.possessionText,
+        possessionText,
         awayAbbr,
         homeAbbr,
         Number(sit.yardLine || 25),
@@ -523,28 +598,57 @@ function parseEspnScoreboardEvents(root, league, ruleLevelId) {
       );
       lastPlayId = String(sit.lastPlay?.id || '');
       lastPlayText = String(sit.lastPlay?.text || '').trim();
+      isRedZone =
+        Boolean(sit.isRedZone) ||
+        (state === 'in' &&
+          ((possessionSide === 'away' && ballOn100 >= 80) ||
+            (possessionSide === 'home' && ballOn100 <= 20)));
     }
+
+    const broadcast =
+      comp?.broadcasts?.[0]?.names?.[0] ||
+      comp?.geoBroadcasts?.[0]?.media?.shortName ||
+      '';
+    const oddsObj = comp?.odds?.[0] || null;
+    const oddsDetails = String(oddsObj?.details || '').trim();
+    const overUnder = oddsObj?.overUnder ? Number(oddsObj.overUnder) : 0;
+    const venue = String(comp?.venue?.fullName || '').trim();
 
     out.push({
       eventId: String(ev.id),
       league,
       ruleLevelId,
       shortTitle: ev.shortName || `${awayAbbr} @ ${homeAbbr}`,
+      kickoffIso: String(ev.date || ''),
       state,
       statusDetail,
       isHalftime,
+      isRedZone,
+      broadcast: String(broadcast),
+      oddsDetails,
+      overUnder,
+      venue,
+      possessionText,
       awayTeamId: awayId,
       awayName: awayTeam.shortDisplayName || awayTeam.name || awayTeam.displayName || 'Away',
+      awayDisplayName: awayTeam.displayName || awayTeam.shortDisplayName || 'Away',
       awayAbbrev: awayAbbr,
       awayColorHex: normalizeHex(awayTeam.color, '#C44D21'),
+      awayLogo: resolveEspnTeamLogo(awayTeam, league),
+      awayRecord: String(awayObj?.records?.[0]?.summary || ''),
+      awayRank,
       awayScore: parseInt(awayObj.score || '0', 10) || 0,
       awayLinescores: Array.isArray(awayObj.linescores)
         ? awayObj.linescores.map((ls) => Math.round(Number(ls?.value || 0)))
         : [],
       homeTeamId: homeId,
       homeName: homeTeam.shortDisplayName || homeTeam.name || homeTeam.displayName || 'Home',
+      homeDisplayName: homeTeam.displayName || homeTeam.shortDisplayName || 'Home',
       homeAbbrev: homeAbbr,
       homeColorHex: normalizeHex(homeTeam.color, '#1B5E3A'),
+      homeLogo: resolveEspnTeamLogo(homeTeam, league),
+      homeRecord: String(homeObj?.records?.[0]?.summary || ''),
+      homeRank,
       homeScore: parseInt(homeObj.score || '0', 10) || 0,
       homeLinescores: Array.isArray(homeObj.linescores)
         ? homeObj.linescores.map((ls) => Math.round(Number(ls?.value || 0)))
@@ -559,13 +663,300 @@ function parseEspnScoreboardEvents(root, league, ruleLevelId) {
       homeTimeouts,
       lastPlayId,
       lastPlayText,
+      leaders: extractEventTopLeaders(comp, awayObj, homeObj, league),
     });
   }
   return out;
 }
 
-const bleacherCastRooms = new Map(); // roomCode -> { writeToken, updatedAt, gameState, reactions }
+const bleacherCastRooms = new Map(); // roomCode -> { writeToken, updatedAt, gameState, reactions, picks }
 const weatherCache = new Map(); // key -> { expiresAt, payload }
+const hubCache = new Map(); // key -> { expiresAt, payload }
+
+async function fetchNflStandingsHub() {
+  const hit = hubCache.get('nfl_standings');
+  if (hit && Date.now() < hit.expiresAt) return hit.payload;
+
+  const json = await fetchJsonWithTimeout(
+    'https://site.api.espn.com/apis/v2/sports/football/nfl/standings',
+    9000
+  );
+  const conferences = [];
+  const parseEntries = (entries, confName, divName = '') => {
+    if (!Array.isArray(entries)) return [];
+    const list = [];
+    for (const e of entries) {
+      const t = e?.team;
+      if (!t) continue;
+      const statMap = {};
+      for (const s of e?.stats || []) {
+        if (s?.name) {
+          statMap[s.name] = s.displayValue ?? s.value ?? '';
+          statMap[`${s.name}_num`] = Number(s.value ?? 0);
+        }
+      }
+      const wins = Math.round(Number(statMap.wins_num || 0));
+      const losses = Math.round(Number(statMap.losses_num || 0));
+      const ties = Math.round(Number(statMap.ties_num || 0));
+      const seed = Math.round(Number(statMap.playoffSeed_num || 0));
+      const pf = Math.round(Number(statMap.pointsFor_num || 0));
+      const pa = Math.round(Number(statMap.pointsAgainst_num || 0));
+      const diff = pf - pa;
+      list.push({
+        conference: confName,
+        division: divName,
+        seed,
+        teamId: String(t.id || ''),
+        name: t.displayName || t.shortDisplayName || t.name || 'Team',
+        shortName: t.shortDisplayName || t.name || 'Team',
+        abbrev: t.abbreviation || '',
+        logo: resolveEspnTeamLogo(t, 'nfl'),
+        colorHex: normalizeHex(t.color, '#1E3A5F'),
+        wins,
+        losses,
+        ties,
+        record:
+          statMap.overall ||
+          (ties > 0 ? `${wins}-${losses}-${ties}` : `${wins}-${losses}`),
+        winPct: String(statMap.winPercent || '.000'),
+        pf,
+        pa,
+        diff: (diff >= 0 ? `+${diff}` : String(diff)),
+        streak: String(statMap.streak || ''),
+      });
+    }
+    list.sort((a, b) => {
+      if (a.seed > 0 && b.seed > 0 && a.seed !== b.seed) return a.seed - b.seed;
+      if (b.wins !== a.wins) return b.wins - a.wins;
+      return a.losses - b.losses;
+    });
+    return list;
+  };
+
+  for (const conf of json?.children || []) {
+    const confLabel = conf?.abbreviation || conf?.shortName || conf?.name || 'NFL';
+    let teams = [];
+    if (Array.isArray(conf?.children) && conf.children.length > 0) {
+      for (const div of conf.children) {
+        teams.push(...parseEntries(div?.standings?.entries, confLabel, div?.name || ''));
+      }
+    } else {
+      teams = parseEntries(conf?.standings?.entries, confLabel, '');
+    }
+    teams.sort((a, b) => {
+      if (a.seed > 0 && b.seed > 0 && a.seed !== b.seed) return a.seed - b.seed;
+      if (b.wins !== a.wins) return b.wins - a.wins;
+      return a.losses - b.losses;
+    });
+    conferences.push({ conference: confLabel, teams });
+  }
+
+  hubCache.set('nfl_standings', { expiresAt: Date.now() + 5 * 60 * 1000, payload: conferences });
+  return conferences;
+}
+
+async function fetchCfbRankingsHub() {
+  const hit = hubCache.get('cfb_rankings');
+  if (hit && Date.now() < hit.expiresAt) return hit.payload;
+
+  const json = await fetchJsonWithTimeout(
+    'https://site.api.espn.com/apis/site/v2/sports/football/college-football/rankings',
+    9000
+  );
+  const polls = Array.isArray(json?.rankings) ? json.rankings : [];
+  const primary =
+    polls.find((p) => Array.isArray(p?.ranks) && p.ranks.length > 0) || polls[0] || {};
+  const ranks = (primary?.ranks || []).slice(0, 25).map((r) => {
+    const t = r?.team || {};
+    const cur = Number(r?.current || 0);
+    const prev = Number(r?.previous || 0);
+    const delta = prev > 0 ? prev - cur : 0;
+    const display =
+      t.location && t.name
+        ? `${t.location} ${t.name}`
+        : t.nickname || t.location || t.name || 'College';
+    return {
+      rank: cur,
+      prevRank: prev,
+      trend: delta,
+      points: Math.round(Number(r?.points || 0)),
+      record: String(r?.recordSummary || ''),
+      teamId: String(t.id || ''),
+      name: display,
+      shortName: t.location || t.nickname || display,
+      abbrev: String(t.abbreviation || ''),
+      logo: resolveEspnTeamLogo(t, 'college-football'),
+      colorHex: normalizeHex(t.color, '#1B5E3A'),
+    };
+  });
+  const payload = {
+    pollName: String(primary?.name || 'College Football Top 25'),
+    shortPollName: String(primary?.shortName || 'Top 25'),
+    ranks,
+  };
+  hubCache.set('cfb_rankings', { expiresAt: Date.now() + 5 * 60 * 1000, payload });
+  return payload;
+}
+
+async function fetchFootballNewsHub() {
+  const hit = hubCache.get('football_news');
+  if (hit && Date.now() < hit.expiresAt) return hit.payload;
+
+  const [nflJson, cfbJson] = await Promise.all([
+    fetchJsonWithTimeout(
+      'https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=12',
+      8000
+    ).catch(() => ({ articles: [] })),
+    fetchJsonWithTimeout(
+      'https://site.api.espn.com/apis/site/v2/sports/football/college-football/news?limit=12',
+      8000
+    ).catch(() => ({ articles: [] })),
+  ]);
+
+  const mapArticle = (a, leagueTag) => {
+    if (!a || !a.headline) return null;
+    const img =
+      a.images?.find((im) => im?.url && !String(im.url).includes('.svg'))?.url ||
+      a.images?.[0]?.url ||
+      '';
+    return {
+      id: String(a.id || a.headline.slice(0, 28)),
+      league: leagueTag,
+      headline: String(a.headline).trim(),
+      description: String(a.description || '').trim(),
+      published: String(a.published || ''),
+      imageUrl: String(img),
+      articleUrl: String(a.links?.web?.href || ''),
+    };
+  };
+
+  const merged = [
+    ...(nflJson?.articles || []).map((a) => mapArticle(a, 'NFL')),
+    ...(cfbJson?.articles || []).map((a) => mapArticle(a, 'NCAA')),
+  ]
+    .filter(Boolean)
+    .sort((a, b) => String(b.published).localeCompare(String(a.published)))
+    .slice(0, 20);
+
+  hubCache.set('football_news', { expiresAt: Date.now() + 2 * 60 * 1000, payload: merged });
+  return merged;
+}
+
+async function fetchGameCenterSummary(league, eventId) {
+  const cacheKey = `game_summary:${league}:${eventId}`;
+  const hit = hubCache.get(cacheKey);
+  if (hit && Date.now() < hit.expiresAt) return hit.payload;
+
+  const json = await fetchJsonWithTimeout(
+    `https://site.api.espn.com/apis/site/v2/sports/football/${league}/summary?event=${eventId}`,
+    9000
+  );
+
+  // 1. Side-by-side Team Stat Comparison Rows
+  const rawTeams = json?.boxscore?.teams || [];
+  const awayStatMap = {};
+  const homeStatMap = {};
+  const comp = json?.header?.competitions?.[0];
+  const competitors = comp?.competitors || [];
+  const awayComp = competitors.find((c) => c.homeAway === 'away') || competitors[0] || {};
+  const homeComp = competitors.find((c) => c.homeAway === 'home') || competitors[1] || {};
+  const awayId = String(awayComp?.team?.id || awayComp?.id || '');
+  const homeId = String(homeComp?.team?.id || homeComp?.id || '');
+
+  for (const tb of rawTeams) {
+    const tid = String(tb?.team?.id || '');
+    const target = tid === homeId ? homeStatMap : awayStatMap;
+    for (const st of tb?.statistics || []) {
+      if (st?.name) {
+        target[st.name] = {
+          label: st.label || st.name,
+          value: String(st.displayValue ?? ''),
+        };
+      }
+    }
+  }
+
+  const statKeys = [
+    ['totalYards', 'Total Yards'],
+    ['netPassingYards', 'Pass Yards'],
+    ['rushingYards', 'Rush Yards'],
+    ['firstDowns', '1st Downs'],
+    ['thirdDownEff', '3rd Down'],
+    ['turnovers', 'Turnovers'],
+    ['possessionTime', 'Possession'],
+  ];
+  const teamStats = [];
+  for (const [k, lbl] of statKeys) {
+    if (awayStatMap[k] || homeStatMap[k]) {
+      teamStats.push({
+        key: k,
+        label: lbl,
+        awayValue: awayStatMap[k]?.value || '0',
+        homeValue: homeStatMap[k]?.value || '0',
+      });
+    }
+  }
+
+  // 2. Top Performers with Official Headshots
+  const leaders = [];
+  for (const lb of json?.leaders || []) {
+    const tAbbrev = String(lb?.team?.abbreviation || '');
+    const tLogo = resolveEspnTeamLogo(lb?.team, league);
+    for (const cat of (lb?.leaders || []).slice(0, 3)) {
+      const top = cat?.leaders?.[0];
+      const ath = top?.athlete;
+      if (!top || !ath) continue;
+      leaders.push({
+        teamAbbrev: tAbbrev,
+        teamLogo: tLogo,
+        category: String(cat.displayName || cat.name || 'Leader'),
+        name: String(ath.displayName || ath.shortName || ''),
+        jersey: ath.jersey ? String(ath.jersey) : '',
+        position: String(ath.position?.abbreviation || ''),
+        statLine: String(top.displayValue || ''),
+        headshot: resolveEspnHeadshot(ath, league),
+      });
+    }
+  }
+
+  // 3. Scoring Plays Timeline
+  const scoringPlays = (json?.scoringPlays || []).map((sp) => ({
+    id: String(sp?.id || ''),
+    period: Number(sp?.period?.number || 1),
+    clock: String(sp?.clock?.displayValue || ''),
+    teamAbbrev: String(sp?.team?.abbreviation || ''),
+    teamLogo: resolveEspnTeamLogo(sp?.team, league),
+    type: String(sp?.scoringType?.abbreviation || sp?.type?.abbreviation || 'SCORE'),
+    text: String(sp?.text || ''),
+    awayScore: Number(sp?.awayScore ?? 0),
+    homeScore: Number(sp?.homeScore ?? 0),
+  }));
+
+  let winProbHomePct = 50;
+  const wpArr = json?.winprobability;
+  if (Array.isArray(wpArr) && wpArr.length > 0) {
+    winProbHomePct = Math.round(Number(wpArr[wpArr.length - 1]?.homeWinPercentage || 0.5) * 1000) / 10;
+  } else if (json?.predictor?.homeTeam?.gameProjection) {
+    winProbHomePct = Math.round(Number(json.predictor.homeTeam.gameProjection) * 10) / 10;
+  }
+
+  const payload = {
+    ok: true,
+    league,
+    eventId,
+    awayAbbrev: String(awayComp?.team?.abbreviation || 'AWY'),
+    homeAbbrev: String(homeComp?.team?.abbreviation || 'HOM'),
+    awayScore: Number(awayComp?.score || 0),
+    homeScore: Number(homeComp?.score || 0),
+    statusDetail: String(comp?.status?.type?.shortDetail || comp?.status?.type?.detail || ''),
+    winProbHomePct,
+    teamStats,
+    leaders,
+    scoringPlays,
+  };
+  hubCache.set(cacheKey, { expiresAt: Date.now() + 25 * 1000, payload });
+  return payload;
+}
 
 function pruneBleacherRooms() {
   const cutoff = Date.now() - 12 * 60 * 60 * 1000;
@@ -772,6 +1163,8 @@ const server = http.createServer(async (req, res) => {
     pathname.startsWith('/api/bleacher-cast') ||
     pathname.startsWith('/api/watch-sync') ||
     pathname.startsWith('/api/crew-sync') ||
+    pathname.startsWith('/api/football-hub') ||
+    pathname === '/api/live-scoreboard' ||
     pathname === '/api/sideline-weather'
   ) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -790,7 +1183,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
-    sendJson(res, 200, { status: 'ok', version: '4.2.0', timestamp: new Date().toISOString() });
+    sendJson(res, 200, { status: 'ok', version: '4.3.0', timestamp: new Date().toISOString() });
     return;
   }
 
@@ -1097,6 +1490,7 @@ const server = http.createServer(async (req, res) => {
           gameState: room.gameState,
           reactions: room.reactions,
           commentary: room.commentary || null,
+          picks: Object.values(room.picks || {}),
         })
       );
       return;
@@ -1132,6 +1526,7 @@ const server = http.createServer(async (req, res) => {
           total: 0,
           recent: [],
         };
+        const picks = existing?.picks || {};
         const rawCommText = String(body.commentaryText || '')
           .trim()
           .slice(0, 240);
@@ -1156,6 +1551,7 @@ const server = http.createServer(async (req, res) => {
           gameState,
           reactions,
           commentary,
+          picks,
         });
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
@@ -1170,6 +1566,7 @@ const server = http.createServer(async (req, res) => {
             shareUrl: `https://sideline-family.cloud.run/?cast=${code}`,
             reactions,
             commentary,
+            picks: Object.values(picks),
           })
         );
       } catch (err) {
@@ -1179,6 +1576,55 @@ const server = http.createServer(async (req, res) => {
       }
       return;
     }
+  }
+
+  // Interactive Family "Bleacher Pick'em" Predictions on Live QR Cast (?cast=XXXXXX)
+  if (pathname === '/api/bleacher-cast/pick' && method === 'POST') {
+    try {
+      const body = await readJsonBody(req, 8192);
+      const code = String(body.roomCode || '')
+        .trim()
+        .toUpperCase();
+      const room = bleacherCastRooms.get(code);
+      if (!room) {
+        sendJson(res, 404, { error: 'Live Bleacher Cast room not found.' });
+        return;
+      }
+      const fanName = String(body.fanName || '')
+        .trim()
+        .slice(0, 22);
+      if (!fanName) {
+        sendJson(res, 400, { error: 'Enter your name for Family Pick-em.' });
+        return;
+      }
+      const winnerSide = body.winnerSide === 'home' ? 'home' : 'away';
+      const totalChoice = body.totalChoice === 'under' ? 'under' : 'over';
+      const totalLine = Number.isFinite(Number(body.totalLine))
+        ? Number(body.totalLine)
+        : 34.5;
+      const mvpPick = String(body.mvpPick || '')
+        .trim()
+        .slice(0, 36);
+
+      if (!room.picks) room.picks = {};
+      const key = fanName.toLowerCase();
+      if (!room.picks[key] && Object.keys(room.picks).length >= 50) {
+        sendJson(res, 400, { error: 'Family Pick-em board is full (50 entries).' });
+        return;
+      }
+      room.picks[key] = {
+        fanName,
+        winnerSide,
+        totalChoice,
+        totalLine,
+        mvpPick,
+        updatedAt: Date.now(),
+      };
+      sendJson(res, 200, { ok: true, picks: Object.values(room.picks) });
+    } catch {
+      sendJson(res, 400, { error: 'Invalid Pick-em submission.' });
+    }
+    return;
   }
 
   if (pathname === '/api/bleacher-cast/react' && method === 'POST') {
@@ -1200,7 +1646,7 @@ const server = http.createServer(async (req, res) => {
       const key = allowed.includes(kind) ? kind : 'football';
       room.reactions[key] = (room.reactions[key] || 0) + 1;
       room.reactions.total = (room.reactions.total || 0) + 1;
-      const emojiMap = { clap: '👏', fire: '🔥', football: '🏈', cheer: '📣' };
+      const emojiMap = { clap: 'CLAP', fire: 'FIRE', football: 'BALL', cheer: 'CHEER' };
       room.reactions.recent.unshift({
         emoji: emojiMap[key],
         sender: sender || 'Bleachers',
@@ -1299,6 +1745,75 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Flagship Go-To Football Hub API (NFL Standings, NCAA CFP/AP Top 25 Rankings & Photographic News Wire)
+  if (pathname === '/api/football-hub') {
+    try {
+      const section = (parsedUrl.searchParams.get('section') || 'all').trim();
+      const tasks = [];
+      if (section === 'all' || section === 'standings') {
+        tasks.push(fetchNflStandingsHub().catch(() => []));
+      } else {
+        tasks.push(Promise.resolve(null));
+      }
+      if (section === 'all' || section === 'rankings') {
+        tasks.push(fetchCfbRankingsHub().catch(() => ({ pollName: 'AP Top 25', ranks: [] })));
+      } else {
+        tasks.push(Promise.resolve(null));
+      }
+      if (section === 'all' || section === 'news') {
+        tasks.push(fetchFootballNewsHub().catch(() => []));
+      } else {
+        tasks.push(Promise.resolve(null));
+      }
+      const [nflStandings, cfbRankings, news] = await Promise.all(tasks);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'public, max-age=90',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(
+        JSON.stringify({
+          ok: true,
+          updatedAt: new Date().toISOString(),
+          ...(nflStandings ? { nflStandings } : {}),
+          ...(cfbRankings ? { cfbRankings } : {}),
+          ...(news ? { news } : {}),
+        })
+      );
+    } catch (err) {
+      sendJson(res, 502, {
+        error: 'Football Hub feed temporarily unavailable',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
+  // Full Game Center Matchup Summary (Team Stat Comparison Bars, Top Performers w/ Headshots, Scoring Timeline)
+  if (pathname === '/api/football-hub/game') {
+    const league = (parsedUrl.searchParams.get('league') || 'nfl').trim();
+    const eventId = (parsedUrl.searchParams.get('eventId') || '').trim();
+    if (!['nfl', 'college-football'].includes(league) || !/^[0-9]{4,14}$/.test(eventId)) {
+      sendJson(res, 400, { error: 'Valid league (nfl | college-football) and numeric eventId required.' });
+      return;
+    }
+    try {
+      const summary = await fetchGameCenterSummary(league, eventId);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(JSON.stringify(summary));
+    } catch (err) {
+      sendJson(res, 502, {
+        error: 'Game Center summary temporarily unavailable',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
   // Live ESPN NFL & NCAA Scoreboard Auto-Sync feed
   if (pathname === '/api/live-scoreboard') {
     try {
@@ -1325,7 +1840,10 @@ const server = http.createServer(async (req, res) => {
       const nested = await Promise.all(tasks);
       const games = nested.flat().sort((a, b) => {
         const rank = (s) => (s === 'in' ? 0 : s === 'pre' ? 1 : 2);
-        return rank(a.state) - rank(b.state);
+        const rDiff = rank(a.state) - rank(b.state);
+        if (rDiff !== 0) return rDiff;
+        if (a.isRedZone !== b.isRedZone) return a.isRedZone ? -1 : 1;
+        return 0;
       });
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',

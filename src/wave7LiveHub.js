@@ -1,0 +1,1193 @@
+// Wave 7 (v4.3.0): Flagship "Go-To Football Hub" (Apple Sports + ESPN + Sleeper Suite)
+// - Live NFL & NCAA Top-25 Scoreboard Hub + RedZone Multi-Game Feed + Favorite Teams Bar
+// - Full Game Center Matchup Sheet (Team Stat Comparison Bars, Headshot Leaders, Scoring Timeline)
+// - NFL AFC/NFC Playoff Standings & NCAA CFP / AP Top 25 Rankings
+// - Ad-Free Photographic NFL & College Breaking News Wire
+// - Official Athlete Headshot Portraits + Youth Varsity Camera Portrait Avatars
+// - Sleeper-Style Live Top Performers & Fantasy-Point (FPTS) Stat Cards
+// - Interactive Family "Bleacher Pick'em" Leaderboard on Live QR Cast (?cast=XXXXXX)
+
+const FAV_TEAMS_KEY = 'sideline_fav_teams_v43';
+const YOUTH_PORTRAITS_KEY = 'sideline_youth_portraits_v43';
+const PICKEM_FAN_KEY = 'sideline_pickem_fan_v43';
+
+let liveHubGames = [];
+let nflStandingsData = [];
+let cfbRankingsData = { pollName: 'College Football Top 25', ranks: [] };
+let footballNewsData = [];
+
+let activeHubSection = 'scores'; // 'scores' | 'standings' | 'news'
+let activeScoreFilter = 'all'; // 'all' | 'favs' | 'redzone' | 'nfl' | 'top25' | 'ncaa'
+let activeStandingsFilter = 'AFC'; // 'AFC' | 'NFC' | 'TOP25'
+let scoreSearchQuery = '';
+let hubRefreshTimer = null;
+let lastHubFetchAt = 0;
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function loadFavoriteTeamKeys() {
+  try {
+    const raw = localStorage.getItem(FAV_TEAMS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function isFavoriteTeam(league, abbrevOrId) {
+  if (!abbrevOrId) return false;
+  const favs = loadFavoriteTeamKeys();
+  const key = `${league}:${String(abbrevOrId).toUpperCase()}`;
+  return favs.includes(key);
+}
+
+export function toggleFavoriteTeam(league, abbrevOrId) {
+  if (!abbrevOrId) return false;
+  const key = `${league}:${String(abbrevOrId).toUpperCase()}`;
+  const favs = loadFavoriteTeamKeys();
+  const idx = favs.indexOf(key);
+  let added = false;
+  if (idx >= 0) {
+    favs.splice(idx, 1);
+  } else {
+    favs.unshift(key);
+    added = true;
+  }
+  try {
+    localStorage.setItem(FAV_TEAMS_KEY, JSON.stringify(favs.slice(0, 24)));
+  } catch {
+    // ignore quota
+  }
+  return added;
+}
+
+// --- Youth / Family Athlete Portrait Storage + Lookup ---
+export function getYouthPortraitDataUrl(playerTagOrName) {
+  if (!playerTagOrName) return '';
+  try {
+    const map = JSON.parse(localStorage.getItem(YOUTH_PORTRAITS_KEY) || '{}');
+    const clean = String(playerTagOrName).trim().toLowerCase();
+    if (map[clean]) return map[clean];
+    const baseName = clean.replace(/\s*#\d+.*$/, '').trim();
+    return map[baseName] || '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveYouthPortraitDataUrl(playerTag, dataUrl) {
+  if (!playerTag || !dataUrl) return;
+  try {
+    const map = JSON.parse(localStorage.getItem(YOUTH_PORTRAITS_KEY) || '{}');
+    const clean = String(playerTag).trim().toLowerCase();
+    const baseName = clean.replace(/\s*#\d+.*$/, '').trim();
+    map[clean] = dataUrl;
+    if (baseName) map[baseName] = dataUrl;
+    localStorage.setItem(YOUTH_PORTRAITS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota
+  }
+}
+
+export function promptYouthPortraitPicker(playerTag, onSaved) {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/*';
+  inp.addEventListener('change', () => {
+    const file = inp.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const size = 168;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) * 0.25;
+        ctx.drawImage(img, sx, Math.max(0, sy), minSide, minSide, 0, 0, size, size);
+        const compressed = canvas.toDataURL('image/jpeg', 0.82);
+        saveYouthPortraitDataUrl(playerTag, compressed);
+        if (typeof onSaved === 'function') onSaved(compressed);
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+  inp.click();
+}
+
+export function resolvePlayerHeadshot(playerTag, activeRosters = {}) {
+  if (!playerTag) return '';
+  const localYouth = getYouthPortraitDataUrl(playerTag);
+  if (localYouth) return localYouth;
+
+  const targetLower = String(playerTag).trim().toLowerCase();
+  for (const side of ['away', 'home']) {
+    const players = activeRosters?.[side]?.players || [];
+    for (const p of players) {
+      if (!p?.headshot) continue;
+      const tagA = p.jersey ? `${p.name} #${p.jersey}`.toLowerCase() : p.name.toLowerCase();
+      const tagB = p.jersey ? `#${p.jersey} ${p.name}`.toLowerCase() : '';
+      if (
+        targetLower === tagA ||
+        (tagB && targetLower === tagB) ||
+        targetLower === p.name.toLowerCase() ||
+        targetLower.includes(p.name.toLowerCase())
+      ) {
+        return p.headshot;
+      }
+    }
+  }
+  return '';
+}
+
+export function buildHeadshotAvatarHtml(name, headshotUrl, accentHex = '#FCC934', sizePx = 34, fallbackBadge = '') {
+  const initials =
+    fallbackBadge ||
+    String(name || 'ATH')
+      .replace(/#\d+/g, '')
+      .trim()
+      .split(/\s+/)
+      .map((w) => w[0] || '')
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() ||
+    'AT';
+  const safeAccent = /^#[0-9A-Fa-f]{6}$/.test(accentHex) ? accentHex : '#FCC934';
+  if (headshotUrl) {
+    return `<span class="pro-headshot-ring" style="width:${sizePx}px;height:${sizePx}px;--hs-accent:${esc(safeAccent)};">
+      <img src="${esc(headshotUrl)}" alt="${esc(name)}" class="pro-headshot-img" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+      <span class="pro-headshot-fallback" style="display:none;">${esc(initials)}</span>
+    </span>`;
+  }
+  return `<span class="pro-headshot-ring" style="width:${sizePx}px;height:${sizePx}px;--hs-accent:${esc(safeAccent)};">
+    <span class="pro-headshot-fallback">${esc(initials)}</span>
+  </span>`;
+}
+
+// --- Sleeper-Style Live Top Performers & Fantasy-Point (FPTS) Calculator ---
+export function computeLiveTopPerformers(game, activeRosters = {}) {
+  const map = new Map();
+  const plays = Array.isArray(game?.plays) ? game.plays : [];
+
+  for (const pl of plays) {
+    const tag = String(pl?.player || '').trim();
+    if (!tag) continue;
+    if (!map.has(tag)) {
+      map.set(tag, {
+        tag,
+        side: pl.side === 'home' ? 'home' : 'away',
+        teamName: pl.teamName || (pl.side === 'home' ? game.homeName : game.awayName),
+        tds: 0,
+        fgs: 0,
+        conversions: 0,
+        bigPlays: 0,
+        yards: 0,
+        pointsScored: 0,
+        fpts: 0,
+      });
+    }
+    const rec = map.get(tag);
+    const pts = Number(pl.points || 0);
+    const lbl = String(pl.label || '').toLowerCase();
+    rec.pointsScored += pts;
+
+    if (pts >= 6 || lbl.includes('touchdown')) {
+      rec.tds += 1;
+      rec.fpts += 6;
+    } else if (pts === 3 || pts === 4 || lbl.includes('field goal')) {
+      rec.fgs += 1;
+      rec.fpts += pts;
+    } else if (pts === 1 || pts === 2) {
+      rec.conversions += 1;
+      rec.fpts += pts;
+    } else {
+      rec.bigPlays += 1;
+      if (lbl.includes('interception') || lbl.includes('fumble') || lbl.includes('sack')) {
+        rec.fpts += 2.0;
+      } else if (lbl.includes('1st down') || lbl.includes('flag pull') || lbl.includes('tackle')) {
+        rec.fpts += 1.2;
+      } else {
+        rec.fpts += 0.8;
+      }
+    }
+
+    const ydMatch = String(pl.label || '').match(/([+-]?\d+)\s*yd/i);
+    if (ydMatch) {
+      const yds = parseInt(ydMatch[1], 10) || 0;
+      rec.yards += yds;
+      if (yds > 0) rec.fpts += yds * 0.1;
+    }
+  }
+
+  const snapsObj = game?.playerSnaps && typeof game.playerSnaps === 'object' ? game.playerSnaps : {};
+  for (const [tag, count] of Object.entries(snapsObj)) {
+    const snaps = Number(count || 0);
+    if (snaps <= 0) continue;
+    if (!map.has(tag)) {
+      map.set(tag, {
+        tag,
+        side: 'home',
+        teamName: game?.homeName || 'Team',
+        tds: 0,
+        fgs: 0,
+        conversions: 0,
+        bigPlays: 0,
+        yards: 0,
+        pointsScored: 0,
+        fpts: 0,
+      });
+    }
+    const rec = map.get(tag);
+    rec.snaps = snaps;
+    rec.fpts += snaps * 0.25;
+  }
+
+  const out = [...map.values()].map((r) => {
+    const snaps = Number(r.snaps || snapsObj[r.tag] || 0);
+    const accent = r.side === 'home' ? game.homeColor : game.awayColor;
+    const headshot = resolvePlayerHeadshot(r.tag, activeRosters);
+    const jerseyMatch = r.tag.match(/#(\d+)/);
+    const parts = [];
+    if (r.tds > 0) parts.push(`${r.tds} TD`);
+    if (r.yards > 0) parts.push(`${r.yards} YDS`);
+    if (r.fgs > 0) parts.push(`${r.fgs} FG`);
+    if (r.bigPlays > 0) parts.push(`${r.bigPlays} HL`);
+    if (snaps > 0) parts.push(`${snaps} SNAPS`);
+    if (parts.length === 0) parts.push(`${r.pointsScored} PTS`);
+    return {
+      ...r,
+      snaps,
+      accent,
+      headshot,
+      jerseyBadge: jerseyMatch ? `#${jerseyMatch[1]}` : '',
+      statLine: parts.slice(0, 3).join(' • '),
+      fptsRounded: Math.round(r.fpts * 10) / 10,
+    };
+  });
+
+  out.sort((a, b) => b.fptsRounded - a.fptsRounded || b.pointsScored - a.pointsScored);
+  return out.slice(0, 6);
+}
+
+export function renderTopPerformersStripHtml(game, activeRosters = {}) {
+  const stars = computeLiveTopPerformers(game, activeRosters);
+  if (stars.length === 0) return '';
+  return `
+    <div class="performers-strip-wrap">
+      <div class="performers-strip-hdr">
+        <span class="pro-command-kicker" style="margin:0;">TOP PERFORMERS • LIVE IMPACT</span>
+      </div>
+      <div class="performers-cards-scroll">
+        ${stars
+          .map(
+            (s, idx) => `
+          <div class="performer-mini-card ${idx === 0 ? 'is-mvp' : ''}">
+            ${buildHeadshotAvatarHtml(s.tag, s.headshot, s.accent, 38, s.jerseyBadge)}
+            <div class="performer-mini-copy">
+              <div class="performer-mini-top">
+                ${idx === 0 ? '<span class="performer-mvp-pill">MVP</span>' : ''}
+                <span class="performer-mini-name">${esc(s.tag)}</span>
+              </div>
+              <span class="performer-mini-stats">${esc(s.statLine)}</span>
+            </div>
+            <div class="performer-fpts-box">
+              <span class="performer-fpts-num">${s.fptsRounded.toFixed(1)}</span>
+              <span class="performer-fpts-lbl">FPTS</span>
+            </div>
+          </div>`
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
+}
+
+// --- Live Data Fetchers (Cloud Run Primary + Direct Browser ESPN Fallback) ---
+async function fetchLiveGamesDual() {
+  try {
+    const r = await fetch('/api/live-scoreboard?league=all');
+    if (r.ok) {
+      const j = await r.json();
+      if (Array.isArray(j.games)) return j.games;
+    }
+  } catch {
+    // fallback below
+  }
+
+  const [nfl, cfb] = await Promise.all([
+    fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=50')
+      .then((r) => r.json())
+      .catch(() => ({ events: [] })),
+    fetch('https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=120')
+      .then((r) => r.json())
+      .catch(() => ({ events: [] })),
+  ]);
+
+  const mapEv = (ev, league, ruleLevelId) => {
+    const comp = ev?.competitions?.[0];
+    const cs = comp?.competitors || [];
+    if (!ev?.id || cs.length < 2) return null;
+    const away = cs.find((c) => c.homeAway === 'away') || cs[0];
+    const home = cs.find((c) => c.homeAway === 'home') || cs[1];
+    const at = away?.team || {};
+    const ht = home?.team || {};
+    const st = ev.status || comp.status || {};
+    const state = st?.type?.state || 'pre';
+    const sit = comp?.situation || null;
+    const awayRankRaw = Number(away?.curatedRank?.current || 99);
+    const homeRankRaw = Number(home?.curatedRank?.current || 99);
+    return {
+      eventId: String(ev.id),
+      league,
+      ruleLevelId,
+      shortTitle: ev.shortName || `${at.abbreviation} @ ${ht.abbreviation}`,
+      state,
+      statusDetail: st?.type?.shortDetail || st?.type?.detail || '',
+      isRedZone: Boolean(sit?.isRedZone),
+      broadcast: comp?.broadcasts?.[0]?.names?.[0] || '',
+      oddsDetails: comp?.odds?.[0]?.details || '',
+      possessionText: sit?.possessionText || '',
+      awayTeamId: String(at.id || ''),
+      awayName: at.shortDisplayName || at.name || 'Away',
+      awayAbbrev: at.abbreviation || 'AWY',
+      awayColorHex: at.color ? `#${at.color}` : '#C44D21',
+      awayLogo: at.logo || at.logos?.[0]?.href || '',
+      awayRecord: away?.records?.[0]?.summary || '',
+      awayRank: awayRankRaw >= 1 && awayRankRaw <= 25 ? awayRankRaw : 0,
+      awayScore: parseInt(away?.score || '0', 10) || 0,
+      homeTeamId: String(ht.id || ''),
+      homeName: ht.shortDisplayName || ht.name || 'Home',
+      homeAbbrev: ht.abbreviation || 'HOM',
+      homeColorHex: ht.color ? `#${ht.color}` : '#1B5E3A',
+      homeLogo: ht.logo || ht.logos?.[0]?.href || '',
+      homeRecord: home?.records?.[0]?.summary || '',
+      homeRank: homeRankRaw >= 1 && homeRankRaw <= 25 ? homeRankRaw : 0,
+      homeScore: parseInt(home?.score || '0', 10) || 0,
+      possessionSide: String(sit?.possession || '') === String(ht.id || '') ? 'home' : 'away',
+      down: sit?.down || 1,
+      yardsToGo: sit?.distance || 10,
+      lastPlayText: sit?.lastPlay?.text || '',
+      leaders: [],
+    };
+  };
+
+  return [
+    ...(nfl.events || []).map((e) => mapEv(e, 'nfl', 'pro_nfl')),
+    ...(cfb.events || []).map((e) => mapEv(e, 'college-football', 'college')),
+  ].filter(Boolean);
+}
+
+async function fetchFootballHubExtrasDual() {
+  try {
+    const r = await fetch('/api/football-hub?section=all');
+    if (r.ok) {
+      return await r.json();
+    }
+  } catch {
+    // fallback below
+  }
+  return { nflStandings: [], cfbRankings: { pollName: 'AP Top 25', ranks: [] }, news: [] };
+}
+
+export async function refreshLiveFootballHubData(callbacks = {}) {
+  const [games, extras] = await Promise.all([
+    fetchLiveGamesDual().catch(() => []),
+    Date.now() - lastHubFetchAt > 90000
+      ? fetchFootballHubExtrasDual().catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  if (Array.isArray(games)) {
+    liveHubGames = games;
+  }
+  if (extras) {
+    lastHubFetchAt = Date.now();
+    if (Array.isArray(extras.nflStandings)) nflStandingsData = extras.nflStandings;
+    if (extras.cfbRankings?.ranks) cfbRankingsData = extras.cfbRankings;
+    if (Array.isArray(extras.news)) footballNewsData = extras.news;
+  }
+
+  renderRedZoneScoreboardTicker(callbacks);
+  renderLiveFootballHubView(callbacks);
+  updateLiveNavBadge();
+}
+
+function updateLiveNavBadge() {
+  const badge = document.getElementById('live-hub-count-badge');
+  if (!badge) return;
+  const inPlay = liveHubGames.filter((g) => g.state === 'in').length;
+  const rz = liveHubGames.filter((g) => g.isRedZone).length;
+  if (rz > 0) {
+    badge.textContent = `${rz} RZ`;
+    badge.classList.remove('hidden');
+    badge.style.background = '#FF3B4E';
+    badge.style.color = '#FFF';
+  } else if (inPlay > 0) {
+    badge.textContent = String(inPlay);
+    badge.classList.remove('hidden');
+    badge.style.background = '';
+    badge.style.color = '';
+  } else {
+    badge.classList.add('hidden');
+  }
+}
+
+// --- Collapsible RedZone & Favorite Teams Ticker on Main Scoreboard ---
+export function renderRedZoneScoreboardTicker(callbacks = {}) {
+  const host = document.getElementById('live-redzone-ticker-strip');
+  if (!host) return;
+  if (!liveHubGames || liveHubGames.length === 0) {
+    host.classList.add('hidden');
+    return;
+  }
+
+  const favs = loadFavoriteTeamKeys();
+  const featured = liveHubGames
+    .filter((g) => {
+      const isFav =
+        favs.includes(`${g.league}:${String(g.awayAbbrev).toUpperCase()}`) ||
+        favs.includes(`${g.league}:${String(g.homeAbbrev).toUpperCase()}`);
+      return isFav || g.isRedZone || g.state === 'in' || g.league === 'nfl' || g.awayRank > 0 || g.homeRank > 0;
+    })
+    .sort((a, b) => {
+      const aFav =
+        isFavoriteTeam(a.league, a.awayAbbrev) || isFavoriteTeam(a.league, a.homeAbbrev) ? 0 : 1;
+      const bFav =
+        isFavoriteTeam(b.league, b.awayAbbrev) || isFavoriteTeam(b.league, b.homeAbbrev) ? 0 : 1;
+      if (aFav !== bFav) return aFav - bFav;
+      if (a.isRedZone !== b.isRedZone) return a.isRedZone ? -1 : 1;
+      const rank = (s) => (s === 'in' ? 0 : s === 'pre' ? 1 : 2);
+      return rank(a.state) - rank(b.state);
+    })
+    .slice(0, 14);
+
+  if (featured.length === 0) {
+    host.classList.add('hidden');
+    return;
+  }
+
+  host.classList.remove('hidden');
+  host.innerHTML = `
+    <button type="button" class="rz-ticker-hub-pill" id="btn-ticker-jump-live">
+      <span class="rz-live-dot"></span>
+      <span>LIVE HUB</span>
+    </button>
+    <div class="rz-ticker-scroll">
+      ${featured
+        .map((g) => {
+          const fav = isFavoriteTeam(g.league, g.awayAbbrev) || isFavoriteTeam(g.league, g.homeAbbrev);
+          return `
+            <button type="button" class="rz-ticker-chip ${g.isRedZone ? 'is-redzone' : ''} ${fav ? 'is-fav' : ''}" data-ticker-ev="${esc(g.eventId)}" data-ticker-lg="${esc(g.league)}">
+              ${g.isRedZone ? '<span class="rz-mini-tag">RZ</span>' : fav ? '<span class="rz-fav-star">★</span>' : ''}
+              ${g.awayLogo ? `<img src="${esc(g.awayLogo)}" alt="" class="rz-chip-logo" loading="lazy" />` : ''}
+              <strong>${esc(g.awayAbbrev)}</strong>
+              <span class="rz-chip-score">${g.state === 'pre' ? 'vs' : `${g.awayScore}-${g.homeScore}`}</span>
+              ${g.homeLogo ? `<img src="${esc(g.homeLogo)}" alt="" class="rz-chip-logo" loading="lazy" />` : ''}
+              <strong>${esc(g.homeAbbrev)}</strong>
+              <span class="rz-chip-status">${esc(g.statusDetail || g.league.toUpperCase())}</span>
+            </button>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+
+  host.querySelector('#btn-ticker-jump-live')?.addEventListener('click', () => {
+    if (typeof callbacks.onSwitchView === 'function') callbacks.onSwitchView('live');
+  });
+
+  host.querySelectorAll('[data-ticker-ev]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const evId = btn.getAttribute('data-ticker-ev');
+      const lg = btn.getAttribute('data-ticker-lg');
+      const match = liveHubGames.find((x) => x.eventId === evId && x.league === lg);
+      if (match) openGameCenterModal(match, callbacks);
+    });
+  });
+}
+
+// --- Full View 5: GAMEDAY LIVE HUB (Scores | Standings & Top 25 | News Wire) ---
+export function renderLiveFootballHubView(callbacks = {}) {
+  const container = document.getElementById('live-hub-content');
+  if (!container) return;
+
+  // Sync top section tabs
+  document.querySelectorAll('[data-live-hub-sec]').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-live-hub-sec') === activeHubSection);
+  });
+
+  if (activeHubSection === 'standings') {
+    container.innerHTML = renderStandingsAndRankingsHtml();
+    wireStandingsEvents(container, callbacks);
+    return;
+  }
+
+  if (activeHubSection === 'news') {
+    container.innerHTML = renderPhotographicNewsWireHtml();
+    return;
+  }
+
+  // Default: SCORES (Apple Sports / RedZone Multi-Game Board)
+  const favs = loadFavoriteTeamKeys();
+  const filtered = liveHubGames.filter((g) => {
+    const isFav =
+      favs.includes(`${g.league}:${String(g.awayAbbrev).toUpperCase()}`) ||
+      favs.includes(`${g.league}:${String(g.homeAbbrev).toUpperCase()}`);
+    if (activeScoreFilter === 'favs' && !isFav) return false;
+    if (activeScoreFilter === 'redzone' && !g.isRedZone && g.state !== 'in') return false;
+    if (activeScoreFilter === 'nfl' && g.league !== 'nfl') return false;
+    if (activeScoreFilter === 'top25' && !(g.awayRank > 0 || g.homeRank > 0)) return false;
+    if (activeScoreFilter === 'ncaa' && g.league !== 'college-football') return false;
+    if (scoreSearchQuery) {
+      const hay = `${g.awayName} ${g.homeName} ${g.awayAbbrev} ${g.homeAbbrev}`.toLowerCase();
+      if (!hay.includes(scoreSearchQuery.toLowerCase())) return false;
+    }
+    return true;
+  });
+
+  const filters = [
+    ['all', `All (${liveHubGames.length})`],
+    ['favs', `My Teams (${favs.length})`],
+    ['redzone', 'Live & RedZone'],
+    ['nfl', 'NFL'],
+    ['top25', 'NCAA Top 25'],
+    ['ncaa', 'All NCAA'],
+  ];
+
+  container.innerHTML = `
+    <div class="live-hub-filter-bar">
+      <div class="live-hub-chips">
+        ${filters
+          .map(
+            ([key, label]) => `
+          <button type="button" class="live-filter-chip ${activeScoreFilter === key ? 'active' : ''}" data-score-filter="${key}">
+            ${esc(label)}
+          </button>`
+          )
+          .join('')}
+      </div>
+      <input
+        id="input-live-hub-search"
+        type="search"
+        class="live-hub-search"
+        placeholder="Search NFL or College team..."
+        value="${esc(scoreSearchQuery)}"
+      />
+    </div>
+
+    ${
+      filtered.length === 0
+        ? `<div class="panel-card"><div class="empty-state">No matchups match this filter right now. Try <strong>All</strong> or <strong>NFL</strong>.</div></div>`
+        : `<div class="live-scorecards-grid">
+            ${filtered.slice(0, 60).map((g) => renderAppleSportsGameCardHtml(g)).join('')}
+          </div>`
+    }
+  `;
+
+  container.querySelectorAll('[data-score-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeScoreFilter = btn.getAttribute('data-score-filter') || 'all';
+      renderLiveFootballHubView(callbacks);
+    });
+  });
+
+  const searchInp = container.querySelector('#input-live-hub-search');
+  if (searchInp) {
+    searchInp.addEventListener('input', () => {
+      scoreSearchQuery = searchInp.value;
+      renderLiveFootballHubView(callbacks);
+      const nextInp = document.getElementById('input-live-hub-search');
+      if (nextInp) {
+        nextInp.focus();
+        nextInp.setSelectionRange(scoreSearchQuery.length, scoreSearchQuery.length);
+      }
+    });
+  }
+
+  container.querySelectorAll('[data-gc-ev]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const evId = btn.getAttribute('data-gc-ev');
+      const lg = btn.getAttribute('data-gc-lg');
+      const match = liveHubGames.find((x) => x.eventId === evId && x.league === lg);
+      if (match) openGameCenterModal(match, callbacks);
+    });
+  });
+
+  container.querySelectorAll('[data-mirror-ev]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const evId = btn.getAttribute('data-mirror-ev');
+      const lg = btn.getAttribute('data-mirror-lg');
+      const match = liveHubGames.find((x) => x.eventId === evId && x.league === lg);
+      if (match && typeof callbacks.onMirrorLiveGame === 'function') {
+        callbacks.onMirrorLiveGame(match);
+      }
+    });
+  });
+
+  container.querySelectorAll('[data-fav-toggle]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const lg = btn.getAttribute('data-fav-lg');
+      const abbr = btn.getAttribute('data-fav-toggle');
+      toggleFavoriteTeam(lg, abbr);
+      renderRedZoneScoreboardTicker(callbacks);
+      renderLiveFootballHubView(callbacks);
+    });
+  });
+}
+
+function renderAppleSportsGameCardHtml(g) {
+  const awayFav = isFavoriteTeam(g.league, g.awayAbbrev);
+  const homeFav = isFavoriteTeam(g.league, g.homeAbbrev);
+  const isLive = g.state === 'in';
+  const topLeader = g.leaders?.[0] || null;
+  const situationLine =
+    isLive && g.down
+      ? `${g.down}${g.down === 1 ? 'st' : g.down === 2 ? 'nd' : g.down === 3 ? 'rd' : 'th'} & ${g.yardsToGo}${g.possessionText ? ` • ${g.possessionText}` : ''}`
+      : g.oddsDetails || g.venue || '';
+
+  return `
+    <article class="apple-game-card ${g.isRedZone ? 'is-redzone' : ''} ${isLive ? 'is-live' : ''}" style="--away-c:${esc(g.awayColorHex)};--home-c:${esc(g.homeColorHex)};">
+      <div class="apple-game-top">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="apple-league-pill">${g.league === 'nfl' ? 'NFL' : 'NCAA'}</span>
+          ${g.isRedZone ? '<span class="apple-rz-badge">RED ZONE</span>' : isLive ? '<span class="apple-live-badge">LIVE</span>' : ''}
+          <span class="apple-status-txt">${esc(g.statusDetail || '')}</span>
+        </div>
+        ${g.broadcast ? `<span class="apple-tv-pill">${esc(g.broadcast)}</span>` : ''}
+      </div>
+
+      <div class="apple-teams-stack" data-gc-ev="${esc(g.eventId)}" data-gc-lg="${esc(g.league)}" style="cursor:pointer;">
+        <div class="apple-team-row">
+          <div class="apple-team-id">
+            <button type="button" class="apple-fav-btn ${awayFav ? 'is-on' : ''}" data-fav-lg="${esc(g.league)}" data-fav-toggle="${esc(g.awayAbbrev)}" title="Pin ${esc(g.awayName)}">★</button>
+            ${g.awayLogo ? `<img src="${esc(g.awayLogo)}" alt="" class="apple-team-logo" loading="lazy" />` : ''}
+            ${g.awayRank > 0 ? `<span class="apple-rank-num">#${g.awayRank}</span>` : ''}
+            <span class="apple-team-name">${esc(g.awayName)}</span>
+            ${g.awayRecord ? `<span class="apple-team-rec">${esc(g.awayRecord)}</span>` : ''}
+            ${isLive && g.possessionSide === 'away' ? '<span class="apple-poss-dot" title="Possession"></span>' : ''}
+          </div>
+          <span class="apple-team-score">${g.state === 'pre' ? '—' : g.awayScore}</span>
+        </div>
+
+        <div class="apple-team-row">
+          <div class="apple-team-id">
+            <button type="button" class="apple-fav-btn ${homeFav ? 'is-on' : ''}" data-fav-lg="${esc(g.league)}" data-fav-toggle="${esc(g.homeAbbrev)}" title="Pin ${esc(g.homeName)}">★</button>
+            ${g.homeLogo ? `<img src="${esc(g.homeLogo)}" alt="" class="apple-team-logo" loading="lazy" />` : ''}
+            ${g.homeRank > 0 ? `<span class="apple-rank-num">#${g.homeRank}</span>` : ''}
+            <span class="apple-team-name">${esc(g.homeName)}</span>
+            ${g.homeRecord ? `<span class="apple-team-rec">${esc(g.homeRecord)}</span>` : ''}
+            ${isLive && g.possessionSide === 'home' ? '<span class="apple-poss-dot" title="Possession"></span>' : ''}
+          </div>
+          <span class="apple-team-score">${g.state === 'pre' ? '—' : g.homeScore}</span>
+        </div>
+      </div>
+
+      ${situationLine ? `<div class="apple-situation-bar">${esc(situationLine)}</div>` : ''}
+
+      ${
+        topLeader
+          ? `<div class="apple-leader-strip">
+              ${buildHeadshotAvatarHtml(topLeader.name, topLeader.headshot, '#FCC934', 28, topLeader.jersey ? `#${topLeader.jersey}` : '')}
+              <div class="apple-leader-copy">
+                <strong>${esc(topLeader.name)}</strong>
+                <span>${esc(topLeader.displayValue)}</span>
+              </div>
+            </div>`
+          : ''
+      }
+
+      <div class="apple-card-actions">
+        <button type="button" class="photo-glass-btn" data-gc-ev="${esc(g.eventId)}" data-gc-lg="${esc(g.league)}">Game Center</button>
+        <button type="button" class="photo-glass-btn photo-glass-btn--gold" data-mirror-ev="${esc(g.eventId)}" data-mirror-lg="${esc(g.league)}">Mirror on Turf</button>
+      </div>
+    </article>
+  `;
+}
+
+// --- Standings (NFL AFC / NFC Playoff Picture) & NCAA Top 25 Rankings ---
+function renderStandingsAndRankingsHtml() {
+  const tabs = [
+    ['AFC', 'NFL • AFC'],
+    ['NFC', 'NFL • NFC'],
+    ['TOP25', cfbRankingsData?.shortPollName || 'NCAA Top 25'],
+  ];
+
+  let bodyHtml = '';
+  if (activeStandingsFilter === 'TOP25') {
+    const ranks = cfbRankingsData?.ranks || [];
+    bodyHtml =
+      ranks.length === 0
+        ? `<div class="empty-state">Top 25 rankings loading from live feed...</div>`
+        : `<div class="standings-list">
+            ${ranks
+              .map((r) => {
+                const fav = isFavoriteTeam('college-football', r.abbrev);
+                const trendTxt =
+                  r.trend > 0 ? `▲${r.trend}` : r.trend < 0 ? `▼${Math.abs(r.trend)}` : '—';
+                const trendCol =
+                  r.trend > 0 ? '#50E39A' : r.trend < 0 ? '#FF5C6C' : 'rgba(255,255,255,0.45)';
+                return `
+                  <div class="standings-row ${r.rank <= 12 ? 'is-playoff-cut' : ''}">
+                    <span class="standings-seed">#${r.rank}</span>
+                    <button type="button" class="apple-fav-btn ${fav ? 'is-on' : ''}" data-st-fav-lg="college-football" data-st-fav="${esc(r.abbrev)}">★</button>
+                    ${r.logo ? `<img src="${esc(r.logo)}" alt="" class="apple-team-logo" loading="lazy" />` : ''}
+                    <div class="standings-team-col">
+                      <strong>${esc(r.name)}</strong>
+                      <span>${esc(r.record)}${r.points ? ` • ${r.points} Poll Pts` : ''}</span>
+                    </div>
+                    <span class="standings-trend" style="color:${trendCol};">${trendTxt}</span>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>`;
+  } else {
+    const confBlock =
+      nflStandingsData.find(
+        (c) => String(c.conference).toUpperCase() === activeStandingsFilter
+      ) || nflStandingsData[0];
+    const teams = confBlock?.teams || [];
+    bodyHtml =
+      teams.length === 0
+        ? `<div class="empty-state">NFL conference standings loading...</div>`
+        : `<div class="standings-list">
+            ${teams
+              .map((t, idx) => {
+                const seed = t.seed > 0 ? t.seed : idx + 1;
+                const inPlayoffs = seed <= 7;
+                const fav = isFavoriteTeam('nfl', t.abbrev);
+                return `
+                  <div class="standings-row ${inPlayoffs ? 'is-playoff-cut' : ''}">
+                    <span class="standings-seed">${seed}</span>
+                    <button type="button" class="apple-fav-btn ${fav ? 'is-on' : ''}" data-st-fav-lg="nfl" data-st-fav="${esc(t.abbrev)}">★</button>
+                    ${t.logo ? `<img src="${esc(t.logo)}" alt="" class="apple-team-logo" loading="lazy" />` : ''}
+                    <div class="standings-team-col">
+                      <strong>${esc(t.name)}</strong>
+                      <span>${inPlayoffs ? 'PLAYOFF PICTURE' : 'IN THE HUNT'}${t.streak ? ` • ${esc(t.streak)}` : ''}</span>
+                    </div>
+                    <div class="standings-nums">
+                      <strong>${esc(t.record)}</strong>
+                      <span>DIFF ${esc(t.diff)}</span>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>`;
+  }
+
+  return `
+    <div class="panel-card">
+      <div class="telemetry-tabs-bar" style="margin-bottom:12px;">
+        ${tabs
+          .map(
+            ([k, lbl]) => `
+          <button type="button" class="telemetry-tab-btn ${activeStandingsFilter === k ? 'active' : ''}" data-standings-tab="${k}">
+            ${esc(lbl)}
+          </button>`
+          )
+          .join('')}
+      </div>
+      ${bodyHtml}
+    </div>
+  `;
+}
+
+function wireStandingsEvents(container, callbacks) {
+  container.querySelectorAll('[data-standings-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeStandingsFilter = btn.getAttribute('data-standings-tab') || 'AFC';
+      renderLiveFootballHubView(callbacks);
+    });
+  });
+  container.querySelectorAll('[data-st-fav]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      toggleFavoriteTeam(
+        btn.getAttribute('data-st-fav-lg') || 'nfl',
+        btn.getAttribute('data-st-fav') || ''
+      );
+      renderRedZoneScoreboardTicker(callbacks);
+      renderLiveFootballHubView(callbacks);
+    });
+  });
+}
+
+// --- Photographic Ad-Free NFL & College Breaking News Wire ---
+function renderPhotographicNewsWireHtml() {
+  if (!footballNewsData || footballNewsData.length === 0) {
+    return `<div class="panel-card"><div class="empty-state">Loading live NFL &amp; NCAA headlines...</div></div>`;
+  }
+  return `
+    <div class="photo-news-grid">
+      ${footballNewsData
+        .map((n) => {
+          const bgStyle = n.imageUrl
+            ? `background-image:linear-gradient(180deg, rgba(6,10,16,0.16) 0%, rgba(6,10,16,0.58) 54%, rgba(5,9,14,0.95) 100%), url('${esc(n.imageUrl)}');`
+            : `background-image:linear-gradient(180deg, rgba(6,10,16,0.25) 0%, rgba(5,9,14,0.94) 100%), url('/images/stadium-hero.jpg');`;
+          return `
+            <a class="photo-news-card" href="${esc(n.articleUrl || '#')}" target="_blank" rel="noopener noreferrer" style="${bgStyle}">
+              <span class="apple-league-pill">${esc(n.league)}</span>
+              <h3 class="photo-news-headline">${esc(n.headline)}</h3>
+              ${n.description ? `<p class="photo-news-desc">${esc(n.description)}</p>` : ''}
+            </a>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+}
+
+// --- Full Apple Sports / ESPN-Killer Game Center Modal ---
+export async function openGameCenterModal(gameItem, callbacks = {}) {
+  if (typeof callbacks.openModal !== 'function') return;
+  const body = callbacks.openModal(
+    `${gameItem.awayName} vs ${gameItem.homeName}`,
+    `${gameItem.league === 'nfl' ? 'NFL' : 'NCAA'} Game Center • ${gameItem.statusDetail || 'Matchup'}`
+  );
+  if (!body) return;
+
+  body.innerHTML = `
+    <div class="photo-hero-card photo-hero-card--stadium" style="min-height:132px;">
+      <div class="photo-hero-inner" style="width:100%;justify-content:space-between;align-items:center;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          ${gameItem.awayLogo ? `<img src="${esc(gameItem.awayLogo)}" alt="" width="44" height="44" style="object-fit:contain;" />` : ''}
+          <div>
+            <div class="photo-hero-kicker">${esc(gameItem.awayRecord || 'AWAY')}</div>
+            <div style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:#fff;">${esc(gameItem.awayAbbrev)} ${gameItem.awayScore}</div>
+          </div>
+        </div>
+        <div style="text-align:center;">
+          <span class="apple-rz-badge" style="${gameItem.isRedZone ? '' : 'background:rgba(252,201,52,0.2);color:#fcc934;'}">${esc(gameItem.isRedZone ? 'RED ZONE' : gameItem.statusDetail || 'GAMEDAY')}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="text-align:right;">
+            <div class="photo-hero-kicker">${esc(gameItem.homeRecord || 'HOME')}</div>
+            <div style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:#fff;">${gameItem.homeScore} ${esc(gameItem.homeAbbrev)}</div>
+          </div>
+          ${gameItem.homeLogo ? `<img src="${esc(gameItem.homeLogo)}" alt="" width="44" height="44" style="object-fit:contain;" />` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" id="btn-gc-mirror-now" class="photo-glass-btn photo-glass-btn--gold">Mirror Live Drive on Scoreboard &amp; Jumbotron</button>
+    </div>
+    <div id="gc-live-details"><div class="panel-caption">Loading box score, team comparison bars &amp; headshot leaders...</div></div>
+  `;
+
+  body.querySelector('#btn-gc-mirror-now')?.addEventListener('click', () => {
+    if (typeof callbacks.onMirrorLiveGame === 'function') {
+      callbacks.onMirrorLiveGame(gameItem);
+    }
+  });
+
+  try {
+    const r = await fetch(
+      `/api/football-hub/game?league=${encodeURIComponent(gameItem.league)}&eventId=${encodeURIComponent(gameItem.eventId)}`
+    );
+    if (!r.ok) throw new Error('Summary unavailable');
+    const sum = await r.json();
+    const detailsEl = body.querySelector('#gc-live-details');
+    if (!detailsEl) return;
+
+    const awayWp = Math.max(1, Math.min(99, 100 - Number(sum.winProbHomePct || 50)));
+    const homeWp = Math.round((100 - awayWp) * 10) / 10;
+
+    detailsEl.innerHTML = `
+      <div class="gc-section-box">
+        <div style="display:flex;justify-content:space-between;font-size:0.76rem;font-weight:800;margin-bottom:5px;">
+          <span>${esc(gameItem.awayAbbrev)} WIN PROB ${awayWp.toFixed(1)}%</span>
+          <span>${homeWp.toFixed(1)}% ${esc(gameItem.homeAbbrev)}</span>
+        </div>
+        <div style="display:flex;height:9px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,0.1);">
+          <div style="width:${awayWp}%;background:${esc(gameItem.awayColorHex || '#C44D21')};"></div>
+          <div style="width:${homeWp}%;background:${esc(gameItem.homeColorHex || '#1B5E3A')};"></div>
+        </div>
+      </div>
+
+      ${
+        Array.isArray(sum.leaders) && sum.leaders.length > 0
+          ? `<div class="gc-section-box">
+              <div class="pro-command-kicker">HEADSHOT STAT LEADERS</div>
+              <div class="gc-leaders-grid">
+                ${sum.leaders
+                  .slice(0, 6)
+                  .map(
+                    (l) => `
+                  <div class="performer-mini-card">
+                    ${buildHeadshotAvatarHtml(l.name, l.headshot, '#FCC934', 38, l.jersey ? `#${l.jersey}` : '')}
+                    <div class="performer-mini-copy">
+                      <div class="performer-mini-top">
+                        <span class="performer-mvp-pill">${esc(l.teamAbbrev)}</span>
+                        <span class="performer-mini-name">${esc(l.name)}</span>
+                      </div>
+                      <span class="performer-mini-stats">${esc(l.statLine)}</span>
+                    </div>
+                  </div>`
+                  )
+                  .join('')}
+              </div>
+            </div>`
+          : ''
+      }
+
+      ${
+        Array.isArray(sum.teamStats) && sum.teamStats.length > 0
+          ? `<div class="gc-section-box">
+              <div class="pro-command-kicker">TEAM STAT COMPARISON</div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                ${sum.teamStats
+                  .map((st) => {
+                    const aNum = parseFloat(String(st.awayValue).replace(/[^0-9.]/g, '')) || 0;
+                    const hNum = parseFloat(String(st.homeValue).replace(/[^0-9.]/g, '')) || 0;
+                    const tot = aNum + hNum || 1;
+                    const aPct = Math.max(12, Math.min(88, Math.round((aNum / tot) * 100)));
+                    return `
+                      <div>
+                        <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:700;margin-bottom:3px;">
+                          <span style="font-family:var(--font-mono);">${esc(st.awayValue)}</span>
+                          <span style="opacity:0.72;text-transform:uppercase;font-size:0.7rem;letter-spacing:0.08em;">${esc(st.label)}</span>
+                          <span style="font-family:var(--font-mono);">${esc(st.homeValue)}</span>
+                        </div>
+                        <div style="display:flex;height:6px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,0.08);gap:2px;">
+                          <div style="width:${aPct}%;background:${esc(gameItem.awayColorHex || '#C44D21')};border-radius:99px;"></div>
+                          <div style="flex:1;background:${esc(gameItem.homeColorHex || '#1B5E3A')};border-radius:99px;"></div>
+                        </div>
+                      </div>`;
+                  })
+                  .join('')}
+              </div>
+            </div>`
+          : ''
+      }
+
+      ${
+        Array.isArray(sum.scoringPlays) && sum.scoringPlays.length > 0
+          ? `<div class="gc-section-box">
+              <div class="pro-command-kicker">SCORING SUMMARY (${sum.scoringPlays.length})</div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                ${sum.scoringPlays
+                  .map(
+                    (sp) => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,0.04);">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      ${sp.teamLogo ? `<img src="${esc(sp.teamLogo)}" alt="" width="22" height="22" />` : ''}
+                      <div>
+                        <div style="font-size:0.7rem;font-weight:800;color:#fcc934;">Q${sp.period} • ${esc(sp.clock)} • ${esc(sp.type)}</div>
+                        <div style="font-size:0.8rem;">${esc(sp.text)}</div>
+                      </div>
+                    </div>
+                    <strong style="font-family:var(--font-display);font-size:1.05rem;white-space:nowrap;">${sp.awayScore}–${sp.homeScore}</strong>
+                  </div>`
+                  )
+                  .join('')}
+              </div>
+            </div>`
+          : ''
+      }
+    `;
+  } catch {
+    const detailsEl = body.querySelector('#gc-live-details');
+    if (detailsEl && gameItem.lastPlayText) {
+      detailsEl.innerHTML = `<div class="gc-section-box"><div class="pro-command-kicker">LATEST SNAP</div><div>${esc(gameItem.lastPlayText)}</div></div>`;
+    }
+  }
+}
+
+// --- Interactive Family "Bleacher Pick'em" Modal & Live Leaderboard ---
+export function gradeFamilyPickemEntries(picks = [], game = {}) {
+  const totalPts = Number(game.awayScore || 0) + Number(game.homeScore || 0);
+  const leaderSide =
+    game.awayScore > game.homeScore
+      ? 'away'
+      : game.homeScore > game.awayScore
+        ? 'home'
+        : '';
+  const topStar = computeLiveTopPerformers(game)?.[0]?.tag || '';
+
+  return [...picks]
+    .map((p) => {
+      let score = 0;
+      if (leaderSide && p.winnerSide === leaderSide) score += 1;
+      if (totalPts > 0 && Number.isFinite(Number(p.totalLine))) {
+        const hitOver = totalPts > Number(p.totalLine);
+        if ((p.totalChoice === 'over' && hitOver) || (p.totalChoice === 'under' && !hitOver)) {
+          score += 1;
+        }
+      }
+      if (
+        p.mvpPick &&
+        topStar &&
+        topStar.toLowerCase().includes(String(p.mvpPick).toLowerCase())
+      ) {
+        score += 1;
+      }
+      return { ...p, points: score };
+    })
+    .sort((a, b) => b.points - a.points || a.updatedAt - b.updatedAt);
+}
+
+export async function openFamilyBleacherPickemModal(roomCode, game, openModalFn, candidatePlayers = []) {
+  if (!roomCode) return;
+  const body = openModalFn(
+    'Family Bleacher Pick-em',
+    `Room ${roomCode} • Bragging-Rights Predictions (No Gambling)`
+  );
+  if (!body) return;
+
+  let currentPicks = [];
+  try {
+    const r = await fetch(`/api/bleacher-cast?room=${encodeURIComponent(roomCode)}`);
+    if (r.ok) {
+      const d = await r.json();
+      if (Array.isArray(d.picks)) currentPicks = d.picks;
+    }
+  } catch {
+    // ignore
+  }
+
+  const savedFan = localStorage.getItem(PICKEM_FAN_KEY) || '';
+  const curTotal = Number(game.awayScore || 0) + Number(game.homeScore || 0);
+  const smartLine = curTotal > 24 ? Math.floor(curTotal + 13) + 0.5 : 34.5;
+  let selWinner = 'away';
+  let selTotal = 'over';
+  let selMvp = candidatePlayers[0] || game.awayName;
+
+  const renderModal = () => {
+    const graded = gradeFamilyPickemEntries(currentPicks, game);
+    body.innerHTML = `
+      <div class="photo-hero-card photo-hero-card--pylon" style="min-height:112px;">
+        <div class="photo-hero-inner">
+          <div>
+            <span class="photo-hero-kicker">BLEACHER CAST • ROOM ${esc(roomCode)}</span>
+            <h3 class="photo-hero-title">Family Gameday Pick'em</h3>
+          </div>
+        </div>
+      </div>
+
+      <div class="gc-section-box">
+        <div class="pro-command-kicker">LOCK IN YOUR 3 PICKS</div>
+        <input id="inp-pickem-fan" type="text" maxlength="22" placeholder="Your Name (e.g. Grandpa Joe, Mom)" value="${esc(savedFan)}" style="width:100%;margin-bottom:10px;" />
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+          <button type="button" class="photo-glass-btn ${selWinner === 'away' ? 'photo-glass-btn--gold' : ''}" data-pk-win="away">
+            Winner: ${esc(game.awayName)}
+          </button>
+          <button type="button" class="photo-glass-btn ${selWinner === 'home' ? 'photo-glass-btn--gold' : ''}" data-pk-win="home">
+            Winner: ${esc(game.homeName)}
+          </button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+          <button type="button" class="photo-glass-btn ${selTotal === 'over' ? 'photo-glass-btn--gold' : ''}" data-pk-tot="over">
+            Over ${smartLine} Pts
+          </button>
+          <button type="button" class="photo-glass-btn ${selTotal === 'under' ? 'photo-glass-btn--gold' : ''}" data-pk-tot="under">
+            Under ${smartLine} Pts
+          </button>
+        </div>
+
+        <input id="inp-pickem-mvp" type="text" maxlength="34" placeholder="MVP Pick (e.g. #12 Leo)" value="${esc(selMvp)}" style="width:100%;margin-bottom:10px;" />
+
+        <button type="button" id="btn-submit-pickem" class="primary-btn" style="width:100%;">Lock In Family Picks</button>
+      </div>
+
+      <div class="gc-section-box">
+        <div class="pro-command-kicker">FAMILY CROWN LEADERBOARD (${graded.length})</div>
+        ${
+          graded.length === 0
+            ? `<div class="panel-caption">Be the first in the bleachers to lock in picks!</div>`
+            : `<div style="display:flex;flex-direction:column;gap:6px;">
+                ${graded
+                  .map(
+                    (p, idx) => `
+                  <div class="standings-row ${idx === 0 ? 'is-playoff-cut' : ''}">
+                    <span class="standings-seed">${idx === 0 ? '#1' : `#${idx + 1}`}</span>
+                    <div class="standings-team-col">
+                      <strong>${esc(p.fanName)}</strong>
+                      <span>${esc(p.winnerSide === 'home' ? game.homeName : game.awayName)} • ${esc(String(p.totalChoice).toUpperCase())} ${p.totalLine}${p.mvpPick ? ` • MVP ${esc(p.mvpPick)}` : ''}</span>
+                    </div>
+                    <strong style="font-family:var(--font-display);font-size:1.15rem;color:#fcc934;">${p.points}/3 PTS</strong>
+                  </div>`
+                  )
+                  .join('')}
+              </div>`
+        }
+      </div>
+    `;
+
+    body.querySelectorAll('[data-pk-win]').forEach((b) => {
+      b.addEventListener('click', () => {
+        selWinner = b.getAttribute('data-pk-win');
+        renderModal();
+      });
+    });
+    body.querySelectorAll('[data-pk-tot]').forEach((b) => {
+      b.addEventListener('click', () => {
+        selTotal = b.getAttribute('data-pk-tot');
+        renderModal();
+      });
+    });
+    body.querySelector('#btn-submit-pickem')?.addEventListener('click', async () => {
+      const fanName = body.querySelector('#inp-pickem-fan')?.value?.trim() || '';
+      selMvp = body.querySelector('#inp-pickem-mvp')?.value?.trim() || '';
+      if (!fanName) return;
+      try {
+        localStorage.setItem(PICKEM_FAN_KEY, fanName);
+      } catch {
+        // ignore
+      }
+      const resp = await fetch('/api/bleacher-cast/pick', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomCode,
+          fanName,
+          winnerSide: selWinner,
+          totalChoice: selTotal,
+          totalLine: smartLine,
+          mvpPick: selMvp,
+        }),
+      });
+      if (resp.ok) {
+        const d = await resp.json();
+        if (Array.isArray(d.picks)) currentPicks = d.picks;
+        renderModal();
+      }
+    });
+  };
+
+  renderModal();
+}
+
+export function initWave7LiveHub(callbacks = {}) {
+  document.querySelectorAll('[data-live-hub-sec]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeHubSection = btn.getAttribute('data-live-hub-sec') || 'scores';
+      renderLiveFootballHubView(callbacks);
+    });
+  });
+
+  document.getElementById('btn-live-hub-refresh')?.addEventListener('click', () => {
+    lastHubFetchAt = 0;
+    refreshLiveFootballHubData(callbacks);
+  });
+
+  refreshLiveFootballHubData(callbacks);
+  if (hubRefreshTimer) clearInterval(hubRefreshTimer);
+  hubRefreshTimer = setInterval(() => refreshLiveFootballHubData(callbacks), 35000);
+}

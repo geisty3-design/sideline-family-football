@@ -80,12 +80,13 @@ public final class ProStudioUi {
     public static final int ICON_CARD = 34;
     public static final int ICON_QR = 35;
     public static final int ICON_FILM = 36;
+    public static final int ICON_LIVE_SIGNAL = 37;
 
     private static final Typeface CONDENSED_BOLD =
             Typeface.create("sans-serif-condensed", Typeface.BOLD);
     private static final Typeface SANS_BOLD = Typeface.create("sans-serif", Typeface.BOLD);
 
-    private static final LruCache<String, Bitmap> LOGO_CACHE = new LruCache<>(56);
+    private static final LruCache<String, Bitmap> LOGO_CACHE = new LruCache<>(120);
     private static final Set<String> IN_FLIGHT_URLS =
             Collections.synchronizedSet(new HashSet<String>());
     private static final ExecutorService LOGO_POOL = Executors.newFixedThreadPool(3);
@@ -625,6 +626,16 @@ public final class ProStudioUi {
                     path.lineTo(12.4f, 10.8f);
                     path.close();
                     canvas.drawPath(path, strokePaint);
+                    break;
+                }
+                case ICON_LIVE_SIGNAL: {
+                    canvas.drawCircle(12f, 12f, 2.2f, fillPaint);
+                    oval.set(6.5f, 6.5f, 17.5f, 17.5f);
+                    canvas.drawArc(oval, -45f, 90f, false, strokePaint);
+                    canvas.drawArc(oval, 135f, 90f, false, strokePaint);
+                    oval.set(3.0f, 3.0f, 21.0f, 21.0f);
+                    canvas.drawArc(oval, -45f, 90f, false, strokePaint);
+                    canvas.drawArc(oval, 135f, 90f, false, strokePaint);
                     break;
                 }
             }
@@ -1204,5 +1215,239 @@ public final class ProStudioUi {
         }
         return card;
     }
+
+    /**
+     * Circular Athlete Headshot Portrait View (NFL/NCAA ESPN CDN Headshot OR Local Youth Portrait Bitmap)
+     * with metallic team-color specular ring and condensed jersey/initials fallback.
+     */
+    public static final class HeadshotAvatarView extends View {
+        private String label = "AT";
+        private String imageUrl = "";
+        private Bitmap localPhoto = null;
+        private int ringColor = 0xFFFCC934;
+
+        private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint txtPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path clipCircle = new Path();
+        private final Rect srcRect = new Rect();
+        private final RectF dstRect = new RectF();
+
+        public HeadshotAvatarView(Context context) {
+            super(context);
+            ringPaint.setStyle(Paint.Style.STROKE);
+            txtPaint.setTypeface(CONDENSED_BOLD);
+            txtPaint.setTextAlign(Paint.Align.CENTER);
+        }
+
+        public void bindAvatar(
+                String playerName,
+                String jerseyBadge,
+                String headshotUrl,
+                Bitmap customLocalBitmap,
+                int accentColor) {
+            this.ringColor = 0xFF000000 | (accentColor & 0x00FFFFFF);
+            this.localPhoto = customLocalBitmap;
+            this.imageUrl = headshotUrl == null ? "" : headshotUrl.trim();
+            if (jerseyBadge != null && !jerseyBadge.trim().isEmpty()) {
+                String j = jerseyBadge.trim();
+                this.label = j.startsWith("#") ? j : ("#" + j);
+            } else {
+                this.label = computeMonogram(playerName);
+            }
+            if (this.localPhoto == null && !this.imageUrl.isEmpty()
+                    && LOGO_CACHE.get(this.imageUrl) == null) {
+                requestLogoAsync(this.imageUrl, this);
+            }
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            int w = getWidth();
+            int h = getHeight();
+            if (w <= 2 || h <= 2) return;
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+            float stroke = Math.max(1.8f, Math.min(w, h) * 0.06f);
+            float rad = Math.min(w, h) * 0.5f - stroke * 0.6f;
+
+            bgPaint.setColor(0xFF0B131E);
+            canvas.drawCircle(cx, cy, rad, bgPaint);
+
+            Bitmap bmp = (localPhoto != null && !localPhoto.isRecycled())
+                    ? localPhoto
+                    : (imageUrl.isEmpty() ? null : LOGO_CACHE.get(imageUrl));
+
+            if (bmp != null && !bmp.isRecycled()) {
+                clipCircle.reset();
+                clipCircle.addCircle(cx, cy, rad, Path.Direction.CW);
+                int save = canvas.save();
+                canvas.clipPath(clipCircle);
+
+                int bw = bmp.getWidth();
+                int bh = bmp.getHeight();
+                dstRect.set(cx - rad, cy - rad, cx + rad, cy + rad);
+                float scale = Math.max(dstRect.width() / (float) bw, dstRect.height() / (float) bh);
+                int cropW = Math.min(bw, Math.max(1, Math.round(dstRect.width() / scale)));
+                int cropH = Math.min(bh, Math.max(1, Math.round(dstRect.height() / scale)));
+                int sx = (bw - cropW) / 2;
+                int sy = Math.max(0, (bh - cropH) / 4);
+                srcRect.set(sx, sy, sx + cropW, Math.min(bh, sy + cropH));
+                canvas.drawBitmap(bmp, srcRect, dstRect, bmpPaint);
+                canvas.restoreToCount(save);
+            } else {
+                txtPaint.setColor(0xFFFCC934);
+                txtPaint.setTextSize(rad * (label.length() >= 3 ? 0.64f : 0.78f));
+                Paint.FontMetrics fm = txtPaint.getFontMetrics();
+                canvas.drawText(label, cx, cy - (fm.ascent + fm.descent) * 0.5f, txtPaint);
+            }
+
+            ringPaint.setStrokeWidth(stroke);
+            ringPaint.setColor(ringColor);
+            canvas.drawCircle(cx, cy, rad, ringPaint);
+        }
+    }
+
+    public static void requestRemoteBannerAsync(final String urlStr, final View targetView) {
+        if (urlStr == null || !urlStr.startsWith("https://")) return;
+        if (!IN_FLIGHT_URLS.add(urlStr)) return;
+        LOGO_POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection conn = null;
+                try {
+                    URL url = new URL(urlStr);
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setConnectTimeout(7000);
+                    conn.setReadTimeout(7000);
+                    conn.setRequestProperty("User-Agent", "SidelineFamilyPixel/4.3");
+                    if (conn.getResponseCode() == 200) {
+                        InputStream is = conn.getInputStream();
+                        Bitmap raw = BitmapFactory.decodeStream(is);
+                        is.close();
+                        if (raw != null) {
+                            int maxSide = 440;
+                            final Bitmap scaled;
+                            if (raw.getWidth() > maxSide || raw.getHeight() > maxSide) {
+                                float ratio = Math.min(
+                                        (float) maxSide / raw.getWidth(),
+                                        (float) maxSide / raw.getHeight());
+                                scaled = Bitmap.createScaledBitmap(
+                                        raw,
+                                        Math.max(1, Math.round(raw.getWidth() * ratio)),
+                                        Math.max(1, Math.round(raw.getHeight() * ratio)),
+                                        true);
+                            } else {
+                                scaled = raw;
+                            }
+                            LOGO_CACHE.put(urlStr, scaled);
+                            MAIN_HANDLER.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (targetView != null) targetView.invalidate();
+                                }
+                            });
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    IN_FLIGHT_URLS.remove(urlStr);
+                    if (conn != null) conn.disconnect();
+                }
+            }
+        });
+    }
+
+    public static Drawable createRemotePhotoCardDrawable(
+            final Context ctx,
+            final String remoteUrl,
+            final int fallbackResId,
+            final float radiusDp,
+            final View hostView) {
+        final String cleanUrl = remoteUrl == null ? "" : remoteUrl.trim();
+        if (!cleanUrl.isEmpty() && LOGO_CACHE.get(cleanUrl) == null) {
+            requestRemoteBannerAsync(cleanUrl, hostView);
+        }
+        final Drawable fallbackDrawable = createPhotographicCardDrawable(
+                ctx, fallbackResId, 0xFF102030, 0xFF05090F, radiusDp, 138);
+        final float radPx = UiTheme.dp(ctx, radiusDp);
+        final float rimStroke = Math.max(1f, UiTheme.dp(ctx, 1f));
+
+        return new Drawable() {
+            private final Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            private final Paint vignettePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Path clip = new Path();
+            private final Rect srcRect = new Rect();
+            private final RectF dstRect = new RectF();
+
+            {
+                rimPaint.setStyle(Paint.Style.STROKE);
+                rimPaint.setStrokeWidth(rimStroke);
+                rimPaint.setColor(0x38FFFFFF);
+            }
+
+            @Override
+            public void draw(Canvas canvas) {
+                Rect b = getBounds();
+                if (b.width() <= 2 || b.height() <= 2) return;
+                Bitmap remoteBmp = cleanUrl.isEmpty() ? null : LOGO_CACHE.get(cleanUrl);
+                if (remoteBmp == null || remoteBmp.isRecycled()) {
+                    fallbackDrawable.setBounds(b);
+                    fallbackDrawable.draw(canvas);
+                    return;
+                }
+                dstRect.set(b.left, b.top, b.right, b.bottom);
+                clip.reset();
+                clip.addRoundRect(dstRect, radPx, radPx, Path.Direction.CW);
+                int save = canvas.save();
+                canvas.clipPath(clip);
+
+                int bw = remoteBmp.getWidth();
+                int bh = remoteBmp.getHeight();
+                float scale = Math.max(dstRect.width() / (float) bw, dstRect.height() / (float) bh);
+                int cropW = Math.min(bw, Math.max(1, Math.round(dstRect.width() / scale)));
+                int cropH = Math.min(bh, Math.max(1, Math.round(dstRect.height() / scale)));
+                int sx = (bw - cropW) / 2;
+                int sy = Math.max(0, (bh - cropH) / 3);
+                srcRect.set(sx, sy, sx + cropW, Math.min(bh, sy + cropH));
+                canvas.drawBitmap(remoteBmp, srcRect, dstRect, bmpPaint);
+
+                vignettePaint.setShader(new LinearGradient(
+                        0f, dstRect.top, 0f, dstRect.bottom,
+                        new int[] {0x2205090E, 0x6605090E, 0xEB04080E},
+                        new float[] {0f, 0.48f, 1f},
+                        Shader.TileMode.CLAMP));
+                canvas.drawRect(dstRect, vignettePaint);
+                canvas.restoreToCount(save);
+
+                RectF rimRect = new RectF(
+                        dstRect.left + rimStroke * 0.5f,
+                        dstRect.top + rimStroke * 0.5f,
+                        dstRect.right - rimStroke * 0.5f,
+                        dstRect.bottom - rimStroke * 0.5f);
+                canvas.drawRoundRect(rimRect, radPx, radPx, rimPaint);
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+                bmpPaint.setAlpha(alpha);
+            }
+
+            @Override
+            public void setColorFilter(ColorFilter colorFilter) {
+                bmpPaint.setColorFilter(colorFilter);
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        };
+    }
 }
+
 

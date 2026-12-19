@@ -4159,4 +4159,640 @@ html[data-theme='night'] .pat-choice-btn.skip {
   }
 }
 
+/* ============================================================================
+   v4.3.0 GO-TO FOOTBALL HUB (APPLE SPORTS + ESPN + SLEEPER BROADCAST STUDIO)
+   ============================================================================ */
+
+/* Circular Athlete Headshot Portrait Ring */
+.pro-headshot-ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.18), rgba(8, 14, 22, 0.94));
+  border: 2px solid var(--hs-accent, #fcc934);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.pro-headshot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.pro-headshot-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #fcc934;
+}
+
+/* Collapsible RedZone & Favorite Teams Ticker on Scoreboard */
+.rz-ticker-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: rgba(9, 14, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(16px);
+}
+
+.rz-ticker-hub-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(252, 201, 52, 0.45);
+  background: rgba(252, 201, 52, 0.16);
+  color: #fcc934;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.rz-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #ff3b4e;
+  box-shadow: 0 0 8px #ff3b4e;
+}
+
+.rz-ticker-scroll {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rz-ticker-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.rz-ticker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.rz-ticker-chip:hover {
+  transform: translateY(-1px);
+  border-color: rgba(252, 201, 52, 0.55);
+}
+
+.rz-ticker-chip.is-redzone {
+  background: linear-gradient(120deg, rgba(255, 44, 72, 0.24), rgba(18, 10, 16, 0.85));
+  border-color: rgba(255, 76, 98, 0.68);
+}
+
+.rz-ticker-chip.is-fav {
+  border-color: rgba(252, 201, 52, 0.55);
+}
+
+.rz-mini-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ff3b4e;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.rz-fav-star {
+  color: #fcc934;
+  font-size: 0.78rem;
+}
+
+.rz-chip-logo {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+}
+
+.rz-chip-score {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  color: #fcc934;
+}
+
+.rz-chip-status {
+  font-size: 0.68rem;
+  opacity: 0.74;
+}
+
+/* Sleeper-Style Live Top Performers & Fantasy-Point (FPTS) Strip */
+.performers-strip-wrap {
+  margin-bottom: 12px;
+}
+
+.performers-strip-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+
+.performers-cards-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 3px;
+  scrollbar-width: none;
+}
+.performers-cards-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.performer-mini-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 210px;
+  padding: 8px 11px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  flex-shrink: 0;
+}
+
+.performer-mini-card.is-mvp {
+  background: linear-gradient(125deg, rgba(252, 201, 52, 0.16), rgba(255, 255, 255, 0.04));
+  border-color: rgba(252, 201, 52, 0.52);
+}
+
+.performer-mini-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.performer-mini-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.performer-mvp-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fcc934;
+  color: #10161e;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.performer-mini-name {
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.performer-mini-stats {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.performer-fpts-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-left: 6px;
+}
+
+.performer-fpts-num {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #50e39a;
+}
+
+.performer-fpts-lbl {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  opacity: 0.72;
+}
+
+/* Live Hub View Filters & Apple Sports Matchup Grid */
+.live-hub-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.live-hub-chips {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.live-hub-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.live-filter-chip {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-size: 0.79rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.live-filter-chip.active {
+  background: var(--active-team-hex, #fcc934);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.live-hub-search {
+  min-width: 210px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(7, 12, 19, 0.75);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+}
+
+.live-scorecards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 13px;
+}
+
+.apple-game-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--away-c, #c44d21) 24%, transparent), transparent 55%),
+    radial-gradient(circle at 100% 100%, color-mix(in srgb, var(--home-c, #1b5e3a) 24%, transparent), transparent 55%),
+    rgba(11, 17, 26, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+}
+
+.apple-game-card.is-redzone {
+  border-color: rgba(255, 59, 78, 0.78);
+  box-shadow: 0 0 0 1px rgba(255, 59, 78, 0.35), 0 12px 30px rgba(255, 38, 64, 0.18);
+}
+
+.apple-game-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.apple-league-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+
+.apple-rz-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ff3b4e;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+
+.apple-live-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(80, 227, 154, 0.2);
+  color: #50e39a;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+
+.apple-status-txt {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #fcc934;
+}
+
+.apple-tv-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  opacity: 0.72;
+  letter-spacing: 0.06em;
+}
+
+.apple-teams-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.apple-team-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.apple-team-id {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.apple-fav-btn {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  color: rgba(255, 255, 255, 0.28);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.apple-fav-btn.is-on {
+  color: #fcc934;
+}
+
+.apple-team-logo {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.apple-rank-num {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  font-weight: 800;
+  color: #fcc934;
+}
+
+.apple-team-name {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.apple-team-rec {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  opacity: 0.62;
+}
+
+.apple-poss-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #fcc934;
+  box-shadow: 0 0 8px #fcc934;
+}
+
+.apple-team-score {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-situation-bar {
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.apple-leader-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.apple-leader-copy {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.74rem;
+  line-height: 1.25;
+}
+.apple-leader-copy span {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  opacity: 0.78;
+}
+
+.apple-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+.apple-card-actions .photo-glass-btn {
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Standings & Top 25 Rows */
+.standings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.standings-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.standings-row.is-playoff-cut {
+  border-color: rgba(252, 201, 52, 0.34);
+  background: linear-gradient(90deg, rgba(252, 201, 52, 0.09), rgba(255, 255, 255, 0.03));
+}
+
+.standings-seed {
+  width: 28px;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #fcc934;
+  text-align: center;
+}
+
+.standings-team-col {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.standings-team-col strong {
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.standings-team-col span {
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  opacity: 0.68;
+}
+
+.standings-nums {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-family: var(--font-mono);
+}
+.standings-nums strong {
+  font-size: 0.86rem;
+}
+.standings-nums span {
+  font-size: 0.68rem;
+  opacity: 0.72;
+}
+
+.standings-trend {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+/* Photographic Breaking News Wire Grid */
+.photo-news-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 13px;
+}
+
+.photo-news-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 214px;
+  padding: 16px;
+  border-radius: 22px;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  text-decoration: none;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.photo-news-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(252, 201, 52, 0.65);
+}
+
+.photo-news-card .apple-league-pill {
+  align-self: flex-start;
+  background: #fcc934;
+  color: #10161e;
+}
+
+.photo-news-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: 0.01em;
+}
+
+.photo-news-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.82);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Game Center Modal Sections */
+.gc-section-box {
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.gc-leaders-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+
 

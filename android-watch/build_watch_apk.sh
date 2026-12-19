@@ -139,6 +139,7 @@ ${PHONE_JAVA_DIR}/BayflLeagueManager.java
 ${PHONE_JAVA_DIR}/GameState.java
 ${PHONE_JAVA_DIR}/UiTheme.java
 ${PHONE_JAVA_DIR}/ProStudioUi.java
+${PHONE_JAVA_DIR}/EspnRosterClient.java
 EOF
 
 javac \

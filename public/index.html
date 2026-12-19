@@ -188,15 +188,16 @@
 
       <div id="bleacher-spectator-banner" class="viewer-notice hidden">
         <div>
-          <strong id="bleacher-spectator-title">📺 Live Bleacher Cast:</strong>
-          <span id="bleacher-spectator-sub">Connected to live Pixel sideline feed! Send a cheer:</span>
+          <strong id="bleacher-spectator-title">LIVE BLEACHER CAST:</strong>
+          <span id="bleacher-spectator-sub">Connected to live sideline feed.</span>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <button id="btn-bleacher-live-audio" type="button" class="inline-action-btn" aria-pressed="false" title="Hear live touchdowns, organ stingers &amp; booth commentary">🔇 Live Audio: OFF</button>
-          <button type="button" class="inline-action-btn" data-bleacher-react="clap">👏 Clap</button>
-          <button type="button" class="inline-action-btn" data-bleacher-react="fire">🔥 Big Play</button>
-          <button type="button" class="inline-action-btn" data-bleacher-react="football">🏈 TD!</button>
-          <button type="button" class="inline-action-btn" data-bleacher-react="cheer">📣 Go Team</button>
+          <button id="btn-bleacher-pickem" type="button" class="inline-action-btn" style="background:#fcc934;color:#10161e;font-weight:800;">Family Pick'em</button>
+          <button id="btn-bleacher-live-audio" type="button" class="inline-action-btn" aria-pressed="false" title="Hear live touchdowns, organ stingers &amp; booth commentary">Audio: OFF</button>
+          <button type="button" class="inline-action-btn" data-bleacher-react="clap">Clap</button>
+          <button type="button" class="inline-action-btn" data-bleacher-react="fire">Big Play</button>
+          <button type="button" class="inline-action-btn" data-bleacher-react="football">TD!</button>
+          <button type="button" class="inline-action-btn" data-bleacher-react="cheer">Go Team</button>
           <button id="btn-exit-bleacher-cast" type="button" class="inline-action-btn">Exit</button>
         </div>
       </div>
@@ -228,6 +229,9 @@
         </div>
         <button id="btn-exit-spectator" type="button" class="inline-action-btn">Start My Scoreboard</button>
       </div>
+
+      <!-- Collapsible Live NFL, NCAA Top 25 & RedZone Score Ticker -->
+      <div id="live-redzone-ticker-strip" class="rz-ticker-strip hidden" aria-label="Live NFL and College Football Scores"></div>
 
       <!-- Photographic Broadcast Stadium Scorebug -->
       <div class="scorebug" aria-label="Game Scoreboard">
@@ -490,8 +494,9 @@
               </button>
             </div>
 
-            <!-- Telemetry Pane 1: Box Score + Recent Plays Preview -->
+            <!-- Telemetry Pane 1: Top Performers FPTS + Box Score + Photographic Quick Tools -->
             <div id="telemetry-pane-box" class="telemetry-pane">
+              <div id="top-performers-strip-host"></div>
               <div class="boxscore-scroll">
                 <table class="boxscore-table" aria-label="Period by period box score">
                   <thead id="boxscore-thead"></thead>
@@ -623,9 +628,29 @@
 
       <div id="rules-guide-grid" class="rules-guide-grid"></div>
     </section>
+
+    <!-- VIEW 5: GO-TO GAMEDAY LIVE HUB (NFL + NCAA TOP 25 + REDZONE + STANDINGS + NEWS WIRE) -->
+    <section id="view-live" class="view-panel hidden">
+      <div class="photo-hero-card photo-hero-card--stadium">
+        <div class="photo-hero-inner">
+          <div>
+            <span class="photo-hero-kicker">NFL • NCAA TOP 25 • REDZONE • NEWS WIRE</span>
+            <h2 class="photo-hero-title">Gameday Live Hub</h2>
+          </div>
+          <div class="photo-hero-actions">
+            <button type="button" class="photo-glass-btn photo-glass-btn--gold active" data-live-hub-sec="scores">Live Scores</button>
+            <button type="button" class="photo-glass-btn" data-live-hub-sec="standings">Standings &amp; Top 25</button>
+            <button type="button" class="photo-glass-btn" data-live-hub-sec="news">News Wire</button>
+            <button id="btn-live-hub-refresh" type="button" class="photo-glass-btn" title="Refresh Live Feed">Refresh</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="live-hub-content"></div>
+    </section>
   </main>
 
-  <!-- Android 17 Material 3 Expressive Bottom Navigation Bar -->
+  <!-- Android 18 Material 3 Expressive Bottom Navigation Bar -->
   <nav class="view-tabs m3-bottom-nav" aria-label="Primary destinations">
     <button id="tab-btn-scoreboard" type="button" class="view-tab active" data-view="scoreboard">
       <span class="m3-nav-pill" aria-hidden="true">
@@ -634,7 +659,18 @@
           <path d="M12 5v14M6 10h2v4H6zM16 10h2v4h-2z" />
         </svg>
       </span>
-      <span class="m3-nav-label">Scoreboard</span>
+      <span class="m3-nav-label">Score</span>
+    </button>
+
+    <button id="tab-btn-live" type="button" class="view-tab" data-view="live">
+      <span class="m3-nav-pill" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="2.2" />
+          <path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14" />
+        </svg>
+        <span id="live-hub-count-badge" class="tab-count hidden">0</span>
+      </span>
+      <span class="m3-nav-label">Live</span>
     </button>
 
     <button id="tab-btn-roster" type="button" class="view-tab" data-view="roster">
@@ -906,7 +942,7 @@
       <div class="photo-hero-card photo-hero-card--stadium" style="min-height:128px;margin-bottom:1rem;">
         <div class="photo-hero-inner">
           <div>
-            <span class="photo-hero-kicker">RELEASE v4.2 • ANDROID 18 &amp; WEAR OS 6</span>
+            <span class="photo-hero-kicker">RELEASE v4.3 • ANDROID 18 &amp; WEAR OS 6</span>
             <h3 class="photo-hero-title">Native Pixel Suite</h3>
           </div>
         </div>
@@ -915,30 +951,30 @@
       <div class="pixel-install-grid">
         <div class="pixel-options-col">
           <div class="pixel-option-box pixel-option-box--photo-helmet">
-            <span class="photo-hero-kicker">GOOGLE PIXEL PHONE • v4.2</span>
+            <span class="photo-hero-kicker">GOOGLE PIXEL PHONE • v4.3</span>
             <h3 class="pixel-opt-heading" style="color:#fff;">SidelineFamily-Pixel.apk</h3>
             <a
               id="link-download-pixel-apk"
-              href="/downloads/SidelineFamily-Pixel.apk?v=4.2"
+              href="/downloads/SidelineFamily-Pixel.apk?v=4.3"
               download="SidelineFamily-Pixel.apk"
               class="photo-glass-btn photo-glass-btn--gold"
               style="margin-top:0.55rem;"
             >
-              Download Phone APK (v4.2)
+              Download Phone APK (v4.3)
             </a>
           </div>
 
           <div class="pixel-option-box pixel-option-box--photo-aerial">
-            <span class="photo-hero-kicker">PIXEL WATCH 4 • STANDALONE WEAR OS v4.2</span>
+            <span class="photo-hero-kicker">PIXEL WATCH 4 • STANDALONE WEAR OS v4.3</span>
             <h3 class="pixel-opt-heading" style="color:#fff;">SidelineFamily-PixelWatch4.apk</h3>
             <a
               id="link-download-watch-apk"
-              href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.2"
+              href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.3"
               download="SidelineFamily-PixelWatch4.apk"
               class="photo-glass-btn"
               style="margin-top:0.55rem;"
             >
-              Download Watch 4 APK (v4.2)
+              Download Watch 4 APK (v4.3)
             </a>
           </div>
 
