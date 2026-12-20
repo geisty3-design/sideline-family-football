@@ -697,7 +697,10 @@ public final class Wave7LiveHubSuite {
 
         public void buildFullLiveHubTab(
                 final UiTheme theme, LinearLayout contentColumn, int stadiumHeroResId) {
-            if (liveGames.isEmpty() && !loadingScores) {
+            if ((liveGames.isEmpty()
+                            || (("playoffs".equals(activeSection) || "standings".equals(activeSection))
+                                    && (nflStandings.isEmpty() || cfbTop25.isEmpty())))
+                    && !loadingScores) {
                 refreshAllAsync(true);
             }
 

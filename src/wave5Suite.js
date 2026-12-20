@@ -594,72 +594,50 @@ export { shareOrDownloadVideoBlob };
 // ============================================================================
 // PILLAR 5: SEASON SCHEDULE, SNACK & CHAIN-GANG ROSTER + .ICS EXPORT
 // ============================================================================
-function nextSaturdayIso(offsetWeeks = 0) {
-  const d = new Date();
-  const diff = (6 - d.getDay() + 7) % 7;
-  d.setDate(d.getDate() + diff + offsetWeeks * 7);
-  return d.toISOString().slice(0, 10);
+function isLegacyAutoSeededRow(row) {
+  if (!row || typeof row !== 'object') return false;
+  const snack = String(row.snackFamily || '');
+  const note = String(row.carpoolNote || '');
+  return (
+    snack === 'Martinez Family (Oranges & Water)' ||
+    snack === 'Cole Family (Gatorade & Pretzels)' ||
+    snack === 'Garrett Family (Fruit & Granola)' ||
+    snack === 'Open — Tap to Assign' ||
+    note === 'Team Picture Day 9:00 AM'
+  );
 }
 
-export function loadWebSeasonSchedule(game) {
+export function loadWebSeasonSchedule() {
   try {
     const raw = localStorage.getItem(KEY_WEB_SCHEDULE);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) {
+        const cleaned = parsed.filter((r) => !isLegacyAutoSeededRow(r));
+        if (cleaned.length !== parsed.length) {
+          localStorage.setItem(KEY_WEB_SCHEDULE, JSON.stringify(cleaned));
+        }
+        return cleaned;
+      }
     }
   } catch {
     // Ignored
   }
-  return [
-    {
-      weekNumber: 1,
-      dateIso: nextSaturdayIso(0),
-      kickoffTime: '10:00',
-      opponentName: game?.awayName || 'Hamburg Hawks',
-      opponentColorHex: game?.awayColor || '#8B2635',
-      isHome: true,
-      fieldLocation: 'Home Stadium Turf',
-      snackFamily: 'Martinez Family (Oranges & Water)',
-      chainGangCrew: 'Dad + Coach Mike',
-      carpoolNote: 'Warmups 45m early',
-    },
-    {
-      weekNumber: 2,
-      dateIso: nextSaturdayIso(1),
-      kickoffTime: '11:30',
-      opponentName: 'Oley Valley Lynx',
-      opponentColorHex: '#0E4D92',
-      isHome: false,
-      fieldLocation: 'Oley Valley Youth Field',
-      snackFamily: 'Cole Family (Gatorade & Pretzels)',
-      chainGangCrew: 'Away Game (Host Chains)',
-      carpoolNote: 'Carpool leaves 10:15 AM',
-    },
-    {
-      weekNumber: 3,
-      dateIso: nextSaturdayIso(2),
-      kickoffTime: '10:00',
-      opponentName: 'Twin Valley Raiders',
-      opponentColorHex: '#1B5E3A',
-      isHome: true,
-      fieldLocation: 'Home Stadium Turf',
-      snackFamily: 'Garrett Family (Fruit & Granola)',
-      chainGangCrew: 'Uncle Dave + Sam',
-      carpoolNote: 'Team Picture Day 9:00 AM',
-    },
-  ];
+  return [];
 }
 
 export function saveWebSeasonSchedule(list) {
   try {
-    localStorage.setItem(KEY_WEB_SCHEDULE, JSON.stringify(list));
+    localStorage.setItem(KEY_WEB_SCHEDULE, JSON.stringify(Array.isArray(list) ? list : []));
   } catch {
     // Ignored
   }
 }
 
 export function buildWebGroupChatDutyText(myTeamName, schedule) {
+  if (!Array.isArray(schedule) || schedule.length === 0) {
+    return `${myTeamName} — No scheduled games added yet.`;
+  }
   const lines = [`🏈 ${myTeamName} — Season Schedule & Family Sideline Duties`];
   for (const w of schedule) {
     lines.push(
@@ -681,6 +659,7 @@ function escapeIcsText(raw) {
 }
 
 export function downloadWebSeasonIcs(myTeamName, divisionName, schedule) {
+  if (!Array.isArray(schedule) || schedule.length === 0) return;
   const pad2 = (n) => String(n).padStart(2, '0');
   const fmtLocal = (d) =>
     `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}T${pad2(d.getHours())}${pad2(d.getMinutes())}00`;
@@ -689,14 +668,14 @@ export function downloadWebSeasonIcs(myTeamName, divisionName, schedule) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Sideline Family Football//Season Schedule v4.0//EN',
+    'PRODID:-//Sideline Family Football//Season Schedule v4.4//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsText(`${myTeamName} Football`)}`,
   ];
 
   for (const e of schedule) {
-    const [yr, mo, dy] = String(e.dateIso || '2026-09-05')
+    const [yr, mo, dy] = String(e.dateIso || '2026-12-20')
       .split('-')
       .map((v) => Number(v) || 1);
     const [hr, mn] = String(e.kickoffTime || '10:00')
@@ -740,3 +719,67 @@ export function downloadWebSeasonIcs(myTeamName, divisionName, schedule) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
+
+/**
+ * Generates an RFC 5545 METHOD:CANCEL (.ics) file targeting every UID previously exported by
+ * Sideline Family (both any current schedule rows and the legacy pre-seeded Saturday dates) so
+ * importing/opening it in Google Calendar cancels matching UID events.
+ */
+export function downloadWebCancelSeasonIcs(myTeamName = 'Football', currentSchedule = []) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Sideline Family Football//Calendar Cleanup v4.4//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:CANCEL',
+  ];
+
+  const targets = new Map();
+  for (const e of currentSchedule || []) {
+    const cleanDate = String(e.dateIso || '').replace(/[^0-9]/g, '');
+    if (cleanDate.length === 8) {
+      const uid = `sideline-wk${e.weekNumber}-${cleanDate}@sidelinefamily.com`;
+      targets.set(uid, cleanDate);
+    }
+  }
+
+  // Also include every Saturday across Dec 2026 - Feb 2027 for Weeks 1..4 where legacy starter rows exported
+  const base = new Date(2026, 11, 5); // Dec 5, 2026 Saturday
+  const pad2 = (n) => String(n).padStart(2, '0');
+  for (let s = 0; s < 12; s += 1) {
+    const d = new Date(base.getTime());
+    d.setDate(base.getDate() + s * 7);
+    const ymd = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+    for (let wk = 1; wk <= 4; wk += 1) {
+      const uid = `sideline-wk${wk}-${ymd}@sidelinefamily.com`;
+      if (!targets.has(uid)) targets.set(uid, ymd);
+    }
+  }
+
+  for (const [uid, ymd] of targets.entries()) {
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      'SEQUENCE:99',
+      'STATUS:CANCELLED',
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${ymd}T100000`,
+      `DTEND:${ymd}T114500`,
+      `SUMMARY:${escapeIcsText(`CANCELLED: ${myTeamName} Schedule Event`)}`,
+      'END:VEVENT'
+    );
+  }
+  lines.push('END:VCALENDAR');
+
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'SidelineFamily-RemoveCalendarEvents.ics';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+

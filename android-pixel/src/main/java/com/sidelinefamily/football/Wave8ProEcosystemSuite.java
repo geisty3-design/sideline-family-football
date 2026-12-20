@@ -1017,13 +1017,16 @@ public final class Wave8ProEcosystemSuite {
         final BracketSeed champ = computePlayoffSimulation(activity, mode, nflStandings, cfbTop25, roundTitles, roundMatches);
 
         // Action Bar: Simulate What-If | Reset Seeds | Share PNG
+        final boolean hasLiveBracket = !roundMatches.isEmpty();
         LinearLayout tools = new LinearLayout(activity);
         tools.setOrientation(LinearLayout.HORIZONTAL);
-        TextView btnSim = makePill(activity, "Simulate What-If", theme.glassTileBg, Color.WHITE, 10.5f);
+        TextView btnSim = makePill(activity, "Simulate What-If", theme.glassTileBg, hasLiveBracket ? Color.WHITE : 0x77FFFFFF, 10.5f);
         btnSim.setGravity(Gravity.CENTER);
+        btnSim.setEnabled(hasLiveBracket);
         btnSim.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (!hasLiveBracket) return;
                 randomizePlayoffChoices(activity, roundMatches);
                 callbacks.onRequestReRender();
             }
@@ -1043,17 +1046,34 @@ public final class Wave8ProEcosystemSuite {
         tools.addView(btnReset);
         tools.addView(spaceH(activity, 6));
 
-        TextView btnPng = makePill(activity, "Share Poster PNG", GOLD_BG, GOLD_FG, 10.5f);
+        TextView btnPng = makePill(activity, "Share Poster PNG", hasLiveBracket ? GOLD_BG : theme.glassTileBg, hasLiveBracket ? GOLD_FG : 0x77FFFFFF, 10.5f);
         btnPng.setGravity(Gravity.CENTER);
+        btnPng.setEnabled(hasLiveBracket);
         btnPng.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (!hasLiveBracket) return;
                 sharePlayoffBracketPosterPng(activity, mode, roundTitles, roundMatches, champ);
             }
         });
         tools.addView(btnPng);
         card.addView(tools);
         card.addView(spaceV(activity, 10));
+
+        if (!hasLiveBracket) {
+            TextView loadingTv = makeText(
+                    activity,
+                    "Loading live current ESPN " + ("CFP".equals(mode) ? "NCAA Top-25 Rankings" : "NFL Standings")
+                            + "… Tap Refresh above if offline.",
+                    12.5f,
+                    0xCCFFFFFF,
+                    false);
+            loadingTv.setPadding(dp(activity, 12), dp(activity, 14), dp(activity, 12), dp(activity, 14));
+            loadingTv.setBackground(UiTheme.roundedShape(activity, 0xCC0D1520, 14f, theme.glassRimStroke, 1f));
+            card.addView(loadingTv);
+            contentColumn.addView(card);
+            return;
+        }
 
         if (champ != null) {
             LinearLayout champBox = new LinearLayout(activity);
@@ -1234,24 +1254,7 @@ public final class Wave8ProEcosystemSuite {
                 s.add(new BracketSeed(i + 1, r.abbrev.isEmpty() ? ("T" + (i + 1)) : r.abbrev, r.name, r.record, r.logoUrl, r.colorInt));
             }
             if (s.size() < 12) {
-                s.clear();
-                String[][] fb = {
-                    {"ORE", "Oregon Ducks", "13-0", "#154733"},
-                    {"UGA", "Georgia Bulldogs", "11-2", "#BA0C2F"},
-                    {"BSU", "Boise State", "12-1", "#0033A0"},
-                    {"ASU", "Arizona State", "11-2", "#8C1D40"},
-                    {"TEX", "Texas Longhorns", "11-2", "#BF5700"},
-                    {"PSU", "Penn State", "11-2", "#041E42"},
-                    {"ND", "Notre Dame", "11-1", "#0C2340"},
-                    {"OSU", "Ohio State", "10-2", "#BB0000"},
-                    {"TENN", "Tennessee", "10-2", "#FF8200"},
-                    {"IU", "Indiana", "11-1", "#990000"},
-                    {"SMU", "SMU Mustangs", "11-2", "#0033A0"},
-                    {"CLEM", "Clemson Tigers", "10-3", "#F56600"}
-                };
-                for (int i = 0; i < fb.length; i++) {
-                    s.add(new BracketSeed(i + 1, fb[i][0], fb[i][1], fb[i][2], "", parseHex(fb[i][3], 0xFF1B5E3A)));
-                }
+                return null;
             }
 
             List<BracketMatch> r1 = new ArrayList<>();
@@ -1285,9 +1288,12 @@ public final class Wave8ProEcosystemSuite {
             return title.winner;
         }
 
-        // NFL 14-Team AFC & NFC -> Super Bowl
+        // NFL 14-Team AFC & NFC -> Super Bowl (Live ESPN Standings Only)
         List<BracketSeed> afc = extractNflConfSeeds("AFC", nflStandings);
         List<BracketSeed> nfc = extractNflConfSeeds("NFC", nflStandings);
+        if (afc.size() < 7 || nfc.size() < 7) {
+            return null;
+        }
 
         List<BracketMatch> wc = new ArrayList<>();
         BracketMatch aw1 = makeMatch("afc_wc1", afc.get(1), afc.get(6), choices);
@@ -1353,31 +1359,6 @@ public final class Wave8ProEcosystemSuite {
                 int sd = list.size() + 1;
                 list.add(new BracketSeed(sd, sr.abbrev, sr.name, sr.record, sr.logoUrl, sr.colorInt));
                 if (list.size() >= 7) break;
-            }
-        }
-        if (list.size() < 7) {
-            list.clear();
-            String[][] fb = "AFC".equals(confCode)
-                    ? new String[][] {
-                        {"KC", "Kansas City Chiefs", "13-3", "#E31837"},
-                        {"BUF", "Buffalo Bills", "12-4", "#00338D"},
-                        {"BAL", "Baltimore Ravens", "11-5", "#241773"},
-                        {"HOU", "Houston Texans", "10-6", "#03202F"},
-                        {"LAC", "LA Chargers", "10-6", "#0080C6"},
-                        {"PIT", "Pittsburgh Steelers", "10-6", "#FFB612"},
-                        {"DEN", "Denver Broncos", "9-7", "#FB4F14"}
-                    }
-                    : new String[][] {
-                        {"DET", "Detroit Lions", "13-3", "#0076B6"},
-                        {"PHI", "Philadelphia Eagles", "13-3", "#004C54"},
-                        {"TB", "Tampa Bay Buccaneers", "10-6", "#D50A0A"},
-                        {"LAR", "LA Rams", "10-6", "#003594"},
-                        {"MIN", "Minnesota Vikings", "12-4", "#4F2683"},
-                        {"GB", "Green Bay Packers", "11-5", "#203731"},
-                        {"WAS", "Washington Commanders", "10-6", "#5A1414"}
-                    };
-            for (int i = 0; i < fb.length; i++) {
-                list.add(new BracketSeed(i + 1, fb[i][0], fb[i][1], fb[i][2], "", parseHex(fb[i][3], 0xFF1E3A5F)));
             }
         }
         return list;
@@ -2181,11 +2162,11 @@ public final class Wave8ProEcosystemSuite {
         body.addView(hdr);
         body.addView(spaceV(activity, 8));
 
-        final EditText etClass = makeInput(activity, theme, sp.getString("sc_cls_" + tag, "Class of 2029"), "Class Year");
-        final EditText etHtWt = makeInput(activity, theme, sp.getString("sc_hw_" + tag, "5'10\" • 168 LBS"), "Height / Weight");
-        final EditText etGpa = makeInput(activity, theme, sp.getString("sc_gpa_" + tag, "3.9 GPA"), "GPA");
+        final EditText etClass = makeInput(activity, theme, sp.getString("sc_cls_" + tag, ""), "Class Year (optional)");
+        final EditText etHtWt = makeInput(activity, theme, sp.getString("sc_hw_" + tag, ""), "Height / Weight (optional)");
+        final EditText etGpa = makeInput(activity, theme, sp.getString("sc_gpa_" + tag, ""), "GPA (optional)");
         String defSchool = "away".equals(player.side) ? game.awayName : game.homeName;
-        final EditText etSchool = makeInput(activity, theme, sp.getString("sc_sch_" + tag, defSchool), "School / Club");
+        final EditText etSchool = makeInput(activity, theme, sp.getString("sc_sch_" + tag, defSchool), "Team / School");
 
         LinearLayout r1 = new LinearLayout(activity);
         r1.setOrientation(LinearLayout.HORIZONTAL);
@@ -2310,7 +2291,10 @@ public final class Wave8ProEcosystemSuite {
         p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         p.setColor(GOLD_BG);
         p.setTextSize(25f);
-        c.drawText("OFFICIAL ATHLETE RECRUITING DOSSIER  •  " + classYr.toUpperCase(Locale.US), 64f, 94f, p);
+        String topBanner = classYr.isEmpty()
+                ? "OFFICIAL ATHLETE RECRUITING DOSSIER"
+                : ("OFFICIAL ATHLETE RECRUITING DOSSIER  •  " + classYr.toUpperCase(Locale.US));
+        c.drawText(topBanner, 64f, 94f, p);
 
         // Circular Athlete Portrait
         Bitmap customPhoto = Wave7LiveHubSuite.loadYouthCustomPortrait(ctx, player.displayTag());
@@ -2354,21 +2338,29 @@ public final class Wave8ProEcosystemSuite {
         p.setColor(GOLD_BG);
         p.setTextSize(32f);
         String jPart = (player.jersey != null && !player.jersey.isEmpty()) ? ("#" + player.jersey + "  •  ") : "";
-        c.drawText(jPart + player.position.toUpperCase(Locale.US) + "  •  " + school.toUpperCase(Locale.US), 366f, 302f, p);
+        String schPart = school.isEmpty() ? "" : ("  •  " + school.toUpperCase(Locale.US));
+        c.drawText(jPart + player.position.toUpperCase(Locale.US) + schPart, 366f, 302f, p);
 
-        p.setColor(0xDDFFFFFF);
-        p.setTextSize(26f);
-        c.drawText(htWt + "   |   " + gpa, 366f, 352f, p);
+        String subMeta = (!htWt.isEmpty() && !gpa.isEmpty())
+                ? (htWt + "   |   " + gpa)
+                : (!htWt.isEmpty() ? htWt : gpa);
+        if (!subMeta.isEmpty()) {
+            p.setColor(0xDDFFFFFF);
+            p.setTextSize(26f);
+            c.drawText(subMeta, 366f, 352f, p);
+        }
 
-        // 4 Combine Metric Boxes
-        String fortyVal = cr.fortyYdSec > 0f ? String.format(Locale.US, "%.2fs", cr.fortyYdSec) : "4.64s";
-        String shutVal = cr.shuttleSec > 0f ? String.format(Locale.US, "%.2fs", cr.shuttleSec) : "4.28s";
-        String brdVal = cr.broadJumpIn > 0 ? (cr.broadJumpIn + "\"") : "106\"";
+        // 4 Verified Combine Metric Boxes (no artificial numbers when untested)
+        String fortyVal = cr.fortyYdSec > 0f ? String.format(Locale.US, "%.2fs", cr.fortyYdSec) : "—";
+        String shutVal = cr.shuttleSec > 0f ? String.format(Locale.US, "%.2fs", cr.shuttleSec) : "—";
+        String brdVal = cr.broadJumpIn > 0 ? (cr.broadJumpIn + "\"") : "—";
+        int ovr = cr.overallRating();
+        String ovrVal = ovr > 0 ? (ovr + " OVR") : "—";
         String[][] metrics = {
             {"40-YD LASER", fortyVal},
             {"5-10-5 SHUTTLE", shutVal},
             {"BROAD JUMP", brdVal},
-            {"OVERALL GRADE", (cr.fortyYdSec > 0f ? cr.overallRating() : 92) + " OVR"}
+            {"COMBINE GRADE", ovrVal}
         };
         for (int i = 0; i < 4; i++) {
             float bx = 64f + i * 242f;
@@ -2384,41 +2376,49 @@ public final class Wave8ProEcosystemSuite {
             p.setColor(GOLD_BG);
             p.setTextSize(18f);
             c.drawText(metrics[i][0], bx + 20f, 508f, p);
-            p.setColor(Color.WHITE);
+            p.setColor("—".equals(metrics[i][1]) ? 0x77FFFFFF : Color.WHITE);
             p.setTextSize(44f);
             c.drawText(metrics[i][1], bx + 20f, 578f, p);
         }
 
-        // Scouting Trait Bars
+        // Verified Combine Drill Trait Bars (0 / — when not yet recorded in Combine Lab)
         RectF gradeCard = new RectF(64f, 654f, 1016f, 1028f);
         p.setColor(0xEE0D1622);
         c.drawRoundRect(gradeCard, 26f, 26f, p);
         p.setColor(GOLD_BG);
         p.setTextSize(22f);
-        c.drawText("VERIFIED COMBINE & ON-FIELD SCOUTING GRADES", 100f, 710f, p);
+        c.drawText("RECORDED COMBINE LAB DRILL RATINGS", 100f, 710f, p);
 
-        int spd = cr.fortyYdSec > 0f ? cr.speedRating() : 93;
-        int agi = cr.shuttleSec > 0f ? cr.agilityRating() : 91;
-        int exp = cr.broadJumpIn > 0 ? cr.powerRating() : 92;
-        String[] traitNames = {"TOP-END SPEED & BURST", "SHORT-AREA AGILITY", "EXPLOSIVENESS & POWER", "FOOTBALL IQ & PLAYMAKING"};
-        int[] traitScores = {spd, agi, exp, 95};
+        int spd = cr.speedRating();
+        int agi = cr.agilityRating();
+        int exp = cr.powerRating();
+        int arm = cr.armRating();
+        String[] traitNames = {
+            "TOP-END SPEED (40-YD DASH)",
+            "SHORT-AREA AGILITY (5-10-5 SHUTTLE)",
+            "EXPLOSIVENESS (BROAD JUMP)",
+            "ARM / THROW DISTANCE"
+        };
+        int[] traitScores = {spd, agi, exp, arm};
 
         for (int i = 0; i < 4; i++) {
             float ty = 762f + i * 66f;
             p.setColor(Color.WHITE);
             p.setTextSize(21f);
             c.drawText(traitNames[i], 100f, ty, p);
-            p.setColor(EMERALD);
-            c.drawText(String.valueOf(traitScores[i]), 932f, ty, p);
+            p.setColor(traitScores[i] > 0 ? EMERALD : 0x77FFFFFF);
+            c.drawText(traitScores[i] > 0 ? String.valueOf(traitScores[i]) : "—", 932f, ty, p);
 
             RectF track = new RectF(100f, ty + 12f, 972f, ty + 28f);
             p.setColor(0x22FFFFFF);
             c.drawRoundRect(track, 8f, 8f, p);
 
-            RectF fill = new RectF(100f, ty + 12f, 100f + 8.72f * traitScores[i], ty + 28f);
-            p.setShader(new LinearGradient(100f, 0, 972f, 0, accent, EMERALD, Shader.TileMode.CLAMP));
-            c.drawRoundRect(fill, 8f, 8f, p);
-            p.setShader(null);
+            if (traitScores[i] > 0) {
+                RectF fill = new RectF(100f, ty + 12f, 100f + 8.72f * traitScores[i], ty + 28f);
+                p.setShader(new LinearGradient(100f, 0, 972f, 0, accent, EMERALD, Shader.TileMode.CLAMP));
+                c.drawRoundRect(fill, 8f, 8f, p);
+                p.setShader(null);
+            }
         }
 
         // Season Production + Scannable ISO Version 4-L QR Code

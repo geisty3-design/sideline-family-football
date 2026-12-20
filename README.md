@@ -3,7 +3,7 @@
 **Sideline Family** is a full-featured American Football scorekeeper, official rulebook & penalty enforcer, live NFL & NCAA (D1–D3) roster importer, and **Android 18** native Google Pixel app designed for families from Saturday morning Youth Flag Football all the way up to Sunday Pro NFL.
 
 - **Live Web App:** https://sideline-family.cloud.run *(also active at https://sideline-family-football-160011858577.us-east1.run.app)*
-- **Google Pixel & Pixel Watch 4 Installer (`v4.4.0` Quad-Box RedZone 4-Up Wall + Live Fantasy `FPTS` Tracker + NFL/CFP Playoff Bracket Simulator + Injury Wire & 3-Deep Depth + 60fps Animated Playbook Motion + Scout Recruiting Poster + Watch 4 RedZone Buzz + OTA):** https://sideline-family.cloud.run/?install=pixel
+- **Google Pixel & Pixel Watch 4 Installer (`v4.4.1` Google Calendar `.ics` Event Cancellation + 100% Manual-Only Schedule + Verified-Only Combine/Scout/Playoff Data + Quad-Box RedZone 4-Up + Fantasy `FPTS` + OTA):** https://sideline-family.cloud.run/?install=pixel
 - **Direct Pixel Watch 4 APK (`SidelineFamily-PixelWatch4.apk`):** https://sideline-family.cloud.run/downloads/SidelineFamily-PixelWatch4.apk
 - **GitHub Releases (`SidelineFamily-Pixel.apk` & `SidelineFamily-PixelWatch4.apk`):** https://github.com/geisty3-design/sideline-family-football/releases
 
@@ -11,6 +11,9 @@
 
 ## Features
 
+- **Data Integrity & Google Calendar Cleanup Release (`v4.4.1` — Native Pixel Phone, Pixel Watch 4 & Web):**
+  - **1-Tap `Remove App Events From Google Calendar (.ics)` & 100% Manual Season Schedule (`Wave5BroadcastSuite.java`, `src/wave5Suite.js`):** Removes all pre-seeded starter games, starts Season Schedule completely blank (`0` weeks) so only games you manually add ever exist, and adds an RFC 5545 `METHOD:CANCEL` (`STATUS:CANCELLED`, `SEQUENCE:99`) `.ics` cancellation exporter matching every `sideline-wk*-*@sidelinefamily.com` event UID.
+  - **Zero Artificial Fallback Numbers Across Combine Lab, Scout Poster & Playoff Simulator (`Wave6ProSuite.java`, `Wave8ProEcosystemSuite.java`, `src/wave6Suite.js`, `src/wave8ProEcosystem.js`):** Untested drills display `Not Recorded` / `—` instead of synthetic ratings, Scout Dossiers start with clean blank inputs, and Playoff Bracket Simulator renders live ESPN NFL Standings & NCAA Top-25 Rankings only.
 - **Wave 8 Ultimate Pro & Family Football Ecosystem (`v4.4.0` — Native Pixel Phone, Pixel Watch 4 & Web):**
   - **Quad-Box "RedZone Command Wall" (`2×2` 4-Game Multiview — `Wave8ProEcosystemSuite.java`, `src/wave8ProEcosystem.js`):** Pin any **4 live NFL or NCAA matchups** (`4-Up`) into a `2×2` broadcast split-screen with live mini-turf ball-position laser bars (`AWAY EZ ──●── HOME EZ`), down-and-distance readouts, crimson **RedZone strobe borders**, and 1-tap `Game Center` or `Mirror`.
   - **My Fantasy Roster Live `FPTS` Tracker (`PPR` / `Half-PPR` / `Standard` — `/api/football-hub/fantasy-slate`):** Star your NFL & college fantasy starters once and watch their live `FPTS`, official headshots, stat lines, and active `RED ZONE` drive badges update automatically across the entire slate on one unified scoreboard.

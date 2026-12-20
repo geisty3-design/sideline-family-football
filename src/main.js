@@ -89,6 +89,7 @@ import {
   clearWebSprayEventsForSide,
   computeWebSpraySummary,
   defaultYardsForWebZone,
+  downloadWebCancelSeasonIcs,
   downloadWebSeasonIcs,
   drawWebSprayRadarCanvas,
   drawWebStoryReelFrame,
@@ -7878,11 +7879,19 @@ function openWebSeasonScheduleModal() {
       )
       .join('');
 
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const emptyHtml =
+      schedule.length === 0
+        ? `<div class="empty-state">No games scheduled yet. Tap <strong>+ Add Game Week</strong> above to add your games manually.</div>`
+        : '';
+
     body.innerHTML = `
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" id="btn-sched-export-ics" class="primary-btn">📅 Export .ics to Google Calendar</button>
-        <button type="button" id="btn-sched-copy-text" class="secondary-btn">📋 Copy Group-Chat Duty Text</button>
-        <button type="button" id="btn-sched-toggle-add" class="secondary-btn">${showAdd ? '▴ Hide Add Week' : '+ Add Game Week'}</button>
+        <button type="button" id="btn-sched-toggle-add" class="primary-btn">${showAdd ? '▴ Hide Add Week' : '+ Add Game Week'}</button>
+        ${schedule.length > 0 ? `<button type="button" id="btn-sched-export-ics" class="secondary-btn">Export .ics to Google Calendar</button>` : ''}
+        ${schedule.length > 0 ? `<button type="button" id="btn-sched-copy-text" class="secondary-btn">Copy Duty Text</button>` : ''}
+        <button type="button" id="btn-sched-cancel-ics" class="secondary-btn" style="border-color:rgba(255,92,108,0.55);color:#ffb4ab;">Remove App Events From Google Calendar (.ics Cancel)</button>
+        ${schedule.length > 0 ? `<button type="button" id="btn-sched-clear-all" class="danger-text-btn">Clear All Weeks</button>` : ''}
       </div>
 
       ${
@@ -7893,16 +7902,16 @@ function openWebSeasonScheduleModal() {
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin:8px 0;">${clubChips}</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
             <input id="inp-sw-opp" type="text" placeholder="Opponent Team Name" class="quick-player-input" />
-            <input id="inp-sw-date" type="date" value="2026-09-26" class="quick-player-input" />
+            <input id="inp-sw-date" type="date" value="${todayIso}" class="quick-player-input" />
             <input id="inp-sw-time" type="time" value="10:00" class="quick-player-input" />
             <select id="inp-sw-ha" class="quick-player-input">
               <option value="home">Home Game (vs)</option>
               <option value="away">Away Game (@)</option>
             </select>
-            <input id="inp-sw-field" type="text" value="Home Stadium Turf" placeholder="Field / Stadium" class="quick-player-input" />
-            <input id="inp-sw-snacks" type="text" placeholder="🍊 Halftime Snack Family" class="quick-player-input" />
-            <input id="inp-sw-chains" type="text" placeholder="⛓ Chain-Gang Crew" class="quick-player-input" />
-            <input id="inp-sw-note" type="text" placeholder="🚗 Arrival / Jersey Note" class="quick-player-input" />
+            <input id="inp-sw-field" type="text" placeholder="Field / Stadium Location" class="quick-player-input" />
+            <input id="inp-sw-snacks" type="text" placeholder="Halftime Snack Family (optional)" class="quick-player-input" />
+            <input id="inp-sw-chains" type="text" placeholder="Chain-Gang Crew (optional)" class="quick-player-input" />
+            <input id="inp-sw-note" type="text" placeholder="Arrival / Jersey Note (optional)" class="quick-player-input" />
           </div>
           <input id="inp-sw-hex" type="hidden" value="#0E4D92" />
           <div style="margin-top:10px;">
@@ -7912,11 +7921,25 @@ function openWebSeasonScheduleModal() {
           : ''
       }
 
+      ${emptyHtml}
       <div style="display:flex;flex-direction:column;gap:8px;">${rowsHtml}</div>
     `;
 
     body.querySelector('#btn-sched-export-ics')?.addEventListener('click', () => {
+      if (schedule.length === 0) {
+        showAlert('Add at least one game week first before exporting to Google Calendar.');
+        return;
+      }
       downloadWebSeasonIcs(myTeam, lvl.fullName, schedule);
+    });
+    body.querySelector('#btn-sched-cancel-ics')?.addEventListener('click', () => {
+      downloadWebCancelSeasonIcs(myTeam, schedule);
+      showAlert('Downloaded SidelineFamily-RemoveCalendarEvents.ics — open/import it in Google Calendar to cancel previously imported Sideline Family events.');
+    });
+    body.querySelector('#btn-sched-clear-all')?.addEventListener('click', () => {
+      schedule = [];
+      saveWebSeasonSchedule(schedule);
+      renderSchedUi();
     });
     body.querySelector('#btn-sched-copy-text')?.addEventListener('click', async () => {
       const txt = buildWebGroupChatDutyText(myTeam, schedule);
@@ -7947,12 +7970,12 @@ function openWebSeasonScheduleModal() {
       }
       schedule.push({
         weekNumber: schedule.length + 1,
-        dateIso: body.querySelector('#inp-sw-date').value || '2026-09-26',
+        dateIso: body.querySelector('#inp-sw-date').value || todayIso,
         kickoffTime: body.querySelector('#inp-sw-time').value || '10:00',
         opponentName: opp,
         opponentColorHex: body.querySelector('#inp-sw-hex').value || '#0E4D92',
         isHome: body.querySelector('#inp-sw-ha').value !== 'away',
-        fieldLocation: body.querySelector('#inp-sw-field').value.trim() || 'Community Turf Field',
+        fieldLocation: body.querySelector('#inp-sw-field').value.trim(),
         snackFamily: body.querySelector('#inp-sw-snacks').value.trim(),
         chainGangCrew: body.querySelector('#inp-sw-chains').value.trim(),
         carpoolNote: body.querySelector('#inp-sw-note').value.trim(),
@@ -8143,10 +8166,10 @@ function openWebCombineLabModal() {
       <div style="background:rgba(255,255,255,0.04);padding:10px 12px;border-radius:14px;">
         <div style="display:flex;justify-content:space-between;font-size:0.78rem;font-weight:800;">
           <span>${lbl}</span>
-          <span style="color:#FCC934;">${val} OVR • ${metricText}</span>
+          <span style="color:#FCC934;">${val > 0 ? `${val} OVR • ${metricText}` : 'Not Recorded'}</span>
         </div>
         <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.1);margin-top:6px;overflow:hidden;">
-          <div style="height:100%;width:${val}%;background:linear-gradient(90deg,#38BDF8,#FCC934);border-radius:999px;"></div>
+          <div style="height:100%;width:${val > 0 ? val : 0}%;background:linear-gradient(90deg,#38BDF8,#FCC934);border-radius:999px;"></div>
         </div>
       </div>`;
 
@@ -8154,7 +8177,7 @@ function openWebCombineLabModal() {
       <div class="photo-hero-card photo-hero-card--football" style="min-height:118px;margin-bottom:4px;">
         <div class="photo-hero-inner">
           <div>
-            <span class="photo-hero-kicker">COMBINE RATING • ${ratings.ovr} OVR</span>
+            <span class="photo-hero-kicker">COMBINE RATING • ${ratings.ovr > 0 ? `${ratings.ovr} OVR` : 'NO DRILLS LOGGED YET'}</span>
             <h3 class="photo-hero-title">${escapeXml(cur.key)} (${escapeXml(cur.pos)})</h3>
           </div>
         </div>

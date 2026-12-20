@@ -10684,45 +10684,80 @@ public class MainActivity extends Activity {
                         11.5f, theme.textSecondary, false));
                 body.addView(spaceV(10));
 
-                // Top Action Strip: Export .ics + Group Chat Text + Add Week
-                LinearLayout topActions = new LinearLayout(MainActivity.this);
-                topActions.setOrientation(LinearLayout.HORIZONTAL);
-                topActions.addView(makePillButton(
-                        "📅 Export .ics Calendar",
-                        GOLD_BANNER_BG,
-                        GOLD_BANNER_FG,
+                // Top Action Strip: Export .ics + Remove From Google Calendar (.ics Cancel)
+                if (!schedule.isEmpty()) {
+                    LinearLayout topActions = new LinearLayout(MainActivity.this);
+                    topActions.setOrientation(LinearLayout.HORIZONTAL);
+                    topActions.addView(makePillButton(
+                            "Export .ics Calendar",
+                            GOLD_BANNER_BG,
+                            GOLD_BANNER_FG,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    try {
+                                        soundEngine.triggerTick();
+                                        Wave5BroadcastSuite.exportSeasonScheduleIcsAndShare(
+                                                MainActivity.this, myTeam, lvl.fullName, schedule);
+                                    } catch (Exception e) {
+                                        toast("Could not export .ics file: " + e.getMessage());
+                                    }
+                                }
+                            }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    topActions.addView(spaceH(8));
+                    topActions.addView(makePillButton(
+                            "Share Duty Text",
+                            theme.secondaryContainer,
+                            theme.onSecondaryContainer,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    String text = Wave5BroadcastSuite.buildGroupChatDutyRosterText(myTeam, schedule);
+                                    Intent send = new Intent(Intent.ACTION_SEND);
+                                    send.setType("text/plain");
+                                    send.putExtra(Intent.EXTRA_TEXT, text);
+                                    startActivity(Intent.createChooser(send, "Share Parent Group-Chat Duty Roster"));
+                                }
+                            }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    body.addView(topActions);
+                    body.addView(spaceV(8));
+                }
+
+                // 1-Tap Google Calendar Cleanup (.ics METHOD:CANCEL) + Clear All
+                LinearLayout cleanupRow = new LinearLayout(MainActivity.this);
+                cleanupRow.setOrientation(LinearLayout.HORIZONTAL);
+                cleanupRow.addView(makePillButton(
+                        "Remove App Events From Google Calendar (.ics)",
+                        0x663B1219,
+                        0xFFFFB4AB,
                         new View.OnClickListener() {
                             @Override
                             public void onClick(View v) {
                                 try {
                                     soundEngine.triggerTick();
-                                    Wave5BroadcastSuite.exportSeasonScheduleIcsAndShare(
-                                            MainActivity.this, myTeam, lvl.fullName, schedule);
+                                    Wave5BroadcastSuite.exportCancelCalendarIcsAndShare(
+                                            MainActivity.this, myTeam, schedule);
                                 } catch (Exception e) {
-                                    toast("Could not export .ics file: " + e.getMessage());
+                                    toast("Could not create cancel .ics: " + e.getMessage());
                                 }
                             }
                         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                topActions.addView(spaceH(8));
-                topActions.addView(makePillButton(
-                        "📋 Share Duty Text",
-                        theme.secondaryContainer,
-                        theme.onSecondaryContainer,
-                        new View.OnClickListener() {
-                            @Override
-                            public void onClick(View v) {
-                                String text = Wave5BroadcastSuite.buildGroupChatDutyRosterText(myTeam, schedule);
-                                Intent send = new Intent(Intent.ACTION_SEND);
-                                send.setType("text/plain");
-                                send.putExtra(Intent.EXTRA_TEXT, text);
-                                startActivity(Intent.createChooser(send, "Share Parent Group-Chat Duty Roster"));
-                            }
-                        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                body.addView(topActions);
+                if (!schedule.isEmpty()) {
+                    cleanupRow.addView(spaceH(6));
+                    cleanupRow.addView(makeTopChip("Clear All", 0x993B1219, 0xFFFFB4AB, new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            schedule.clear();
+                            Wave5BroadcastSuite.saveSeasonSchedule(MainActivity.this, schedule);
+                            renderSched[0].run();
+                        }
+                    }));
+                }
+                body.addView(cleanupRow);
                 body.addView(spaceV(8));
 
                 body.addView(makePillButton(
-                        showAddForm[0] ? "▴ Hide Add Week Form" : "+ Add Game Week & Family Duties",
+                        showAddForm[0] ? "▴ Hide Add Week Form" : "+ Add Game Week Manually",
                         theme.primaryContainer,
                         theme.onPrimaryContainer,
                         new View.OnClickListener() {
@@ -10734,6 +10769,15 @@ public class MainActivity extends Activity {
                             }
                         }));
                 body.addView(spaceV(10));
+
+                if (schedule.isEmpty() && !showAddForm[0]) {
+                    LinearLayout emptyCard = makeGlassCard(theme.glassTileBg);
+                    emptyCard.addView(makeText(
+                            "No games scheduled yet. Tap + Add Game Week Manually above to enter your own games and dates.",
+                            12.5f, theme.textSecondary, false));
+                    body.addView(emptyCard);
+                    body.addView(spaceV(8));
+                }
 
                 if (showAddForm[0]) {
                     LinearLayout addBox = makeGlassCard(theme.glassTileBg);
@@ -10768,10 +10812,8 @@ public class MainActivity extends Activity {
                     addBox.addView(etOpp);
                     addBox.addView(spaceV(6));
 
-                    final EditText etDate = makeInput("Date YYYY-MM-DD (e.g. 2026-09-26)");
-                    etDate.setText("2026-09-26");
+                    final EditText etDate = makeInput("Date YYYY-MM-DD");
                     final EditText etTime = makeInput("Kickoff HH:mm (e.g. 10:00)");
-                    etTime.setText("10:00");
                     LinearLayout dtRow = new LinearLayout(MainActivity.this);
                     dtRow.setOrientation(LinearLayout.HORIZONTAL);
                     dtRow.addView(etDate, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f));
@@ -10808,11 +10850,10 @@ public class MainActivity extends Activity {
                     addBox.addView(haRow);
                     addBox.addView(spaceV(6));
 
-                    final EditText etField = makeInput("Stadium / Turf Field Location");
-                    etField.setText(formIsHome[0] ? "Home Stadium Turf" : "Away Youth Turf Field");
-                    final EditText etSnacks = makeInput("🍊 Halftime Snack Family (e.g. Rivera Family)");
-                    final EditText etChains = makeInput("⛓ Chain-Gang Crew (e.g. Dad + Uncle Rob)");
-                    final EditText etNote = makeInput("🚗 Arrival / Jersey Note (e.g. Warmups 9:15 AM)");
+                    final EditText etField = makeInput("Stadium / Field Location (optional)");
+                    final EditText etSnacks = makeInput("Halftime Snack Family (optional)");
+                    final EditText etChains = makeInput("Chain-Gang Crew (optional)");
+                    final EditText etNote = makeInput("Arrival / Jersey Note (optional)");
 
                     addBox.addView(etField);
                     addBox.addView(spaceV(6));
@@ -11318,7 +11359,11 @@ public class MainActivity extends Activity {
                 LinearLayout heroBar = new LinearLayout(MainActivity.this);
                 heroBar.setOrientation(LinearLayout.HORIZONTAL);
                 heroBar.setGravity(Gravity.CENTER_VERTICAL);
-                TextView ovrBadge = makeText("OVR " + rec.overallRating(), 12f, GOLD_BANNER_FG, true);
+                TextView ovrBadge = makeText(
+                        rec.overallRating() > 0 ? ("OVR " + rec.overallRating()) : "UNTESTED",
+                        12f,
+                        GOLD_BANNER_FG,
+                        true);
                 ProStudioUi.applyTabularDisplay(ovrBadge, 0.03f);
                 ovrBadge.setPadding(dp(11), dp(5), dp(11), dp(5));
                 ovrBadge.setBackground(UiTheme.roundedShape(MainActivity.this, GOLD_BANNER_BG, 999f, 0, 0f));

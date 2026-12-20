@@ -1381,6 +1381,12 @@ export function initWave7LiveHub(callbacks = {}) {
       if (activeHubSection === 'fantasy') {
         await refreshFantasySlatePlayers(true);
         if (activeHubSection === 'fantasy') renderLiveFootballHubView(callbacks);
+      } else if (
+        (activeHubSection === 'playoffs' || activeHubSection === 'standings') &&
+        (!nflStandingsData.length || !cfbRankingsData?.ranks?.length)
+      ) {
+        lastHubFetchAt = 0;
+        await refreshLiveFootballHubData(callbacks);
       }
     });
   });

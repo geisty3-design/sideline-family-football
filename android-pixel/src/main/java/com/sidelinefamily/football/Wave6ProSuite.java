@@ -170,27 +170,36 @@ public final class Wave6ProSuite {
         }
 
         public int speedRating() {
-            if (fortyYdSec <= 0f) return 78;
+            if (fortyYdSec <= 0f) return 0;
             return Math.max(65, Math.min(99, Math.round(99f - (fortyYdSec - 4.35f) * 11.5f)));
         }
 
         public int agilityRating() {
-            if (shuttleSec <= 0f) return 77;
+            if (shuttleSec <= 0f) return 0;
             return Math.max(65, Math.min(99, Math.round(99f - (shuttleSec - 4.10f) * 11f)));
         }
 
         public int powerRating() {
-            if (broadJumpIn <= 0) return 76;
+            if (broadJumpIn <= 0) return 0;
             return Math.max(65, Math.min(99, Math.round(62f + (broadJumpIn - 48f) * 0.52f)));
         }
 
         public int armRating() {
-            if (throwDistYd <= 0) return 76;
+            if (throwDistYd <= 0) return 0;
             return Math.max(65, Math.min(99, Math.round(60f + throwDistYd * 0.72f)));
         }
 
         public int overallRating() {
-            return Math.round((speedRating() + agilityRating() + powerRating() + armRating()) / 4f);
+            int sum = 0;
+            int cnt = 0;
+            int[] vals = {speedRating(), agilityRating(), powerRating(), armRating()};
+            for (int v : vals) {
+                if (v > 0) {
+                    sum += v;
+                    cnt++;
+                }
+            }
+            return cnt > 0 ? Math.round(sum / (float) cnt) : 0;
         }
 
         public JSONObject toJson() {
@@ -291,9 +300,13 @@ public final class Wave6ProSuite {
             paint.setTextAlign(Paint.Align.LEFT);
             c.drawText(label, 12f * dp, 19f * dp, paint);
 
-            paint.setColor(0xFFFCC934);
+            paint.setColor(rating > 0 ? 0xFFFCC934 : 0x88FFFFFF);
             paint.setTextAlign(Paint.Align.RIGHT);
-            c.drawText(rating + " OVR  •  " + metricValue, w - 12f * dp, 19f * dp, paint);
+            c.drawText(
+                    rating > 0 ? (rating + " OVR  •  " + metricValue) : "Not Recorded",
+                    w - 12f * dp,
+                    19f * dp,
+                    paint);
 
             float barTop = h - 15f * dp;
             float barBot = h - 8f * dp;
@@ -303,15 +316,17 @@ public final class Wave6ProSuite {
             trackRect.set(barLeft, barTop, barRight, barBot);
             c.drawRoundRect(trackRect, 99f, 99f, paint);
 
-            float fillW = Math.max(10f * dp, (barRight - barLeft) * (rating / 99f));
-            paint.setShader(new LinearGradient(
-                    barLeft, barTop, barLeft + fillW, barBot,
-                    new int[] {0xFF38BDF8, 0xFFFCC934},
-                    null,
-                    Shader.TileMode.CLAMP));
-            fillRect.set(barLeft, barTop, barLeft + fillW, barBot);
-            c.drawRoundRect(fillRect, 99f, 99f, paint);
-            paint.setShader(null);
+            if (rating > 0) {
+                float fillW = Math.max(10f * dp, (barRight - barLeft) * (rating / 99f));
+                paint.setShader(new LinearGradient(
+                        barLeft, barTop, barLeft + fillW, barBot,
+                        new int[] {0xFF38BDF8, 0xFFFCC934},
+                        null,
+                        Shader.TileMode.CLAMP));
+                fillRect.set(barLeft, barTop, barLeft + fillW, barBot);
+                c.drawRoundRect(fillRect, 99f, 99f, paint);
+                paint.setShader(null);
+            }
         }
     }
 

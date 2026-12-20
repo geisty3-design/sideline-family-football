@@ -113,20 +113,21 @@ export function saveWebCombineRecord(athleteKey, entry) {
 }
 
 export function computeCombineRatings(rec) {
-  if (!rec) return { spd: 78, agi: 77, pwr: 76, arm: 76, ovr: 77 };
+  if (!rec) return { spd: 0, agi: 0, pwr: 0, arm: 0, ovr: 0 };
   const spd = rec.fortyYdSec > 0
     ? Math.max(65, Math.min(99, Math.round(99 - (rec.fortyYdSec - 4.35) * 11.5)))
-    : 78;
+    : 0;
   const agi = rec.shuttleSec > 0
     ? Math.max(65, Math.min(99, Math.round(99 - (rec.shuttleSec - 4.1) * 11)))
-    : 77;
+    : 0;
   const pwr = rec.broadJumpIn > 0
     ? Math.max(65, Math.min(99, Math.round(62 + (rec.broadJumpIn - 48) * 0.52)))
-    : 76;
+    : 0;
   const arm = rec.throwDistYd > 0
     ? Math.max(65, Math.min(99, Math.round(60 + rec.throwDistYd * 0.72)))
-    : 76;
-  const ovr = Math.round((spd + agi + pwr + arm) / 4);
+    : 0;
+  const active = [spd, agi, pwr, arm].filter((v) => v > 0);
+  const ovr = active.length > 0 ? Math.round(active.reduce((a, b) => a + b, 0) / active.length) : 0;
   return { spd, agi, pwr, arm, ovr };
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sideline-family-pixel-v4.4';
+const CACHE_NAME = 'sideline-family-pixel-v4.4.1';
 const APP_SHELL = [
   '/',
   '/index.html',

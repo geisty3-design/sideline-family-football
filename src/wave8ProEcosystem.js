@@ -443,42 +443,6 @@ export function renderMyFantasyTrackerHtml(searchFilter = '') {
 // ============================================================================
 // 3. INTERACTIVE NFL 14-TEAM & COLLEGE 12-TEAM CFP PLAYOFF BRACKET SIMULATOR
 // ============================================================================
-const FALLBACK_NFL_SEEDS = {
-  AFC: [
-    { seed: 1, abbrev: 'KC', name: 'Kansas City Chiefs', record: '13-3', colorHex: '#E31837' },
-    { seed: 2, abbrev: 'BUF', name: 'Buffalo Bills', record: '12-4', colorHex: '#00338D' },
-    { seed: 3, abbrev: 'BAL', name: 'Baltimore Ravens', record: '11-5', colorHex: '#241773' },
-    { seed: 4, abbrev: 'HOU', name: 'Houston Texans', record: '10-6', colorHex: '#03202F' },
-    { seed: 5, abbrev: 'LAC', name: 'LA Chargers', record: '10-6', colorHex: '#0080C6' },
-    { seed: 6, abbrev: 'PIT', name: 'Pittsburgh Steelers', record: '10-6', colorHex: '#FFB612' },
-    { seed: 7, abbrev: 'DEN', name: 'Denver Broncos', record: '9-7', colorHex: '#FB4F14' },
-  ],
-  NFC: [
-    { seed: 1, abbrev: 'DET', name: 'Detroit Lions', record: '13-3', colorHex: '#0076B6' },
-    { seed: 2, abbrev: 'PHI', name: 'Philadelphia Eagles', record: '13-3', colorHex: '#004C54' },
-    { seed: 3, abbrev: 'TB', name: 'Tampa Bay Buccaneers', record: '10-6', colorHex: '#D50A0A' },
-    { seed: 4, abbrev: 'LAR', name: 'LA Rams', record: '10-6', colorHex: '#003594' },
-    { seed: 5, abbrev: 'MIN', name: 'Minnesota Vikings', record: '12-4', colorHex: '#4F2683' },
-    { seed: 6, abbrev: 'GB', name: 'Green Bay Packers', record: '11-5', colorHex: '#203731' },
-    { seed: 7, abbrev: 'WAS', name: 'Washington Commanders', record: '10-6', colorHex: '#5A1414' },
-  ],
-};
-
-const FALLBACK_CFP_SEEDS = [
-  { seed: 1, abbrev: 'ORE', name: 'Oregon Ducks', record: '13-0', colorHex: '#154733' },
-  { seed: 2, abbrev: 'UGA', name: 'Georgia Bulldogs', record: '11-2', colorHex: '#BA0C2F' },
-  { seed: 3, abbrev: 'BSU', name: 'Boise State Broncos', record: '12-1', colorHex: '#0033A0' },
-  { seed: 4, abbrev: 'ASU', name: 'Arizona State Sun Devils', record: '11-2', colorHex: '#8C1D40' },
-  { seed: 5, abbrev: 'TEX', name: 'Texas Longhorns', record: '11-2', colorHex: '#BF5700' },
-  { seed: 6, abbrev: 'PSU', name: 'Penn State Nittany Lions', record: '11-2', colorHex: '#041E42' },
-  { seed: 7, abbrev: 'ND', name: 'Notre Dame Fighting Irish', record: '11-1', colorHex: '#0C2340' },
-  { seed: 8, abbrev: 'OSU', name: 'Ohio State Buckeyes', record: '10-2', colorHex: '#BB0000' },
-  { seed: 9, abbrev: 'TENN', name: 'Tennessee Volunteers', record: '10-2', colorHex: '#FF8200' },
-  { seed: 10, abbrev: 'IU', name: 'Indiana Hoosiers', record: '11-1', colorHex: '#990000' },
-  { seed: 11, abbrev: 'SMU', name: 'SMU Mustangs', record: '11-2', colorHex: '#0033A0' },
-  { seed: 12, abbrev: 'CLEM', name: 'Clemson Tigers', record: '10-3', colorHex: '#F56600' },
-];
-
 function loadPlayoffChoices() {
   try {
     return JSON.parse(localStorage.getItem(BRACKET_SIM_KEY) || '{}') || {};
@@ -510,7 +474,7 @@ function extractNflSeeds(nflStandingsData) {
     );
     if (block && Array.isArray(block.teams) && block.teams.length >= 7) {
       return block.teams.slice(0, 7).map((t, i) => ({
-        seed: i + 1,
+        seed: t.seed > 0 ? t.seed : i + 1,
         abbrev: t.abbrev || t.shortName || `${code}${i + 1}`,
         name: t.name || t.abbrev,
         record: t.record || '',
@@ -518,7 +482,7 @@ function extractNflSeeds(nflStandingsData) {
         colorHex: t.colorHex || '#1B5E3A',
       }));
     }
-    return FALLBACK_NFL_SEEDS[code];
+    return [];
   };
   return { AFC: getConf('AFC'), NFC: getConf('NFC') };
 }
@@ -527,7 +491,7 @@ function extractCfpSeeds(cfbRankingsData) {
   const ranks = cfbRankingsData?.ranks || [];
   if (ranks.length >= 12) {
     return ranks.slice(0, 12).map((r, i) => ({
-      seed: i + 1,
+      seed: r.rank > 0 ? r.rank : i + 1,
       abbrev: r.abbrev || `T${i + 1}`,
       name: r.name,
       record: r.record || '',
@@ -535,7 +499,7 @@ function extractCfpSeeds(cfbRankingsData) {
       colorHex: r.colorHex || '#1B5E3A',
     }));
   }
-  return FALLBACK_CFP_SEEDS;
+  return [];
 }
 
 function pickWinner(slotKey, teamA, teamB, choices) {
@@ -551,6 +515,9 @@ export function computeSimulatedBracket(nflStandingsData, cfbRankingsData) {
   const choices = loadPlayoffChoices();
   if (activePlayoffLeague === 'CFP') {
     const s = extractCfpSeeds(cfbRankingsData);
+    if (s.length < 12) {
+      return { mode: 'CFP', loading: true, rounds: [], champion: null };
+    }
     const bySeed = (n) => s[n - 1];
     // First Round: 8v9, 5v12, 6v11, 7v10
     const r1 = [
@@ -581,6 +548,7 @@ export function computeSimulatedBracket(nflStandingsData, cfbRankingsData) {
     };
     return {
       mode: 'CFP',
+      loading: false,
       rounds: [
         { title: 'CFP FIRST ROUND', matches: r1 },
         { title: 'QUARTERFINALS (NY6 BOWLS)', matches: qf },
@@ -593,6 +561,9 @@ export function computeSimulatedBracket(nflStandingsData, cfbRankingsData) {
 
   // NFL 14-Team AFC & NFC -> Super Bowl
   const { AFC, NFC } = extractNflSeeds(nflStandingsData);
+  if (AFC.length < 7 || NFC.length < 7) {
+    return { mode: 'NFL', loading: true, rounds: [], champion: null };
+  }
   const simConf = (confCode, seeds) => {
     const wc = [
       { key: `${confCode}_wc1`, a: seeds[1], b: seeds[6] }, // #2 vs #7
@@ -629,6 +600,7 @@ export function computeSimulatedBracket(nflStandingsData, cfbRankingsData) {
 
   return {
     mode: 'NFL',
+    loading: false,
     afc,
     nfc,
     superBowl: sb,
@@ -715,27 +687,31 @@ export function renderPlayoffBracketSimulatorHtml(nflStandingsData, cfbRankingsD
           : ''
       }
 
-      <div class="bracket-rounds-scroll">
-        ${sim.rounds
-          .map(
-            (rnd) => `
-          <div class="bracket-round-col">
-            <div class="pro-command-kicker" style="margin-bottom:8px;">${esc(rnd.title)}</div>
-            <div class="bracket-matches-stack">
-              ${rnd.matches
+      ${
+        sim.loading
+          ? `<div class="empty-state">Loading live current ESPN ${sim.mode === 'NFL' ? 'NFL AFC &amp; NFC standings' : 'NCAA Top-25 CFP rankings'}...</div>`
+          : `<div class="bracket-rounds-scroll">
+              ${sim.rounds
                 .map(
-                  (m) => `
-                <div class="bracket-matchup-card">
-                  ${renderTeamSlot(m.key, m.a, m.winner?.abbrev === m.a?.abbrev)}
-                  ${renderTeamSlot(m.key, m.b, m.winner?.abbrev === m.b?.abbrev)}
+                  (rnd) => `
+                <div class="bracket-round-col">
+                  <div class="pro-command-kicker" style="margin-bottom:8px;">${esc(rnd.title)}</div>
+                  <div class="bracket-matches-stack">
+                    ${rnd.matches
+                      .map(
+                        (m) => `
+                      <div class="bracket-matchup-card">
+                        ${renderTeamSlot(m.key, m.a, m.winner?.abbrev === m.a?.abbrev)}
+                        ${renderTeamSlot(m.key, m.b, m.winner?.abbrev === m.b?.abbrev)}
+                      </div>`
+                      )
+                      .join('')}
+                  </div>
                 </div>`
                 )
                 .join('')}
-            </div>
-          </div>`
-          )
-          .join('')}
-      </div>
+            </div>`
+      }
     </div>
   `;
 }
@@ -1641,16 +1617,18 @@ export function openRecruitingScoutModal(player, game, openModalFn) {
   const tag = player.jersey ? `${player.name} #${player.jersey}` : player.name;
   const saved = loadScoutProfile(tag);
 
-  // Pull combine marks if stored by Wave 6
+  // Pull combine marks if stored by Wave 6 (sideline_web_combine_v1)
   let fortySec = '';
   let shuttleSec = '';
   let broadIn = '';
+  let throwYd = '';
   try {
-    const combineAll = JSON.parse(localStorage.getItem('sideline_combine_lab_v1') || '{}');
+    const combineAll = JSON.parse(localStorage.getItem('sideline_web_combine_v1') || '{}');
     const rec = combineAll[tag] || combineAll[player.name] || {};
-    if (rec.forty) fortySec = Number(rec.forty).toFixed(2);
-    if (rec.shuttle) shuttleSec = Number(rec.shuttle).toFixed(2);
-    if (rec.broadJump) broadIn = String(rec.broadJump);
+    if (rec.fortyYdSec > 0) fortySec = Number(rec.fortyYdSec).toFixed(2);
+    if (rec.shuttleSec > 0) shuttleSec = Number(rec.shuttleSec).toFixed(2);
+    if (rec.broadJumpIn > 0) broadIn = `${Math.round(rec.broadJumpIn)}"`;
+    if (rec.throwDistYd > 0) throwYd = `${Math.round(rec.throwDistYd)}`;
   } catch {
     // ignore
   }
@@ -1666,24 +1644,25 @@ export function openRecruitingScoutModal(player, game, openModalFn) {
     }
   }
   const snaps = Number(game?.playerSnaps?.[tag] || 0);
+  const teamDefault = (player.side === 'away' ? game?.awayName : game?.homeName) || '';
 
   const body = openModalFn(
     `${player.name} — Recruiting & Highlight Scout Poster`,
-    'Photographic 1080×1520 Scout Dossier + Combine Metrics + Shareable QR'
+    'Photographic 1080×1520 Scout Dossier + Verified Combine Metrics + Shareable QR'
   );
   if (!body) return;
 
   body.innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px;">
-      <input id="scout-class-yr" type="text" class="live-hub-search" placeholder="Class Year (e.g. 2029)" value="${esc(saved.classYear || 'Class of 2029')}" />
-      <input id="scout-ht-wt" type="text" class="live-hub-search" placeholder="Ht / Wt (e.g. 5'11&quot; • 175 lbs)" value="${esc(saved.htWt || '5\'10" • 165 LBS')}" />
-      <input id="scout-gpa" type="text" class="live-hub-search" placeholder="GPA (e.g. 3.9 GPA)" value="${esc(saved.gpa || '3.8 GPA')}" />
-      <input id="scout-school" type="text" class="live-hub-search" placeholder="School / Club" value="${esc(saved.school || (player.side === 'away' ? game?.awayName : game?.homeName) || 'Varsity Football')}" />
+      <input id="scout-class-yr" type="text" class="live-hub-search" placeholder="Class Year (optional)" value="${esc(saved.classYear || '')}" />
+      <input id="scout-ht-wt" type="text" class="live-hub-search" placeholder="Height / Weight (optional)" value="${esc(saved.htWt || '')}" />
+      <input id="scout-gpa" type="text" class="live-hub-search" placeholder="GPA (optional)" value="${esc(saved.gpa || '')}" />
+      <input id="scout-school" type="text" class="live-hub-search" placeholder="School / Club" value="${esc(saved.school || teamDefault)}" />
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px;">
-      <input id="scout-40" type="text" class="live-hub-search" placeholder="40-Yd Dash (s)" value="${esc(saved.forty || fortySec || '4.62')}" />
-      <input id="scout-shuttle" type="text" class="live-hub-search" placeholder="5-10-5 Shuttle (s)" value="${esc(saved.shuttle || shuttleSec || '4.28')}" />
-      <input id="scout-broad" type="text" class="live-hub-search" placeholder="Broad Jump (in)" value="${esc(saved.broad || broadIn || '108"')}" />
+      <input id="scout-40" type="text" class="live-hub-search" placeholder="40-Yd Dash (s)" value="${esc(saved.forty ?? fortySec)}" />
+      <input id="scout-shuttle" type="text" class="live-hub-search" placeholder="5-10-5 Shuttle (s)" value="${esc(saved.shuttle ?? shuttleSec)}" />
+      <input id="scout-broad" type="text" class="live-hub-search" placeholder="Broad Jump (in)" value="${esc(saved.broad ?? broadIn)}" />
     </div>
 
     <div style="display:flex;justify-content:center;background:#050A11;padding:12px;border-radius:18px;border:1px solid rgba(255,255,255,0.12);">
@@ -1711,13 +1690,13 @@ export function openRecruitingScoutModal(player, game, openModalFn) {
 
   const renderPoster = () => {
     const meta = {
-      classYear: body.querySelector('#scout-class-yr')?.value || 'Class of 2029',
-      htWt: body.querySelector('#scout-ht-wt')?.value || '5\'10" • 165 LBS',
-      gpa: body.querySelector('#scout-gpa')?.value || '3.8 GPA',
-      school: body.querySelector('#scout-school')?.value || 'Varsity Football',
-      forty: body.querySelector('#scout-40')?.value || '4.62',
-      shuttle: body.querySelector('#scout-shuttle')?.value || '4.28',
-      broad: body.querySelector('#scout-broad')?.value || '108"',
+      classYear: (body.querySelector('#scout-class-yr')?.value || '').trim(),
+      htWt: (body.querySelector('#scout-ht-wt')?.value || '').trim(),
+      gpa: (body.querySelector('#scout-gpa')?.value || '').trim(),
+      school: (body.querySelector('#scout-school')?.value || '').trim(),
+      forty: (body.querySelector('#scout-40')?.value || '').trim(),
+      shuttle: (body.querySelector('#scout-shuttle')?.value || '').trim(),
+      broad: (body.querySelector('#scout-broad')?.value || '').trim(),
     };
     saveScoutProfile(tag, meta);
 
@@ -1738,19 +1717,18 @@ export function openRecruitingScoutModal(player, game, openModalFn) {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1080, 1520);
 
-    // Diagonal Team Color Slash
     ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(1080, 0);
-    ctx.lineTo(1080, 22);
-    ctx.lineTo(0, 22);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillRect(0, 0, 1080, 22);
 
     ctx.fillStyle = '#FCC934';
     ctx.font = '800 24px system-ui, sans-serif';
-    ctx.fillText(`OFFICIAL ATHLETE RECRUITING DOSSIER  •  ${meta.classYear.toUpperCase()}`, 68, 96);
+    ctx.fillText(
+      meta.classYear
+        ? `OFFICIAL ATHLETE RECRUITING DOSSIER  •  ${meta.classYear.toUpperCase()}`
+        : 'OFFICIAL ATHLETE RECRUITING DOSSIER',
+      68,
+      96
+    );
 
     // Portrait Circle
     ctx.save();
@@ -1788,22 +1766,25 @@ export function openRecruitingScoutModal(player, game, openModalFn) {
 
     ctx.fillStyle = '#FCC934';
     ctx.font = '800 34px system-ui, sans-serif';
-    ctx.fillText(
-      `${player.jersey ? `#${player.jersey}  •  ` : ''}${String(player.position || 'ATH').toUpperCase()}  •  ${meta.school.toUpperCase()}`,
-      376,
-      306
-    );
+    const subParts = [];
+    if (player.jersey) subParts.push(`#${player.jersey}`);
+    subParts.push(String(player.position || 'ATH').toUpperCase());
+    if (meta.school) subParts.push(meta.school.toUpperCase());
+    ctx.fillText(subParts.join('  •  '), 376, 306);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.82)';
-    ctx.font = '700 28px system-ui, sans-serif';
-    ctx.fillText(`${meta.htWt}   |   ${meta.gpa}`, 376, 358);
+    const bioLine = [meta.htWt, meta.gpa].filter(Boolean).join('   |   ');
+    if (bioLine) {
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.font = '700 28px system-ui, sans-serif';
+      ctx.fillText(bioLine, 376, 358);
+    }
 
-    // 4-Box Combine & Verified Testing Strip
+    // 4-Box Combine & Verified Testing Strip (shows — when not recorded)
     const boxes = [
-      ['40-YD LASER', `${String(meta.forty).replace(/s$/i, '')}s`],
-      ['5-10-5 SHUTTLE', `${String(meta.shuttle).replace(/s$/i, '')}s`],
-      ['BROAD JUMP', String(meta.broad)],
-      ['ACADEMIC', String(meta.gpa)],
+      ['40-YD LASER', meta.forty ? `${String(meta.forty).replace(/s$/i, '')}s` : '—'],
+      ['5-10-5 SHUTTLE', meta.shuttle ? `${String(meta.shuttle).replace(/s$/i, '')}s` : '—'],
+      ['BROAD JUMP', meta.broad || '—'],
+      ['ACADEMIC GPA', meta.gpa || '—'],
     ];
     boxes.forEach(([lbl, val], idx) => {
       const bx = 68 + idx * 242;
@@ -1820,18 +1801,26 @@ export function openRecruitingScoutModal(player, game, openModalFn) {
       ctx.fillText(lbl, bx + 22, 516);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '900 46px system-ui, sans-serif';
+      ctx.font = '900 44px system-ui, sans-serif';
       ctx.fillText(val, bx + 22, 584);
     });
 
-    // Scouting Trait Gauges
-    const fortyNum = parseFloat(meta.forty) || 4.75;
-    const spdScore = Math.max(72, Math.min(99, Math.round(99 - (fortyNum - 4.35) * 28)));
+    // Scouting Trait Gauges — computed ONLY from recorded numbers (0 / — when not yet recorded)
+    const fortyNum = parseFloat(meta.forty) || 0;
+    const shuttleNum = parseFloat(meta.shuttle) || 0;
+    const broadNum = parseFloat(String(meta.broad).replace(/[^0-9.]/g, '')) || 0;
+    const throwNum = parseFloat(throwYd) || 0;
+
+    const spdScore = fortyNum > 0 ? Math.max(65, Math.min(99, Math.round(99 - (fortyNum - 4.35) * 11.5))) : 0;
+    const agiScore = shuttleNum > 0 ? Math.max(65, Math.min(99, Math.round(99 - (shuttleNum - 4.1) * 11))) : 0;
+    const expScore = broadNum > 0 ? Math.max(65, Math.min(99, Math.round(62 + (broadNum - 48) * 0.52))) : 0;
+    const armScore = throwNum > 0 ? Math.max(65, Math.min(99, Math.round(60 + throwNum * 0.72))) : 0;
+
     const traits = [
-      ['TOP-END SPEED & BURST', spdScore],
-      ['SHORT-AREA AGILITY', Math.min(99, spdScore - 1)],
-      ['EXPLOSIVENESS & POWER', Math.min(98, spdScore + 1)],
-      ['FOOTBALL IQ & VERSATILITY', 94],
+      ['SPEED (40-YD DASH)', spdScore],
+      ['AGILITY (5-10-5 SHUTTLE)', agiScore],
+      ['EXPLOSIVENESS (BROAD JUMP)', expScore],
+      ['ARM / THROW DISTANCE', armScore],
     ];
 
     ctx.fillStyle = 'rgba(14, 22, 34, 0.92)';
@@ -1843,29 +1832,31 @@ export function openRecruitingScoutModal(player, game, openModalFn) {
 
     ctx.fillStyle = '#FCC934';
     ctx.font = '800 22px system-ui, sans-serif';
-    ctx.fillText('VERIFIED COMBINE & ON-FIELD SCOUTING GRADES', 104, 716);
+    ctx.fillText('RECORDED COMBINE METRIC GAUGES', 104, 716);
 
     traits.forEach(([tName, score], idx) => {
       const ty = 768 + idx * 66;
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '700 22px system-ui, sans-serif';
       ctx.fillText(tName, 104, ty);
-      ctx.fillStyle = '#50E39A';
+      ctx.fillStyle = score > 0 ? '#50E39A' : 'rgba(255,255,255,0.45)';
       ctx.font = '900 24px system-ui, sans-serif';
-      ctx.fillText(String(score), 934, ty);
+      ctx.fillText(score > 0 ? String(score) : '—', 934, ty);
 
       ctx.fillStyle = 'rgba(255,255,255,0.1)';
       ctx.beginPath();
       ctx.roundRect(104, ty + 12, 870, 16, 8);
       ctx.fill();
 
-      const barGrad = ctx.createLinearGradient(104, 0, 974, 0);
-      barGrad.addColorStop(0, accent);
-      barGrad.addColorStop(1, '#50E39A');
-      ctx.fillStyle = barGrad;
-      ctx.beginPath();
-      ctx.roundRect(104, ty + 12, (870 * score) / 100, 16, 8);
-      ctx.fill();
+      if (score > 0) {
+        const barGrad = ctx.createLinearGradient(104, 0, 974, 0);
+        barGrad.addColorStop(0, accent);
+        barGrad.addColorStop(1, '#50E39A');
+        ctx.fillStyle = barGrad;
+        ctx.beginPath();
+        ctx.roundRect(104, ty + 12, (870 * score) / 100, 16, 8);
+        ctx.fill();
+      }
     });
 
     // Season Production + QR Scout Link Footer

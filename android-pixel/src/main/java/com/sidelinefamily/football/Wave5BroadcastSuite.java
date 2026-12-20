@@ -1000,24 +1000,43 @@ public final class Wave5BroadcastSuite {
         }
     }
 
+    private static boolean isLegacyAutoSeededEntry(ScheduleWeekEntry e) {
+        if (e == null) return false;
+        return "Martinez Family (Oranges & Water)".equals(e.snackFamily)
+                || "Cole Family (Gatorade & Pretzels)".equals(e.snackFamily)
+                || "Garrett Family (Fruit & Granola)".equals(e.snackFamily)
+                || "Open — Tap to Assign".equals(e.snackFamily)
+                || "Team Picture Day 9:00 AM".equals(e.carpoolNote);
+    }
+
     public static List<ScheduleWeekEntry> loadSeasonSchedule(Context ctx, GameState currentGame) {
+        List<ScheduleWeekEntry> out = new ArrayList<>();
         if (ctx != null) {
             try {
                 String raw = ctx.getSharedPreferences(PREFS_WAVE5, Context.MODE_PRIVATE)
                         .getString(KEY_SCHEDULE_JSON, "");
                 if (raw != null && !raw.isEmpty()) {
                     JSONArray arr = new JSONArray(raw);
-                    List<ScheduleWeekEntry> out = new ArrayList<>();
+                    boolean hadLegacy = false;
                     for (int i = 0; i < arr.length(); i++) {
                         JSONObject o = arr.optJSONObject(i);
-                        if (o != null) out.add(ScheduleWeekEntry.fromJson(o));
+                        if (o != null) {
+                            ScheduleWeekEntry entry = ScheduleWeekEntry.fromJson(o);
+                            if (isLegacyAutoSeededEntry(entry)) {
+                                hadLegacy = true;
+                            } else {
+                                out.add(entry);
+                            }
+                        }
                     }
-                    if (!out.isEmpty()) return out;
+                    if (hadLegacy) {
+                        saveSeasonSchedule(ctx, out);
+                    }
                 }
             } catch (Exception ignored) {
             }
         }
-        return buildDefaultStarterSchedule(currentGame);
+        return out;
     }
 
     public static void saveSeasonSchedule(Context ctx, List<ScheduleWeekEntry> entries) {
@@ -1030,42 +1049,11 @@ public final class Wave5BroadcastSuite {
                 .apply();
     }
 
-    private static List<ScheduleWeekEntry> buildDefaultStarterSchedule(GameState g) {
-        List<ScheduleWeekEntry> list = new ArrayList<>();
-        Calendar cal = Calendar.getInstance();
-        while (cal.get(Calendar.DAY_OF_WEEK) != Calendar.SATURDAY) {
-            cal.add(Calendar.DAY_OF_MONTH, 1);
-        }
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-        String opp1 = (g != null && !g.awayName.isEmpty()) ? g.awayName : "Hamburg Hawks";
-        String col1 = (g != null && !g.awayColorHex.isEmpty()) ? g.awayColorHex : "#8B2635";
-
-        String[][] presets = {
-            {opp1, col1, "10:00", "Home Stadium Turf", "Martinez Family (Oranges & Water)", "Dad + Coach Mike", "Warmups 45m early"},
-            {"Oley Valley Lynx", "#0E4D92", "11:30", "Oley Valley Youth Field", "Cole Family (Gatorade & Pretzels)", "Away Game (Host Chains)", "Carpool leaves 10:15 AM"},
-            {"Twin Valley Raiders", "#1B5E3A", "10:00", "Home Stadium Turf", "Garrett Family (Fruit & Granola)", "Uncle Dave + Sam", "Team Picture Day 9:00 AM"},
-            {"Schuylkill Valley Panthers", "#1E293B", "13:00", "Panther Memorial Turf", "Open — Tap to Assign", "Away Game (Host Chains)", "Bring white road jerseys"}
-        };
-        for (int i = 0; i < presets.length; i++) {
-            String dStr = sdf.format(cal.getTime());
-            list.add(new ScheduleWeekEntry(
-                    i + 1,
-                    dStr,
-                    presets[i][2],
-                    presets[i][0],
-                    presets[i][1],
-                    (i % 2 == 0),
-                    presets[i][3],
-                    presets[i][4],
-                    presets[i][5],
-                    presets[i][6]));
-            cal.add(Calendar.DAY_OF_MONTH, 7);
-        }
-        return list;
-    }
-
     public static String buildGroupChatDutyRosterText(
             String myTeamName, List<ScheduleWeekEntry> schedule) {
+        if (schedule == null || schedule.isEmpty()) {
+            return myTeamName + " — No scheduled games added yet.";
+        }
         StringBuilder sb = new StringBuilder();
         sb.append("🏈 ").append(myTeamName).append(" — Season Schedule & Family Sideline Duties\n");
         for (ScheduleWeekEntry w : schedule) {
@@ -1091,7 +1079,7 @@ public final class Wave5BroadcastSuite {
         StringBuilder ics = new StringBuilder();
         ics.append("BEGIN:VCALENDAR\r\n");
         ics.append("VERSION:2.0\r\n");
-        ics.append("PRODID:-//Sideline Family Football//Season Schedule v4.0//EN\r\n");
+        ics.append("PRODID:-//Sideline Family Football//Season Schedule v4.4//EN\r\n");
         ics.append("CALSCALE:GREGORIAN\r\n");
         ics.append("METHOD:PUBLISH\r\n");
         ics.append("X-WR-CALNAME:").append(escapeIcs(myTeamName + " Football")).append("\r\n");
@@ -1131,10 +1119,64 @@ public final class Wave5BroadcastSuite {
         return ics.toString();
     }
 
+    public static String buildCancelIcsCalendarContent(
+            String myTeamName, List<ScheduleWeekEntry> currentSchedule) {
+        StringBuilder ics = new StringBuilder();
+        ics.append("BEGIN:VCALENDAR\r\n");
+        ics.append("VERSION:2.0\r\n");
+        ics.append("PRODID:-//Sideline Family Football//Calendar Cleanup v4.4//EN\r\n");
+        ics.append("CALSCALE:GREGORIAN\r\n");
+        ics.append("METHOD:CANCEL\r\n");
+
+        SimpleDateFormat utcFmt = new SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US);
+        utcFmt.setTimeZone(TimeZone.getTimeZone("UTC"));
+        String dtStamp = utcFmt.format(Calendar.getInstance().getTime());
+
+        java.util.Map<String, String> uidToDate = new java.util.LinkedHashMap<>();
+        if (currentSchedule != null) {
+            for (ScheduleWeekEntry e : currentSchedule) {
+                String ymd = e.dateIso == null ? "" : e.dateIso.replaceAll("[^0-9]", "");
+                if (ymd.length() == 8) {
+                    uidToDate.put("sideline-wk" + e.weekNumber + "-" + ymd + "@sidelinefamily.com", ymd);
+                }
+            }
+        }
+
+        // Cover every Saturday across Dec 2026 - Feb 2027 where legacy starter Weeks 1..4 exported
+        Calendar cal = Calendar.getInstance();
+        cal.set(2026, Calendar.DECEMBER, 5, 10, 0, 0);
+        SimpleDateFormat ymdFmt = new SimpleDateFormat("yyyyMMdd", Locale.US);
+        for (int s = 0; s < 12; s++) {
+            String ymd = ymdFmt.format(cal.getTime());
+            for (int wk = 1; wk <= 4; wk++) {
+                String uid = "sideline-wk" + wk + "-" + ymd + "@sidelinefamily.com";
+                if (!uidToDate.containsKey(uid)) {
+                    uidToDate.put(uid, ymd);
+                }
+            }
+            cal.add(Calendar.DAY_OF_MONTH, 7);
+        }
+
+        for (java.util.Map.Entry<String, String> entry : uidToDate.entrySet()) {
+            String ymd = entry.getValue();
+            ics.append("BEGIN:VEVENT\r\n");
+            ics.append("UID:").append(entry.getKey()).append("\r\n");
+            ics.append("SEQUENCE:99\r\n");
+            ics.append("STATUS:CANCELLED\r\n");
+            ics.append("DTSTAMP:").append(dtStamp).append("\r\n");
+            ics.append("DTSTART:").append(ymd).append("T100000\r\n");
+            ics.append("DTEND:").append(ymd).append("T114500\r\n");
+            ics.append("SUMMARY:").append(escapeIcs("CANCELLED: " + myTeamName + " Schedule Event")).append("\r\n");
+            ics.append("END:VEVENT\r\n");
+        }
+        ics.append("END:VCALENDAR\r\n");
+        return ics.toString();
+    }
+
     private static String[] computeLocalIcsTimestamps(String dateIso, String timeHm) {
         int yr = 2026;
-        int mo = 9;
-        int dy = 5;
+        int mo = 12;
+        int dy = 20;
         int hr = 10;
         int mn = 0;
         try {
@@ -1191,6 +1233,34 @@ public final class Wave5BroadcastSuite {
         send.putExtra(Intent.EXTRA_TEXT, buildGroupChatDutyRosterText(myTeamName, schedule));
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         ctx.startActivity(Intent.createChooser(send, "Import Season .ics to Google Calendar or Share"));
+        return outFile;
+    }
+
+    public static File exportCancelCalendarIcsAndShare(
+            Context ctx,
+            String myTeamName,
+            List<ScheduleWeekEntry> currentSchedule) throws Exception {
+        String icsText = buildCancelIcsCalendarContent(myTeamName, currentSchedule);
+        File dir = new File(ctx.getCacheDir(), "shares");
+        if (!dir.exists()) dir.mkdirs();
+        File outFile = new File(dir, "SidelineFamily-RemoveCalendarEvents.ics");
+        try (FileOutputStream fos = new FileOutputStream(outFile)) {
+            fos.write(icsText.getBytes(StandardCharsets.UTF_8));
+        }
+
+        Uri uri = ApkFileProvider.getUriForSharedFile(ctx, outFile);
+        Intent openIntent = new Intent(Intent.ACTION_VIEW);
+        openIntent.setDataAndType(uri, "text/calendar");
+        openIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            ctx.startActivity(Intent.createChooser(openIntent, "Open in Google Calendar to Cancel Imported Events"));
+        } catch (Exception fallback) {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/calendar");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            ctx.startActivity(Intent.createChooser(send, "Open in Google Calendar to Cancel Imported Events"));
+        }
         return outFile;
     }
 }
