@@ -4794,5 +4794,427 @@ html[data-theme='night'] .pat-choice-btn.skip {
   margin-top: 8px;
 }
 
+/* ==========================================================================
+   Wave 8 (v4.4.0): Quad-Box RedZone Wall, Live Fantasy FPTS, Playoff Bracket,
+   3-Deep Depth Charts, Animated Playbook HUD & Dynamic Island Alerts
+   ========================================================================== */
+.quadbox-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: rgba(10, 17, 26, 0.88);
+  border: 1px solid rgba(252, 201, 52, 0.32);
+}
+
+.quadbox-hint-pill {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.78);
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.quadbox-wall-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 780px) {
+  .quadbox-wall-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.quadbox-screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px;
+  border-radius: 22px;
+  background: linear-gradient(165deg, rgba(13, 22, 34, 0.96), rgba(7, 12, 20, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+}
+
+.quadbox-screen.is-redzone {
+  border: 1.8px solid #ff3b4e;
+  box-shadow: 0 0 24px rgba(255, 59, 78, 0.34);
+  animation: quadRzPulse 1.8s infinite alternate;
+}
+
+@keyframes quadRzPulse {
+  from {
+    box-shadow: 0 0 14px rgba(255, 59, 78, 0.22);
+  }
+  to {
+    box-shadow: 0 0 28px rgba(255, 59, 78, 0.5);
+  }
+}
+
+.quadbox-screen-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.quadbox-cam-tag {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(252, 201, 52, 0.2);
+  color: #fcc934;
+}
+
+.quad-pin-chip {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+}
+
+.quad-pin-chip.is-on {
+  background: #fcc934;
+  border-color: #fcc934;
+  color: #10161e;
+}
+
+.quadbox-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.quadbox-team {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.quadbox-abbr {
+  font-family: var(--font-display);
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+
+.quadbox-num {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.quadbox-miniturf {
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: rgba(14, 48, 30, 0.55);
+  border: 1px solid rgba(80, 227, 154, 0.22);
+}
+
+.quadbox-miniturf-labels {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  margin-bottom: 5px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.quadbox-turf-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #16482e 0%, #1d5d3b 50%, #16482e 100%);
+  overflow: hidden;
+}
+
+.quadbox-rz-left,
+.quadbox-rz-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 20%;
+  background: rgba(255, 59, 78, 0.28);
+}
+.quadbox-rz-left {
+  left: 0;
+}
+.quadbox-rz-right {
+  right: 0;
+}
+.quadbox-midline {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.4);
+}
+.quadbox-ball-puck {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff;
+  box-shadow: 0 0 8px rgba(252, 201, 52, 0.9);
+}
+
+/* My Fantasy Live FPTS Tracker */
+.fantasy-hero-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(12, 34, 26, 0.95), rgba(9, 17, 27, 0.96));
+  border: 1px solid rgba(80, 227, 154, 0.35);
+}
+
+.fantasy-total-num {
+  font-family: var(--font-display);
+  font-size: 2.35rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #50e39a;
+  line-height: 1.05;
+}
+.fantasy-total-num small {
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.fantasy-starters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 9px;
+}
+
+.fantasy-starter-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.fantasy-starter-card.is-redzone {
+  border-color: #ff3b4e;
+  background: rgba(255, 59, 78, 0.1);
+}
+
+.fantasy-starter-mid {
+  flex: 1;
+  min-width: 0;
+}
+
+.fantasy-starter-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.fantasy-remove-btn {
+  font-size: 0.66rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.68);
+  cursor: pointer;
+}
+
+/* Interactive NFL & CFP Playoff Bracket Simulator */
+.bracket-champ-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(252, 201, 52, 0.16), rgba(10, 17, 26, 0.92));
+  border: 1.5px solid #fcc934;
+}
+
+.bracket-rounds-scroll {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.bracket-round-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.bracket-matches-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bracket-matchup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.bracket-team-slot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(11, 18, 28, 0.85);
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.bracket-team-slot.is-winner {
+  border-color: #fcc934;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--slot-c) 65%, #0c1420), rgba(14, 23, 35, 0.95));
+}
+
+.bracket-seed {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fcc934;
+  min-width: 22px;
+}
+
+.bracket-abbr {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.bracket-rec {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  opacity: 0.7;
+  margin-left: auto;
+}
+
+.bracket-adv-mark {
+  color: #50e39a;
+  font-weight: 900;
+  font-size: 0.82rem;
+}
+
+/* 3-Deep Positional Depth Chart Rows */
+.depth-unit-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.depth-unit-tag {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #fcc934;
+  min-width: 68px;
+  padding-top: 5px;
+}
+
+.depth-slots-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  flex: 1;
+}
+
+.depth-slot-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 11px;
+  background: rgba(10, 17, 26, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Animated 2D Playbook HUD */
+.pb-hud-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: rgba(9, 18, 28, 0.92);
+  border: 1px solid rgba(80, 227, 154, 0.35);
+}
+
+/* Dynamic Island Live Score & RedZone Alert Banner */
+.sideline-live-island-host {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(92vw, 440px);
+  pointer-events: none;
+}
+
+.sideline-live-island-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 15px;
+  border-radius: 999px;
+  background: rgba(7, 12, 20, 0.96);
+  border: 1.5px solid var(--island-accent, #ff3b4e);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(18px);
+}
+
+
 
 

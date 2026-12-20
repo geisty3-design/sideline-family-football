@@ -559,6 +559,7 @@ public final class Wave7LiveHubSuite {
                     public void onSuccess(List<EspnRosterClient.LiveScoreboardGame> games) {
                         loadingScores = false;
                         liveGames = games != null ? games : new ArrayList<EspnRosterClient.LiveScoreboardGame>();
+                        Wave8ProEcosystemSuite.evaluateMyTeamsLiveAlerts(activity, liveGames);
                         callbacks.onRequestReRender();
                     }
 
@@ -707,6 +708,9 @@ public final class Wave7LiveHubSuite {
 
             String[][] secs = {
                 {"scores", "Live Scores"},
+                {"quadbox", "Quad-Box 4-Up"},
+                {"fantasy", "My Fantasy"},
+                {"playoffs", "Playoff Sim"},
                 {"standings", "Standings & Top 25"},
                 {"news", "News Wire"}
             };
@@ -728,6 +732,25 @@ public final class Wave7LiveHubSuite {
                 heroPills.addView(spaceH(6));
             }
 
+            boolean alertsOn = Wave8ProEcosystemSuite.isMyTeamAlertsEnabled(activity);
+            TextView btnAlerts = makeChip(
+                    alertsOn ? "Alerts: ON" : "Alerts: OFF",
+                    alertsOn ? 0x3350E39A : 0xD8111B27,
+                    alertsOn ? 0xFF50E39A : Color.WHITE);
+            btnAlerts.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    boolean nowOn = Wave8ProEcosystemSuite.toggleMyTeamAlerts(activity);
+                    Toast.makeText(
+                            activity,
+                            nowOn ? "My Teams RedZone & Score Alerts ON" : "My Teams Alerts muted",
+                            Toast.LENGTH_SHORT).show();
+                    callbacks.onRequestReRender();
+                }
+            });
+            heroPills.addView(btnAlerts);
+            heroPills.addView(spaceH(6));
+
             TextView btnRef = makeChip("Refresh", 0xD8111B27, GOLD_BG);
             btnRef.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -743,12 +766,21 @@ public final class Wave7LiveHubSuite {
                     activity,
                     stadiumHeroResId,
                     theme.primary,
-                    "NFL  •  NCAA TOP 25  •  REDZONE  •  NEWS WIRE",
+                    "QUAD-BOX  •  FANTASY FPTS  •  PLAYOFF SIM  •  INJURIES",
                     "GAMEDAY LIVE HUB",
                     heroScroll));
             contentColumn.addView(spaceV(12));
 
-            if ("standings".equals(activeSection)) {
+            if ("quadbox".equals(activeSection)) {
+                Wave8ProEcosystemSuite.buildQuadBoxWallSection(
+                        activity, theme, contentColumn, liveGames, this, callbacks);
+            } else if ("fantasy".equals(activeSection)) {
+                Wave8ProEcosystemSuite.buildMyFantasySection(
+                        activity, theme, contentColumn, liveGames, callbacks);
+            } else if ("playoffs".equals(activeSection)) {
+                Wave8ProEcosystemSuite.buildPlayoffSimulatorSection(
+                        activity, theme, contentColumn, nflStandings, cfbTop25, callbacks);
+            } else if ("standings".equals(activeSection)) {
                 buildStandingsSection(theme, contentColumn);
             } else if ("news".equals(activeSection)) {
                 buildPhotographicNewsSection(theme, contentColumn, stadiumHeroResId);
@@ -906,7 +938,22 @@ public final class Wave7LiveHubSuite {
                 TextView tvNet = makeLabel(g.broadcast, 10.5f, 0xAAFFFFFF, true);
                 ProStudioUi.applyMicroLabel(tvNet);
                 top.addView(tvNet);
+                top.addView(spaceH(6));
             }
+            boolean qPinned = Wave8ProEcosystemSuite.isQuadPinned(activity, g.league, g.eventId);
+            TextView qPin = makeMicroPill("4-UP", qPinned ? GOLD_BG : 0x22FFFFFF, qPinned ? GOLD_FG : Color.WHITE);
+            qPin.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    boolean added = Wave8ProEcosystemSuite.toggleQuadPin(activity, g.league, g.eventId);
+                    Toast.makeText(
+                            activity,
+                            added ? "Pinned to Quad-Box 4-Up Wall" : "Unpinned from Quad-Box",
+                            Toast.LENGTH_SHORT).show();
+                    callbacks.onRequestReRender();
+                }
+            });
+            top.addView(qPin);
             card.addView(top);
             card.addView(spaceV(10));
 
@@ -1331,12 +1378,20 @@ public final class Wave7LiveHubSuite {
                 }
             });
             sheetBody.addView(btnMirror);
-            sheetBody.addView(spaceV(12));
+            sheetBody.addView(spaceV(8));
+
+            final LinearLayout tabBar = new LinearLayout(activity);
+            tabBar.setOrientation(LinearLayout.HORIZONTAL);
+            tabBar.setPadding(dp(4), dp(4), dp(4), dp(4));
+            tabBar.setBackground(UiTheme.roundedShape(
+                    activity, theme.glassTileBg, 999f, theme.glassRimStroke, 1f));
+            sheetBody.addView(tabBar);
+            sheetBody.addView(spaceV(10));
 
             final LinearLayout dynamicHost = new LinearLayout(activity);
             dynamicHost.setOrientation(LinearLayout.VERTICAL);
             dynamicHost.addView(makeLabel(
-                    "Loading live team stat bars, headshot leaders & scoring summary...",
+                    "Loading live team stat bars, injuries, 3-deep lineups & fantasy FPTS...",
                     12.5f, theme.textSecondary, false));
             sheetBody.addView(dynamicHost);
             dlg.show();
@@ -1351,7 +1406,53 @@ public final class Wave7LiveHubSuite {
                         mainHandler.post(new Runnable() {
                             @Override
                             public void run() {
-                                renderGameCenterSummaryInto(dynamicHost, sum, g, theme);
+                                final String[] activePane = {"overview"};
+                                final String[][] panes = {
+                                    {"overview", "OVERVIEW"},
+                                    {"injuries", "INJURIES & 3-DEEP"},
+                                    {"fantasy", "FANTASY FPTS"}
+                                };
+                                final Runnable rebuildPane = new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        tabBar.removeAllViews();
+                                        for (int i = 0; i < panes.length; i++) {
+                                            final String pKey = panes[i][0];
+                                            boolean sel = pKey.equals(activePane[0]);
+                                            TextView tb = makeLabel(
+                                                    panes[i][1],
+                                                    10.2f,
+                                                    sel ? GOLD_FG : theme.textSecondary,
+                                                    true);
+                                            ProStudioUi.applyMicroLabel(tb);
+                                            tb.setGravity(Gravity.CENTER);
+                                            tb.setMinimumHeight(dp(34));
+                                            if (sel) {
+                                                tb.setBackground(UiTheme.roundedShape(activity, GOLD_BG, 999f, 0, 0f));
+                                            }
+                                            final Runnable selfRef = this;
+                                            tb.setOnClickListener(new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    activePane[0] = pKey;
+                                                    selfRef.run();
+                                                }
+                                            });
+                                            tabBar.addView(tb, new LinearLayout.LayoutParams(
+                                                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                                        }
+                                        if ("injuries".equals(activePane[0])) {
+                                            Wave8ProEcosystemSuite.renderGameCenterInjuriesAndDepth(
+                                                    activity, theme, dynamicHost, sum, g);
+                                        } else if ("fantasy".equals(activePane[0])) {
+                                            Wave8ProEcosystemSuite.renderGameCenterFantasyPlayers(
+                                                    activity, theme, dynamicHost, sum, g);
+                                        } else {
+                                            renderGameCenterSummaryInto(dynamicHost, sum, g, theme);
+                                        }
+                                    }
+                                };
+                                rebuildPane.run();
                             }
                         });
                     } catch (Exception e) {

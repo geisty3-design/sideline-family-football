@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -37,8 +38,12 @@ import com.sidelinefamily.football.UiTheme;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Standalone Native Wear OS Activity for Google Pixel Watch 4 (41mm & 45mm Actua AMOLED).
@@ -372,6 +377,7 @@ public final class WatchMainActivity extends Activity {
             syncStatusBadge = "● SYNC " + store.formatPin();
             clockHandler.postDelayed(remotePollTick, 1200L);
         }
+        clockHandler.postDelayed(watchLiveAlertTick, 4500L);
     }
 
     @Override
@@ -2563,8 +2569,109 @@ public final class WatchMainActivity extends Activity {
     }
 
     // =========================================================================
-    // FACE 6: LIVE NFL & NCAA TOP-25 WRIST SCORE TICKER + 1-TAP WATCH MIRROR
+    // FACE 6: LIVE NFL & NCAA WRIST SCORE TICKER + "★ MY TEAMS" REDZONE BUZZ
     // =========================================================================
+    private static final String WATCH_LIVE_PREFS = "sideline_watch_live_v44";
+    private static final String KEY_WATCH_FAVS = "watch_fav_teams_csv";
+    private static final String KEY_WATCH_ALERTS = "watch_alerts_enabled";
+    private final Map<String, int[]> watchSeenScores = new HashMap<>(); // [away, home, rz(1/0)]
+    private String latestWatchAlertBanner = "";
+
+    private final Runnable watchLiveAlertTick = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing()) return;
+            if (isWatchAlertsEnabled() && (!loadWatchFavs().isEmpty() || activePage == PAGE_LIVE_SCORES)) {
+                refreshWatchLiveScores();
+            }
+            clockHandler.postDelayed(this, 35000L);
+        }
+    };
+
+    private Set<String> loadWatchFavs() {
+        Set<String> out = new HashSet<>();
+        SharedPreferences sp = getSharedPreferences(WATCH_LIVE_PREFS, MODE_PRIVATE);
+        String csv = sp.getString(KEY_WATCH_FAVS, "");
+        if (csv != null && !csv.isEmpty()) {
+            for (String p : csv.split(",")) {
+                String c = p.trim();
+                if (!c.isEmpty()) out.add(c);
+            }
+        }
+        return out;
+    }
+
+    private boolean isWatchFavTeam(String league, String abbrev) {
+        return loadWatchFavs().contains(league + ":" + abbrev.toUpperCase(Locale.US));
+    }
+
+    private boolean toggleWatchFavTeam(String league, String abbrev) {
+        String key = league + ":" + abbrev.toUpperCase(Locale.US);
+        Set<String> set = loadWatchFavs();
+        boolean added;
+        if (set.contains(key)) {
+            set.remove(key);
+            added = false;
+        } else {
+            set.add(key);
+            added = true;
+        }
+        getSharedPreferences(WATCH_LIVE_PREFS, MODE_PRIVATE)
+                .edit()
+                .putString(KEY_WATCH_FAVS, TextUtils.join(",", set))
+                .apply();
+        return added;
+    }
+
+    private boolean isWatchAlertsEnabled() {
+        return getSharedPreferences(WATCH_LIVE_PREFS, MODE_PRIVATE)
+                .getBoolean(KEY_WATCH_ALERTS, true);
+    }
+
+    private boolean toggleWatchAlertsEnabled() {
+        boolean next = !isWatchAlertsEnabled();
+        getSharedPreferences(WATCH_LIVE_PREFS, MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_WATCH_ALERTS, next)
+                .apply();
+        return next;
+    }
+
+    private void evaluateWatchMyTeamsBuzz(List<EspnRosterClient.LiveScoreboardGame> games) {
+        if (!isWatchAlertsEnabled() || games == null) return;
+        Set<String> favs = loadWatchFavs();
+        if (favs.isEmpty()) return;
+
+        for (EspnRosterClient.LiveScoreboardGame g : games) {
+            String k = g.league + ":" + g.eventId;
+            boolean watched = favs.contains(g.league + ":" + g.awayAbbrev.toUpperCase(Locale.US))
+                    || favs.contains(g.league + ":" + g.homeAbbrev.toUpperCase(Locale.US));
+            int[] prev = watchSeenScores.get(k);
+            watchSeenScores.put(k, new int[] {g.awayScore, g.homeScore, g.isRedZone ? 1 : 0});
+
+            if (!watched || prev == null) continue;
+            int aDiff = g.awayScore - prev[0];
+            int hDiff = g.homeScore - prev[1];
+            if (aDiff > 0 || hDiff > 0) {
+                int pts = Math.max(aDiff, hDiff);
+                String tag = pts >= 6 ? "TD!" : (pts == 3 ? "FG!" : "SCORE!");
+                String team = aDiff > 0 ? g.awayAbbrev : g.homeAbbrev;
+                latestWatchAlertBanner = tag + " " + team + " • "
+                        + g.awayAbbrev + " " + g.awayScore + "-" + g.homeScore + " " + g.homeAbbrev;
+                if (ambientAodActive) wakeFromWireframeAmbientAod();
+                haptics.touchdownCelebration();
+                toast(latestWatchAlertBanner);
+            } else if (g.isRedZone && prev[2] == 0) {
+                String off = "home".equals(g.possessionSide) ? g.homeAbbrev : g.awayAbbrev;
+                latestWatchAlertBanner = "RED ZONE • " + off + " (" + g.awayAbbrev + " "
+                        + g.awayScore + "-" + g.homeScore + " " + g.homeAbbrev + ")";
+                if (ambientAodActive) wakeFromWireframeAmbientAod();
+                haptics.countdownSecondPulse(2);
+                toast(latestWatchAlertBanner);
+            }
+        }
+    }
+
     private void refreshWatchLiveScores() {
         if (watchLiveLoading) return;
         watchLiveLoading = true;
@@ -2573,7 +2680,10 @@ public final class WatchMainActivity extends Activity {
             public void onSuccess(List<EspnRosterClient.LiveScoreboardGame> games) {
                 watchLiveLoading = false;
                 watchLiveGames.clear();
-                if (games != null) watchLiveGames.addAll(games);
+                if (games != null) {
+                    watchLiveGames.addAll(games);
+                    evaluateWatchMyTeamsBuzz(games);
+                }
                 if (activePage == PAGE_LIVE_SCORES && !isFinishing()) {
                     renderCurrentFace();
                 }
@@ -2598,11 +2708,39 @@ public final class WatchMainActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        TextView hdr = makeWatchText("LIVE NFL & NCAA", 10.5f, GOLD_BG, true);
+        LinearLayout topHdr = new LinearLayout(this);
+        topHdr.setOrientation(LinearLayout.HORIZONTAL);
+        topHdr.setGravity(Gravity.CENTER);
+        TextView hdr = makeWatchText("LIVE SCORES", 10f, GOLD_BG, true);
         ProStudioUi.applyMicroLabel(hdr);
-        hdr.setGravity(Gravity.CENTER);
-        col.addView(hdr);
-        col.addView(spaceV(5));
+        topHdr.addView(hdr);
+        topHdr.addView(spaceH(5));
+        boolean buzzOn = isWatchAlertsEnabled();
+        topHdr.addView(makeWatchPill(
+                buzzOn ? "BUZZ ON" : "MUTE",
+                buzzOn ? 0x3350E39A : 0xCC1B2430,
+                buzzOn ? 0xFF50E39A : 0xFFB0BEC5,
+                8.8f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        boolean on = toggleWatchAlertsEnabled();
+                        toast(on ? "★ My Teams RedZone Buzz ON" : "★ My Teams Buzz Muted");
+                        renderCurrentFace();
+                    }
+                }));
+        col.addView(topHdr);
+        col.addView(spaceV(4));
+
+        if (!latestWatchAlertBanner.isEmpty()) {
+            TextView alertTv = makeWatchText(latestWatchAlertBanner, 9.5f, Color.WHITE, true);
+            alertTv.setGravity(Gravity.CENTER);
+            alertTv.setPadding(dp(8), dp(4), dp(8), dp(4));
+            alertTv.setBackground(UiTheme.roundedShape(this, 0xCCFF3B4E, 999f, 0xFFFF8A96, 1f));
+            col.addView(alertTv);
+            col.addView(spaceV(4));
+        }
 
         LinearLayout filterRow = new LinearLayout(this);
         filterRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2610,18 +2748,19 @@ public final class WatchMainActivity extends Activity {
 
         String[][] filters = {
             {"all", "ALL"},
+            {"favs", "★"},
             {"nfl", "NFL"},
             {"college-football", "NCAA"}
         };
         for (int i = 0; i < filters.length; i++) {
             final String fKey = filters[i][0];
             boolean sel = fKey.equals(watchLiveLeagueFilter);
-            if (i > 0) filterRow.addView(spaceH(4));
+            if (i > 0) filterRow.addView(spaceH(3));
             filterRow.addView(makeWatchPill(
                     filters[i][1],
                     sel ? GOLD_BG : 0xCC1B2430,
                     sel ? GOLD_FG : Color.WHITE,
-                    10f,
+                    9.5f,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -2631,8 +2770,8 @@ public final class WatchMainActivity extends Activity {
                         }
                     }));
         }
-        filterRow.addView(spaceH(4));
-        filterRow.addView(makeWatchPill("↻", 0xCC1B2430, GOLD_BG, 10.5f, new View.OnClickListener() {
+        filterRow.addView(spaceH(3));
+        filterRow.addView(makeWatchPill("↻", 0xCC1B2430, GOLD_BG, 10f, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 haptics.buttonClick();
@@ -2645,7 +2784,12 @@ public final class WatchMainActivity extends Activity {
 
         List<EspnRosterClient.LiveScoreboardGame> matching = new ArrayList<>();
         for (EspnRosterClient.LiveScoreboardGame g : watchLiveGames) {
-            if (!"all".equals(watchLiveLeagueFilter) && !watchLiveLeagueFilter.equals(g.league)) {
+            boolean fav = isWatchFavTeam(g.league, g.awayAbbrev)
+                    || isWatchFavTeam(g.league, g.homeAbbrev);
+            if ("favs".equals(watchLiveLeagueFilter) && !fav) continue;
+            if (!"all".equals(watchLiveLeagueFilter)
+                    && !"favs".equals(watchLiveLeagueFilter)
+                    && !watchLiveLeagueFilter.equals(g.league)) {
                 continue;
             }
             matching.add(g);
@@ -2653,30 +2797,64 @@ public final class WatchMainActivity extends Activity {
 
         if (matching.isEmpty()) {
             col.addView(makeWatchText(
-                    watchLiveLoading ? "Loading live scores..." : "No live games in filter",
-                    11f, 0xFFB0BEC5, false));
+                    watchLiveLoading
+                            ? "Loading live scores..."
+                            : ("favs".equals(watchLiveLeagueFilter)
+                                    ? "Tap ★ on any game to track RedZone wrist buzz"
+                                    : "No live games in filter"),
+                    10.5f, 0xFFB0BEC5, false));
             return wrapInCircularScroll(col);
         }
 
         int limit = Math.min(24, matching.size());
         for (int i = 0; i < limit; i++) {
             final EspnRosterClient.LiveScoreboardGame g = matching.get(i);
+            final boolean fav = isWatchFavTeam(g.league, g.awayAbbrev)
+                    || isWatchFavTeam(g.league, g.homeAbbrev);
+
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setGravity(Gravity.CENTER_HORIZONTAL);
-            card.setPadding(dp(10), dp(7), dp(10), dp(7));
+            card.setPadding(dp(9), dp(6), dp(9), dp(6));
             card.setBackground(UiTheme.roundedShape(
                     this,
                     g.isRedZone ? 0x38FF3B4E : 0xCC121A24,
                     16f,
-                    g.isRedZone ? 0xCCFF3B4E : 0x33FFFFFF,
+                    g.isRedZone ? 0xCCFF3B4E : (fav ? GOLD_BG : 0x33FFFFFF),
                     1f));
+
+            LinearLayout topRow = new LinearLayout(this);
+            topRow.setOrientation(LinearLayout.HORIZONTAL);
+            topRow.setGravity(Gravity.CENTER_VERTICAL);
 
             String topTag = (g.isRedZone ? "RED ZONE • " : "")
                     + (g.statusDetail.isEmpty() ? g.league.toUpperCase(Locale.US) : g.statusDetail);
-            TextView stTv = makeWatchText(topTag, 9.2f, g.isRedZone ? 0xFFFF6E7F : GOLD_BG, true);
+            TextView stTv = makeWatchText(topTag, 9f, g.isRedZone ? 0xFFFF6E7F : GOLD_BG, true);
             ProStudioUi.applyMicroLabel(stTv);
-            card.addView(stTv);
+            topRow.addView(stTv);
+            topRow.addView(spaceH(5));
+
+            TextView starBtn = makeWatchText("★", 12.5f, fav ? GOLD_BG : 0x55FFFFFF, true);
+            starBtn.setPadding(dp(4), 0, dp(4), 0);
+            starBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    haptics.buttonClick();
+                    boolean nowFav = !fav;
+                    if (nowFav) {
+                        if (!isWatchFavTeam(g.league, g.awayAbbrev)) toggleWatchFavTeam(g.league, g.awayAbbrev);
+                        if (!isWatchFavTeam(g.league, g.homeAbbrev)) toggleWatchFavTeam(g.league, g.homeAbbrev);
+                        toast("★ Tracking " + g.awayAbbrev + "/" + g.homeAbbrev + " RedZone Buzz");
+                    } else {
+                        if (isWatchFavTeam(g.league, g.awayAbbrev)) toggleWatchFavTeam(g.league, g.awayAbbrev);
+                        if (isWatchFavTeam(g.league, g.homeAbbrev)) toggleWatchFavTeam(g.league, g.homeAbbrev);
+                        toast("Unpinned " + g.awayAbbrev + "/" + g.homeAbbrev);
+                    }
+                    renderCurrentFace();
+                }
+            });
+            topRow.addView(starBtn);
+            card.addView(topRow);
             card.addView(spaceV(3));
 
             LinearLayout scRow = new LinearLayout(this);

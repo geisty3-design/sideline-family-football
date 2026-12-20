@@ -1475,7 +1475,15 @@ public class MainActivity extends Activity {
                 this, btnLaunchJumbo, ProStudioUi.ICON_JUMBOTRON, GOLD_BANNER_FG, 15.5f, 6f);
         heroStrip.addView(btnLaunchJumbo, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        heroStrip.addView(spaceH(8));
+        heroStrip.addView(spaceH(6));
+        heroStrip.addView(makeTopChip("Motion Play", 0xD8111B27, GOLD_BANNER_BG, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dlg.dismiss();
+                Wave8ProEcosystemSuite.showAnimatedPlaybookSheet(MainActivity.this, theme);
+            }
+        }));
+        heroStrip.addView(spaceH(6));
         heroStrip.addView(makeTopChip("Close", 0x55081018, Color.WHITE, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -3396,6 +3404,15 @@ public class MainActivity extends Activity {
         heroChips.addView(btnCombine);
         heroChips.addView(spaceH(6));
 
+        heroChips.addView(makeTopChip("Motion Play", 0xD8111B27, Color.WHITE,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave8ProEcosystemSuite.showAnimatedPlaybookSheet(MainActivity.this, theme);
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
         TextView btnDepth = makeTopChip("Depth Chart", 0xD8111B27, Color.WHITE,
                 new View.OnClickListener() {
                     @Override
@@ -3440,7 +3457,7 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_helmet_turf,
                 theme.primary,
-                "ROSTER  •  COMBINE  •  LINEUPS",
+                "ROSTER  •  COMBINE  •  SCOUT  •  MOTION",
                 "ATHLETES & DEPTH CHART",
                 heroScroll));
         contentColumn.addView(spaceV(12));
@@ -3563,14 +3580,23 @@ public class MainActivity extends Activity {
                             showCombineLabSheet(pl.displayTag());
                         }
                     }));
-            row.addView(spaceH(5));
+            row.addView(spaceH(4));
+            row.addView(makeTopChip("Scout", 0xCC111B27, GOLD_BANNER_BG,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave8ProEcosystemSuite.showRecruitingScoutSheet(
+                                    MainActivity.this, theme, pl, game, R.drawable.bg_stadium_hero);
+                        }
+                    }));
+            row.addView(spaceH(4));
             row.addView(makeTopChip("Card", GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     showHolographicTradingCardSheet(pl);
                 }
             }));
-            row.addView(spaceH(5));
+            row.addView(spaceH(4));
             row.addView(makeTopChip("Tag", theme.primary, theme.onPrimary, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -3580,7 +3606,7 @@ public class MainActivity extends Activity {
                     renderAllChromeAndContent();
                 }
             }));
-            row.addView(spaceH(5));
+            row.addView(spaceH(4));
             row.addView(makeTopChip("✕", 0x993B1219, 0xFFFFB4AB, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {

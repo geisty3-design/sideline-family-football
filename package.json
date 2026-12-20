@@ -1,13 +1,13 @@
 {
   "name": "sideline-family-football",
-  "version": "4.3.0",
-  "description": "Photographic Pro-Sports American Football Broadcast Scorekeeper across Native Pixel Phone (Jumbotron TV, 40-Yd Combine, PTT Coach Headset, Depth Chart, Spray Radar, Telestrator MP4, Foil Cards), Standalone Pixel Watch 4 & Web",
+  "version": "4.4.0",
+  "description": "Photographic Pro-Sports American Football Broadcast Scorekeeper & Live Gameday Ecosystem (Quad-Box RedZone Wall, Live Fantasy FPTS, Playoff Bracket Simulator, Injuries & 3-Deep Depth, Animated Playbook Motion, Scout Poster & Watch 4 Alerts)",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/wave6Suite.js && node --check src/wave7LiveHub.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
+    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/wave6Suite.js && node --check src/wave7LiveHub.js && node --check src/wave8ProEcosystem.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
     "start": "node server.js",
     "dev": "node server.js"
   }

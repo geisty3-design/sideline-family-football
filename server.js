@@ -940,6 +940,19 @@ async function fetchGameCenterSummary(league, eventId) {
     winProbHomePct = Math.round(Number(json.predictor.homeTeam.gameProjection) * 10) / 10;
   }
 
+  // 4. Wave 8: Live Injury Wire (OUT / DOUBTFUL / QUESTIONABLE / IR)
+  const injuries = extractGameInjuries(json, league);
+
+  // 5. Wave 8: Individual Boxscore Player Fantasy Stats (Std / Half-PPR / PPR) + 3-Deep Positional Depth Chart
+  const { boxPlayers, depthGroups } = await extractGameBoxPlayersAndDepth(
+    json,
+    league,
+    awayId,
+    homeId,
+    String(awayComp?.team?.abbreviation || 'AWY'),
+    String(homeComp?.team?.abbreviation || 'HOM')
+  );
+
   const payload = {
     ok: true,
     league,
@@ -953,8 +966,321 @@ async function fetchGameCenterSummary(league, eventId) {
     teamStats,
     leaders,
     scoringPlays,
+    injuries,
+    boxPlayers,
+    depthGroups,
   };
   hubCache.set(cacheKey, { expiresAt: Date.now() + 25 * 1000, payload });
+  return payload;
+}
+
+function normalizeInjuryTag(rawStatus) {
+  const s = String(rawStatus || '').trim().toUpperCase();
+  if (s.includes('IR') || s.includes('INJURED RESERVE')) return 'IR';
+  if (s.includes('OUT')) return 'OUT';
+  if (s.includes('DOUBT')) return 'DOUBT';
+  if (s.includes('QUEST')) return 'QUEST';
+  if (s.includes('PROB')) return 'PROB';
+  if (s.includes('SUSP')) return 'SUSP';
+  return s.slice(0, 8) || 'NOTE';
+}
+
+function extractGameInjuries(summaryJson, league) {
+  const blocks = Array.isArray(summaryJson?.injuries) ? summaryJson.injuries : [];
+  const out = [];
+  for (const b of blocks) {
+    const tAbbrev = String(b?.team?.abbreviation || b?.team?.displayName || '');
+    const tLogo = resolveEspnTeamLogo(b?.team, league);
+    const items = [];
+    for (const inj of (b?.injuries || []).slice(0, 18)) {
+      const ath = inj?.athlete || {};
+      const name = String(ath.displayName || ath.shortName || '').trim();
+      if (!name) continue;
+      const rawStatus = inj?.status || inj?.type?.description || inj?.type?.abbreviation || 'Questionable';
+      const detail =
+        String(inj?.details?.type || inj?.shortComment || inj?.longComment || '')
+          .trim()
+          .slice(0, 120);
+      items.push({
+        id: String(ath.id || name),
+        name,
+        jersey: ath.jersey ? String(ath.jersey) : '',
+        position: String(ath.position?.abbreviation || '').slice(0, 6),
+        status: String(rawStatus),
+        statusTag: normalizeInjuryTag(rawStatus),
+        detail,
+        headshot: resolveEspnHeadshot(ath, league),
+      });
+    }
+    if (items.length > 0) {
+      out.push({ teamAbbrev: tAbbrev, teamLogo: tLogo, players: items });
+    }
+  }
+  return out;
+}
+
+function classifyDepthBucket(pos) {
+  const p = String(pos || '').toUpperCase();
+  if (p === 'QB') return 'QB';
+  if (['RB', 'FB', 'HB'].includes(p)) return 'RB';
+  if (['WR', 'TE', 'SE', 'FL'].includes(p)) return 'WR / TE';
+  if (['OT', 'OG', 'C', 'OL', 'T', 'G', 'LS'].includes(p)) return 'OL';
+  if (['DE', 'DT', 'NT', 'DL', 'EDGE'].includes(p)) return 'DL / EDGE';
+  if (['LB', 'ILB', 'OLB', 'MLB'].includes(p)) return 'LB';
+  if (['CB', 'S', 'SS', 'FS', 'DB', 'SAF'].includes(p)) return 'DB';
+  if (['K', 'PK', 'P', 'KR', 'PR'].includes(p)) return 'SPEC';
+  return 'FLEX';
+}
+
+async function extractGameBoxPlayersAndDepth(
+  summaryJson,
+  league,
+  awayId,
+  homeId,
+  awayAbbrev,
+  homeAbbrev
+) {
+  const playerStatsMap = new Map();
+  const boxBlocks = Array.isArray(summaryJson?.boxscore?.players)
+    ? summaryJson.boxscore.players
+    : [];
+
+  for (const tb of boxBlocks) {
+    const tId = String(tb?.team?.id || '');
+    const tAbbrev = String(tb?.team?.abbreviation || (tId === homeId ? homeAbbrev : awayAbbrev));
+    const side = tId === homeId ? 'home' : 'away';
+
+    for (const statGroup of tb?.statistics || []) {
+      const cat = String(statGroup?.name || '').toLowerCase();
+      const keys = (statGroup?.keys || statGroup?.labels || []).map((x) => String(x).toLowerCase());
+      for (const entry of statGroup?.athletes || []) {
+        const ath = entry?.athlete || {};
+        const name = String(ath.displayName || ath.shortName || '').trim();
+        if (!name) continue;
+        const pKey = `${tAbbrev}:${ath.id || name}`;
+        if (!playerStatsMap.has(pKey)) {
+          playerStatsMap.set(pKey, {
+            athleteId: String(ath.id || ''),
+            name,
+            jersey: ath.jersey ? String(ath.jersey) : '',
+            position: String(ath.position?.abbreviation || '').slice(0, 6),
+            side,
+            teamId: tId,
+            teamAbbrev: tAbbrev,
+            headshot: resolveEspnHeadshot(ath, league),
+            passYds: 0,
+            passTD: 0,
+            ints: 0,
+            rushYds: 0,
+            rushTD: 0,
+            rec: 0,
+            recYds: 0,
+            recTD: 0,
+            tackles: 0,
+            sacks: 0,
+            defInt: 0,
+            fgMade: 0,
+            xpMade: 0,
+          });
+        }
+        const rec = playerStatsMap.get(pKey);
+        const vals = Array.isArray(entry?.stats) ? entry.stats : [];
+
+        const findNum = (matchFn, fallbackIdx = -1) => {
+          let idx = keys.findIndex(matchFn);
+          if (idx < 0) idx = fallbackIdx;
+          if (idx < 0 || idx >= vals.length) return 0;
+          const raw = String(vals[idx] || '0');
+          if (raw.includes('/')) {
+            return parseFloat(raw.split('/')[0]) || 0;
+          }
+          return parseFloat(raw.replace(/[^0-9.-]/g, '')) || 0;
+        };
+
+        if (cat.includes('pass')) {
+          rec.passYds += findNum((k) => k.includes('passingyards') || k === 'yds', 1);
+          rec.passTD += findNum((k) => k.includes('passingtouchdowns') || k === 'td', 3);
+          rec.ints += findNum((k) => k.includes('interceptions') || k === 'int', 4);
+        } else if (cat.includes('rush')) {
+          rec.rushYds += findNum((k) => k.includes('rushingyards') || k === 'yds', 1);
+          rec.rushTD += findNum((k) => k.includes('rushingtouchdowns') || k === 'td', 3);
+        } else if (cat.includes('rec')) {
+          rec.rec += findNum((k) => k.includes('receptions') || k === 'rec', 0);
+          rec.recYds += findNum((k) => k.includes('receivingyards') || k === 'yds', 1);
+          rec.recTD += findNum((k) => k.includes('receivingtouchdowns') || k === 'td', 3);
+        } else if (cat.includes('def')) {
+          rec.tackles += findNum((k) => k.includes('tot') || k.includes('tackles'), 0);
+          rec.sacks += findNum((k) => k.includes('sack'), 2);
+        } else if (cat.includes('interception')) {
+          rec.defInt += findNum((k) => k === 'int' || k.includes('interceptions'), 0);
+        } else if (cat.includes('kick')) {
+          rec.fgMade += findNum((k) => k.includes('fieldgoals') || k === 'fg', 0);
+          rec.xpMade += findNum((k) => k.includes('extrapoints') || k === 'xp', 3);
+        }
+      }
+    }
+  }
+
+  const boxPlayers = [...playerStatsMap.values()]
+    .map((p) => {
+      const baseFpts =
+        p.passYds * 0.04 +
+        p.passTD * 4 -
+        p.ints * 2 +
+        p.rushYds * 0.1 +
+        p.rushTD * 6 +
+        p.recYds * 0.1 +
+        p.recTD * 6 +
+        p.sacks * 2 +
+        p.defInt * 2 +
+        p.tackles * 0.4 +
+        p.fgMade * 3 +
+        p.xpMade * 1;
+      const fptsStd = Math.round(baseFpts * 10) / 10;
+      const fptsHalf = Math.round((baseFpts + p.rec * 0.5) * 10) / 10;
+      const fptsPpr = Math.round((baseFpts + p.rec * 1.0) * 10) / 10;
+      const parts = [];
+      if (p.passYds || p.passTD) parts.push(`${p.passYds} PYD${p.passTD ? ` • ${p.passTD} PTD` : ''}`);
+      if (p.rushYds || p.rushTD) parts.push(`${p.rushYds} RYD${p.rushTD ? ` • ${p.rushTD} RTD` : ''}`);
+      if (p.rec || p.recYds || p.recTD) {
+        parts.push(`${p.rec} REC • ${p.recYds} YDS${p.recTD ? ` • ${p.recTD} TD` : ''}`);
+      }
+      if (!parts.length && (p.sacks || p.defInt || p.tackles)) {
+        parts.push(`${p.tackles} TKL${p.sacks ? ` • ${p.sacks} SCK` : ''}${p.defInt ? ` • ${p.defInt} INT` : ''}`);
+      }
+      if (!parts.length && (p.fgMade || p.xpMade)) {
+        parts.push(`${p.fgMade} FG • ${p.xpMade} XP`);
+      }
+      return {
+        ...p,
+        statSummary: parts.join('  |  ') || p.position || 'ACTIVE',
+        fptsStd,
+        fptsHalf,
+        fptsPpr,
+      };
+    })
+    .filter((p) => p.fptsPpr !== 0 || p.passYds > 0 || p.rushYds > 0 || p.rec > 0 || p.tackles > 0)
+    .sort((a, b) => b.fptsPpr - a.fptsPpr);
+
+  // Build 3-Deep Positional Depth Charts for Away & Home (from boxscore + cached roster fallback)
+  const buildSideDepth = async (side, teamId, teamAbbr) => {
+    const bucketOrder = ['QB', 'RB', 'WR / TE', 'OL', 'DL / EDGE', 'LB', 'DB', 'SPEC'];
+    const buckets = {};
+    for (const b of bucketOrder) buckets[b] = [];
+    const seenNames = new Set();
+
+    // 1. Seed active stat leaders first (true on-field 1st/2nd string!)
+    for (const bp of boxPlayers.filter((x) => x.side === side)) {
+      if (!bp.position) continue;
+      const bKey = classifyDepthBucket(bp.position);
+      if (buckets[bKey] && buckets[bKey].length < 3 && !seenNames.has(bp.name)) {
+        seenNames.add(bp.name);
+        buckets[bKey].push({
+          name: bp.name,
+          jersey: bp.jersey,
+          position: bp.position,
+          headshot: bp.headshot,
+          statLine: bp.statSummary,
+        });
+      }
+    }
+
+    // 2. Fill remaining 3-deep slots from live team roster
+    if (teamId && /^[0-9]{1,8}$/.test(teamId)) {
+      try {
+        const r = await loadTeamRoster(league, teamId);
+        for (const rp of r?.players || []) {
+          const bKey = classifyDepthBucket(rp.position);
+          if (buckets[bKey] && buckets[bKey].length < 3 && !seenNames.has(rp.name)) {
+            seenNames.add(rp.name);
+            buckets[bKey].push({
+              name: rp.name,
+              jersey: rp.jersey || '',
+              position: rp.position || '',
+              headshot: rp.headshot || '',
+              statLine: '',
+            });
+          }
+        }
+      } catch {
+        // Optional enrichment
+      }
+    }
+
+    return {
+      teamAbbrev: teamAbbr,
+      groups: bucketOrder
+        .filter((b) => buckets[b].length > 0)
+        .map((b) => ({ unit: b, slots: buckets[b] })),
+    };
+  };
+
+  const [awayDepth, homeDepth] = await Promise.all([
+    buildSideDepth('away', awayId, awayAbbrev),
+    buildSideDepth('home', homeId, homeAbbrev),
+  ]);
+
+  return {
+    boxPlayers: boxPlayers.slice(0, 40),
+    depthGroups: { away: awayDepth, home: homeDepth },
+  };
+}
+
+async function fetchFantasySlateLive() {
+  const hit = hubCache.get('fantasy_slate_live');
+  if (hit && Date.now() < hit.expiresAt) return hit.payload;
+
+  const [nflRoot, cfbRoot] = await Promise.all([
+    fetchJsonWithTimeout(
+      'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=32',
+      8000
+    ).catch(() => ({ events: [] })),
+    fetchJsonWithTimeout(
+      'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=45',
+      8000
+    ).catch(() => ({ events: [] })),
+  ]);
+
+  const allGames = [
+    ...parseEspnScoreboardEvents(nflRoot, 'nfl', 'pro_nfl'),
+    ...parseEspnScoreboardEvents(cfbRoot, 'college-football', 'college'),
+  ];
+  const activeOrDone = allGames
+    .filter((g) => g.state === 'in' || g.state === 'post')
+    .sort((a, b) => (a.state === 'in' ? 0 : 1) - (b.state === 'in' ? 0 : 1))
+    .slice(0, 14);
+
+  const summaries = await Promise.all(
+    activeOrDone.map((g) =>
+      fetchGameCenterSummary(g.league, g.eventId)
+        .then((s) => ({ game: g, sum: s }))
+        .catch(() => null)
+    )
+  );
+
+  const players = [];
+  for (const item of summaries) {
+    if (!item || !Array.isArray(item.sum?.boxPlayers)) continue;
+    for (const bp of item.sum.boxPlayers) {
+      players.push({
+        ...bp,
+        league: item.game.league,
+        eventId: item.game.eventId,
+        matchup: `${item.game.awayAbbrev} ${item.game.awayScore}-${item.game.homeScore} ${item.game.homeAbbrev}`,
+        statusDetail: item.game.statusDetail,
+        isLive: item.game.state === 'in',
+        isRedZone: Boolean(item.game.isRedZone),
+      });
+    }
+  }
+  players.sort((a, b) => b.fptsPpr - a.fptsPpr);
+  const payload = {
+    ok: true,
+    updatedAt: new Date().toISOString(),
+    activeGamesCount: activeOrDone.length,
+    players: players.slice(0, 180),
+  };
+  hubCache.set('fantasy_slate_live', { expiresAt: Date.now() + 25 * 1000, payload });
   return payload;
 }
 
@@ -1183,7 +1509,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
-    sendJson(res, 200, { status: 'ok', version: '4.3.0', timestamp: new Date().toISOString() });
+    sendJson(res, 200, { status: 'ok', version: '4.4.0', timestamp: new Date().toISOString() });
     return;
   }
 
@@ -1808,6 +2134,25 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       sendJson(res, 502, {
         error: 'Game Center summary temporarily unavailable',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
+  // Wave 8: Live Multi-Game Fantasy Slate Aggregator (PPR / Half-PPR / Standard FPTS across active games)
+  if (pathname === '/api/football-hub/fantasy-slate') {
+    try {
+      const slate = await fetchFantasySlateLive();
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(JSON.stringify(slate));
+    } catch (err) {
+      sendJson(res, 502, {
+        error: 'Fantasy slate feed temporarily unavailable',
         detail: err instanceof Error ? err.message : String(err),
       });
     }

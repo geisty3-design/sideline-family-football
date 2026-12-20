@@ -122,6 +122,10 @@ import {
   renderTopPerformersStripHtml,
   resolvePlayerHeadshot,
 } from './wave7LiveHub.js';
+import {
+  openAnimatedPlaybookModal,
+  openRecruitingScoutModal,
+} from './wave8ProEcosystem.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -3210,6 +3214,7 @@ function renderRosterView() {
       <div style="font-family:var(--font-mono);font-size:0.74rem;opacity:0.86;">${activePts} PTS • ${activeHighlights} PLAYS</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="photo-glass-btn photo-glass-btn--gold btn-open-foil-card">Foil Card</button>
+        <button type="button" class="photo-glass-btn btn-open-scout-card">Scout Card</button>
         <button type="button" class="photo-glass-btn btn-set-portrait">Portrait</button>
         <button type="button" class="photo-glass-btn btn-tag-now">Tag</button>
         <button type="button" class="photo-glass-btn btn-remove-player" style="margin-left:auto;">✕</button>
@@ -3223,6 +3228,20 @@ function renderRosterView() {
         position: player.position,
         side: player.defaultSide === 'away' ? 'away' : 'home',
       });
+    });
+
+    card.querySelector('.btn-open-scout-card').addEventListener('click', () => {
+      openRecruitingScoutModal(
+        {
+          name: player.name,
+          jersey: player.jersey,
+          position: player.position,
+          side: player.defaultSide === 'away' ? 'away' : 'home',
+          headshot: portraitUrl,
+        },
+        game,
+        openOverachieverModal
+      );
     });
 
     card.querySelector('.btn-set-portrait').addEventListener('click', () => {
@@ -8516,6 +8535,15 @@ function initWave7GoToFootballHub() {
     const room = bleacherSpectatorRoom || webCastRoom;
     const candidates = familyRoster.map((p) => (p.jersey ? `${p.name} #${p.jersey}` : p.name));
     openFamilyBleacherPickemModal(room, game, openOverachieverModal, candidates);
+  });
+
+  $('btn-roster-open-playbook')?.addEventListener('click', () => {
+    openAnimatedPlaybookModal(openOverachieverModal);
+  });
+
+  $('btn-toolbox-motion-playbook')?.addEventListener('click', () => {
+    $('modal-toolbox')?.classList.add('hidden');
+    openAnimatedPlaybookModal(openOverachieverModal);
   });
 
   initWave7LiveHub({
