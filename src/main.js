@@ -127,6 +127,16 @@ import {
   openAnimatedPlaybookModal,
   openRecruitingScoutModal,
 } from './wave8ProEcosystem.js';
+import {
+  getMatchingOpponentScoutNotes,
+  openCsvStatExporterModal,
+  openEquipmentAndPaperworkVaultModal,
+  openKickoffWeatherForecastModal,
+  openLiveAthleteDossierModal,
+  openOpponentScoutNotebookModal,
+  openSidelineInjuryAndEmergencyModal,
+  openTeamSeasonScheduleModal,
+} from './wave9UtilitySuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -2925,17 +2935,39 @@ function renderDirectoryPlayersList() {
     const label = document.createElement('label');
     label.className = 'dir-player-card';
     const checked = directoryCheckedIds.has(pl.id) ? 'checked' : '';
+    const hasLiveEspnId = /^[0-9]+$/.test(String(pl.id || ''));
     label.innerHTML = `
       <input type="checkbox" ${checked} />
       <span class="dir-player-num">${pl.jersey ? `#${escapeXml(pl.jersey)}` : '—'}</span>
       <span class="dir-player-name" title="${escapeXml(pl.name)}">${escapeXml(pl.name)}</span>
       <span class="dir-player-pos">${escapeXml(pl.position)}</span>
+      ${
+        hasLiveEspnId
+          ? `<button type="button" class="quad-pin-chip dir-ath-stats-btn" style="padding:2px 7px;font-size:0.65rem;" title="Live ESPN Season Stats &amp; Game Log">Stats</button>`
+          : ''
+      }
     `;
     const cb = label.querySelector('input');
     cb.addEventListener('change', () => {
       if (cb.checked) directoryCheckedIds.add(pl.id);
       else directoryCheckedIds.delete(pl.id);
       updateCheckedCountLabel();
+    });
+    label.querySelector('.dir-ath-stats-btn')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const lg = directorySelectedTeam?.league || 'nfl';
+      const abbr = directorySelectedTeam?.abbreviation || '';
+      $('modal-directory')?.classList.add('hidden');
+      openLiveAthleteDossierModal(
+        {
+          league: lg,
+          athleteId: pl.id,
+          name: pl.name,
+          teamAbbrev: abbr,
+        },
+        openOverachieverModal
+      );
     });
     container.appendChild(label);
   }
@@ -3483,10 +3515,31 @@ function renderAuthArea() {
   });
 }
 
+function renderOpponentScoutBanner() {
+  const banner = $('opponent-scout-banner');
+  if (!banner) return;
+  const hits = getMatchingOpponentScoutNotes(game.awayName, game.homeName);
+  if (hits.length === 0) {
+    banner.classList.add('hidden');
+    return;
+  }
+  banner.classList.remove('hidden');
+  const first = hits[0];
+  const titleEl = $('opponent-scout-banner-title');
+  const subEl = $('opponent-scout-banner-sub');
+  if (titleEl) {
+    titleEl.textContent = `SCOUTING ALERT (${hits.length} ${hits.length === 1 ? 'NOTE' : 'NOTES'}):`;
+  }
+  if (subEl) {
+    subEl.textContent = `${first.opponent}${first.situation ? ` [${first.situation}]` : ''} — ${first.note}`;
+  }
+}
+
 function renderAll() {
   renderLevelPills();
   renderSyncStatus();
   renderScorebug();
+  renderOpponentScoutBanner();
   renderOvertimeEngineBanner();
   renderPatPrompt();
   renderScoringPad();
@@ -8581,6 +8634,57 @@ function initWave7GoToFootballHub() {
   });
 }
 
+function initWave9UtilitySuite() {
+  const closeToolbox = () => $('modal-toolbox')?.classList.add('hidden');
+
+  $('btn-dir-team-schedule')?.addEventListener('click', () => {
+    if (!directorySelectedTeam) return;
+    $('modal-directory')?.classList.add('hidden');
+    openTeamSeasonScheduleModal(
+      {
+        league: directorySelectedTeam.league || 'nfl',
+        teamId: directorySelectedTeam.id || '',
+        abbrev: directorySelectedTeam.abbreviation || '',
+        teamName: directorySelectedTeam.displayName || directorySelectedTeam.shortName || '',
+      },
+      openOverachieverModal
+    );
+  });
+
+  const openScout = () => {
+    closeToolbox();
+    openOpponentScoutNotebookModal(game, openOverachieverModal, () => renderOpponentScoutBanner());
+  };
+  $('btn-toolbox-scout-book')?.addEventListener('click', openScout);
+  $('btn-open-scout-banner')?.addEventListener('click', openScout);
+
+  const openSafety = () => {
+    closeToolbox();
+    openSidelineInjuryAndEmergencyModal(game, familyRoster, openOverachieverModal, (msg) => showAlert(msg));
+  };
+  $('btn-toolbox-safety-log')?.addEventListener('click', openSafety);
+  $('btn-roster-open-safety')?.addEventListener('click', openSafety);
+
+  const openGear = () => {
+    closeToolbox();
+    openEquipmentAndPaperworkVaultModal(familyRoster, openOverachieverModal, (msg) => showAlert(msg));
+  };
+  $('btn-toolbox-gear-vault')?.addEventListener('click', openGear);
+  $('btn-roster-open-gear')?.addEventListener('click', openGear);
+
+  $('btn-toolbox-kickoff-wx')?.addEventListener('click', () => {
+    closeToolbox();
+    openKickoffWeatherForecastModal({}, openOverachieverModal);
+  });
+
+  const openCsv = () => {
+    closeToolbox();
+    openCsvStatExporterModal(game, savedGames, openOverachieverModal);
+  };
+  $('btn-toolbox-export-csv')?.addEventListener('click', openCsv);
+  $('btn-games-export-csv')?.addEventListener('click', openCsv);
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
 initOverachieverSuite();
@@ -8589,6 +8693,7 @@ initWave4ProSuite();
 initWave5BroadcastSuite();
 initWave6ProSuite();
 initWave7GoToFootballHub();
+initWave9UtilitySuite();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();

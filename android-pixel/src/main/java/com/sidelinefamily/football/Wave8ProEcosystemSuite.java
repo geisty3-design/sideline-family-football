@@ -901,7 +901,7 @@ public final class Wave8ProEcosystemSuite {
 
     private static View buildFantasyPlayerRow(
             final Activity activity,
-            UiTheme theme,
+            final UiTheme theme,
             final FantasyPlayerStat p,
             String mode,
             boolean isRosterList,
@@ -917,8 +917,22 @@ public final class Wave8ProEcosystemSuite {
                 p.isRedZone ? REDZONE_CRIMSON : theme.glassRimStroke,
                 1f));
 
+        View.OnClickListener openDossier = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Wave9UtilitySuite.showLiveAthleteDossierSheet(
+                        activity,
+                        theme,
+                        p.league == null || p.league.isEmpty() ? "nfl" : p.league,
+                        p.athleteId,
+                        p.name,
+                        p.teamAbbrev);
+            }
+        };
+
         ProStudioUi.HeadshotAvatarView hs = new ProStudioUi.HeadshotAvatarView(activity);
         hs.bindAvatar(p.name, p.jersey, p.headshotUrl, null, p.isRedZone ? REDZONE_CRIMSON : EMERALD);
+        hs.setOnClickListener(openDossier);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(activity, 38), dp(activity, 38));
         hlp.rightMargin = dp(activity, 9);
         row.addView(hs, hlp);
@@ -932,6 +946,7 @@ public final class Wave8ProEcosystemSuite {
         String subLine = (p.statSummary.isEmpty() ? "Active Roster" : p.statSummary)
                 + (p.matchup.isEmpty() ? "" : ("  •  " + p.matchup));
         mid.addView(makeText(activity, subLine, 10.5f, theme.textSecondary, false));
+        mid.setOnClickListener(openDossier);
         row.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         LinearLayout right = new LinearLayout(activity);
@@ -1528,10 +1543,10 @@ public final class Wave8ProEcosystemSuite {
     }
 
     private static void renderThreeDeepForTeam(
-            Activity activity,
-            UiTheme theme,
+            final Activity activity,
+            final UiTheme theme,
             LinearLayout host,
-            String teamAbbrev,
+            final String teamAbbrev,
             int teamCol,
             List<FantasyPlayerStat> allBoxPlayers) {
         TextView hdr = makeText(activity, teamAbbrev + " • ACTIVE 3-DEEP POSITIONAL LINEUP", 10f, GOLD_BG, true);
@@ -1567,14 +1582,28 @@ public final class Wave8ProEcosystemSuite {
             uRow.addView(makeText(activity, e.getKey(), 10.5f, GOLD_BG, true));
 
             for (int i = 0; i < e.getValue().size(); i++) {
-                FantasyPlayerStat sl = e.getValue().get(i);
+                final FantasyPlayerStat sl = e.getValue().get(i);
                 String ord = i == 0 ? "1ST" : (i == 1 ? "2ND" : "3RD");
-                uRow.addView(makeText(
+                TextView pLine = makeText(
                         activity,
                         ord + "  " + sl.name + (sl.jersey.isEmpty() ? "" : (" #" + sl.jersey)) + "  •  " + sl.statSummary,
                         11.5f,
                         Color.WHITE,
-                        false));
+                        false);
+                pLine.setPadding(0, dp(activity, 3), 0, dp(activity, 3));
+                pLine.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave9UtilitySuite.showLiveAthleteDossierSheet(
+                                activity,
+                                theme,
+                                sl.league == null || sl.league.isEmpty() ? "nfl" : sl.league,
+                                sl.athleteId,
+                                sl.name,
+                                teamAbbrev);
+                    }
+                });
+                uRow.addView(pLine);
             }
             host.addView(uRow);
             host.addView(spaceV(activity, 4));

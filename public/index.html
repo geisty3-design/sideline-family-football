@@ -213,6 +213,16 @@
         </div>
       </div>
 
+      <div id="opponent-scout-banner" class="viewer-notice hidden" style="border-color:#fcc934;">
+        <div>
+          <strong id="opponent-scout-banner-title" style="color:#fcc934;">SCOUTING COUNTER SHEET:</strong>
+          <span id="opponent-scout-banner-sub">Saved opponent tendencies ready.</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button id="btn-open-scout-banner" type="button" class="inline-action-btn" style="background:#fcc934;color:#10161e;font-weight:800;">Open Scout Sheet</button>
+        </div>
+      </div>
+
       <div id="live-espn-banner" class="viewer-notice hidden">
         <div>
           <strong>Live ESPN Auto-Sync (20s):</strong> <span id="live-espn-banner-label">Syncing live game...</span>
@@ -553,6 +563,8 @@
             <button id="btn-roster-open-combine" type="button" class="photo-glass-btn photo-glass-btn--gold">40-Yd Combine</button>
             <button id="btn-roster-open-playbook" type="button" class="photo-glass-btn">Motion Playbook</button>
             <button id="btn-roster-open-depth" type="button" class="photo-glass-btn">Depth Chart</button>
+            <button id="btn-roster-open-gear" type="button" class="photo-glass-btn">Gear &amp; Forms</button>
+            <button id="btn-roster-open-safety" type="button" class="photo-glass-btn">Safety Log</button>
             <button id="btn-roster-tab-foil-cards" type="button" class="photo-glass-btn">Foil Cards</button>
             <button id="btn-roster-tab-bayfl" type="button" class="photo-glass-btn">BAYFL Clubs</button>
             <button id="btn-roster-tab-pull" type="button" class="photo-glass-btn">NFL &amp; NCAA</button>
@@ -589,6 +601,7 @@
             <h2 class="photo-hero-title">Season Hub</h2>
           </div>
           <div class="photo-hero-actions">
+            <button id="btn-games-export-csv" type="button" class="photo-glass-btn photo-glass-btn--gold">Export .CSV</button>
             <button id="btn-games-open-vault" type="button" class="photo-glass-btn">Backup Vault</button>
           </div>
         </div>
@@ -766,6 +779,9 @@
                 </div>
               </div>
               <div class="dir-load-matchup-btns">
+                <button id="btn-dir-team-schedule" type="button" class="secondary-btn">
+                  Schedule &amp; TV
+                </button>
                 <button id="btn-load-team-away" type="button" class="primary-btn">
                   Load as Away
                 </button>
@@ -947,7 +963,7 @@
       <div class="photo-hero-card photo-hero-card--stadium" style="min-height:128px;margin-bottom:1rem;">
         <div class="photo-hero-inner">
           <div>
-            <span class="photo-hero-kicker">RELEASE v4.4.1 • ANDROID 18 &amp; WEAR OS 6</span>
+            <span class="photo-hero-kicker">RELEASE v4.5.0 • ANDROID 18 &amp; WEAR OS 6</span>
             <h3 class="photo-hero-title">Native Pixel Suite</h3>
           </div>
         </div>
@@ -956,30 +972,30 @@
       <div class="pixel-install-grid">
         <div class="pixel-options-col">
           <div class="pixel-option-box pixel-option-box--photo-helmet">
-            <span class="photo-hero-kicker">GOOGLE PIXEL PHONE • v4.4.1</span>
+            <span class="photo-hero-kicker">GOOGLE PIXEL PHONE • v4.5.0</span>
             <h3 class="pixel-opt-heading" style="color:#fff;">SidelineFamily-Pixel.apk</h3>
             <a
               id="link-download-pixel-apk"
-              href="/downloads/SidelineFamily-Pixel.apk?v=4.4.1"
+              href="/downloads/SidelineFamily-Pixel.apk?v=4.5.0"
               download="SidelineFamily-Pixel.apk"
               class="photo-glass-btn photo-glass-btn--gold"
               style="margin-top:0.55rem;"
             >
-              Download Phone APK (v4.4.1)
+              Download Phone APK (v4.5.0)
             </a>
           </div>
 
           <div class="pixel-option-box pixel-option-box--photo-aerial">
-            <span class="photo-hero-kicker">PIXEL WATCH 4 • STANDALONE WEAR OS v4.4.1</span>
+            <span class="photo-hero-kicker">PIXEL WATCH 4 • STANDALONE WEAR OS v4.5.0</span>
             <h3 class="pixel-opt-heading" style="color:#fff;">SidelineFamily-PixelWatch4.apk</h3>
             <a
               id="link-download-watch-apk"
-              href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.4.1"
+              href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.5.0"
               download="SidelineFamily-PixelWatch4.apk"
               class="photo-glass-btn"
               style="margin-top:0.55rem;"
             >
-              Download Watch 4 APK (v4.4.1)
+              Download Watch 4 APK (v4.5.0)
             </a>
           </div>
 
@@ -1195,6 +1211,41 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Backup Vault</span><span class="pro-tile-meta">.sideline.json</span></span>
+          </button>
+
+          <button id="btn-toolbox-export-csv" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Export .CSV</span><span class="pro-tile-meta">Sheets &amp; MaxPreps</span></span>
+          </button>
+
+          <button id="btn-toolbox-scout-book" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Scout Book</span><span class="pro-tile-meta">Opponent Tendencies</span></span>
+          </button>
+
+          <button id="btn-toolbox-safety-log" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2l8 4v6c0 5-3.4 9-8 10-4.6-1-8-5-8-10V6l8-4z"/><path d="M12 8v6M9 11h6"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Safety &amp; Hit Log</span><span class="pro-tile-meta">Incident &amp; Emergency</span></span>
+          </button>
+
+          <button id="btn-toolbox-gear-vault" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Gear &amp; Forms</span><span class="pro-tile-meta">Jerseys &amp; Physicals</span></span>
+          </button>
+
+          <button id="btn-toolbox-kickoff-wx" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Kickoff Forecast</span><span class="pro-tile-meta">Hourly Wind &amp; FG</span></span>
           </button>
 
           <button id="btn-autopilot-toggle" type="button" class="pro-command-tile" aria-pressed="true">

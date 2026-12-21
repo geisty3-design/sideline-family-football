@@ -613,6 +613,9 @@ function parseEspnScoreboardEvents(root, league, ruleLevelId) {
     const oddsDetails = String(oddsObj?.details || '').trim();
     const overUnder = oddsObj?.overUnder ? Number(oddsObj.overUnder) : 0;
     const venue = String(comp?.venue?.fullName || '').trim();
+    const venueCity = String(comp?.venue?.address?.city || '').trim();
+    const venueState = String(comp?.venue?.address?.state || '').trim();
+    const venueIndoor = Boolean(comp?.venue?.indoor);
 
     out.push({
       eventId: String(ev.id),
@@ -628,6 +631,9 @@ function parseEspnScoreboardEvents(root, league, ruleLevelId) {
       oddsDetails,
       overUnder,
       venue,
+      venueCity,
+      venueState,
+      venueIndoor,
       possessionText,
       awayTeamId: awayId,
       awayName: awayTeam.shortDisplayName || awayTeam.name || awayTeam.displayName || 'Away',
@@ -907,6 +913,8 @@ async function fetchGameCenterSummary(league, eventId) {
       const ath = top?.athlete;
       if (!top || !ath) continue;
       leaders.push({
+        athleteId: String(ath.id || ''),
+        league,
         teamAbbrev: tAbbrev,
         teamLogo: tLogo,
         category: String(cat.displayName || cat.name || 'Leader'),
@@ -1003,6 +1011,9 @@ function extractGameInjuries(summaryJson, league) {
           .slice(0, 120);
       items.push({
         id: String(ath.id || name),
+        athleteId: ath.id ? String(ath.id) : '',
+        league,
+        teamAbbrev: tAbbrev,
         name,
         jersey: ath.jersey ? String(ath.jersey) : '',
         position: String(ath.position?.abbreviation || '').slice(0, 6),
@@ -1153,6 +1164,7 @@ async function extractGameBoxPlayersAndDepth(
       }
       return {
         ...p,
+        league,
         statSummary: parts.join('  |  ') || p.position || 'ACTIVE',
         fptsStd,
         fptsHalf,
@@ -1176,6 +1188,9 @@ async function extractGameBoxPlayersAndDepth(
       if (buckets[bKey] && buckets[bKey].length < 3 && !seenNames.has(bp.name)) {
         seenNames.add(bp.name);
         buckets[bKey].push({
+          athleteId: bp.athleteId || '',
+          league,
+          teamAbbrev: teamAbbr,
           name: bp.name,
           jersey: bp.jersey,
           position: bp.position,
@@ -1194,6 +1209,9 @@ async function extractGameBoxPlayersAndDepth(
           if (buckets[bKey] && buckets[bKey].length < 3 && !seenNames.has(rp.name)) {
             seenNames.add(rp.name);
             buckets[bKey].push({
+              athleteId: /^[0-9]+$/.test(String(rp.id || '')) ? String(rp.id) : '',
+              league,
+              teamAbbrev: teamAbbr,
               name: rp.name,
               jersey: rp.jersey || '',
               position: rp.position || '',
@@ -1509,7 +1527,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
-    sendJson(res, 200, { status: 'ok', version: '4.4.1', timestamp: new Date().toISOString() });
+    sendJson(res, 200, { status: 'ok', version: '4.5.0', timestamp: new Date().toISOString() });
     return;
   }
 
@@ -1988,35 +2006,50 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Live Sideline Weather, Wind Vector & PIAA / NFHS Heat-Index Advisory
+  // Live Sideline & Kickoff Stadium Weather, Wind Vector, Precipitation Risk & FG Range Physics
   if (pathname === '/api/sideline-weather' && method === 'GET') {
     try {
       const q = String(parsedUrl.searchParams.get('q') || '').trim();
+      const kickoffIso = String(parsedUrl.searchParams.get('kickoffIso') || '').trim();
+      const venueName = String(parsedUrl.searchParams.get('venue') || '').trim();
+      const indoorDome = parsedUrl.searchParams.get('indoor') === '1';
       let lat = parseFloat(parsedUrl.searchParams.get('lat') || '');
       let lon = parseFloat(parsedUrl.searchParams.get('lon') || '');
-      let locationLabel = 'Reading / Berks County, PA';
+      let locationLabel = venueName || '';
 
       if (q) {
-        const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=en&format=json`;
+        const isZip = /^[0-9]{5}$/.test(q);
+        const geoUrl =
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=3&language=en&format=json` +
+          (isZip ? '&countryCode=US' : '');
         const geoJson = await fetchJsonWithTimeout(geoUrl, 6000);
-        const hit = geoJson?.results?.[0];
+        const hit =
+          (Array.isArray(geoJson?.results) &&
+            (geoJson.results.find((r) => r.country_code === 'US') || geoJson.results[0])) ||
+          null;
         if (hit && typeof hit.latitude === 'number' && typeof hit.longitude === 'number') {
           lat = hit.latitude;
           lon = hit.longitude;
-          locationLabel = [hit.name, hit.admin1 || hit.country_code].filter(Boolean).join(', ');
-        } else {
-          locationLabel = q;
+          const cityState = [hit.name, hit.admin1 || hit.country_code].filter(Boolean).join(', ');
+          locationLabel = venueName ? `${venueName} (${cityState})` : cityState;
+        } else if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+          sendJson(res, 404, {
+            error: `Location "${q}" not found. Enter a City, State or 5-digit ZIP code.`,
+          });
+          return;
         }
       }
 
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        // Default only when neither q nor GPS coordinates were supplied
         lat = 40.3356;
         lon = -75.9269;
-      } else if (!q) {
-        locationLabel = `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+        if (!locationLabel) locationLabel = 'Reading / Berks County, PA';
+      } else if (!locationLabel) {
+        locationLabel = `${lat.toFixed(3)}°, ${lon.toFixed(3)}°`;
       }
 
-      const cacheKey = `${lat.toFixed(2)},${lon.toFixed(2)}:${locationLabel}`;
+      const cacheKey = `${lat.toFixed(2)},${lon.toFixed(2)}:${locationLabel}:${kickoffIso}:${indoorDome ? '1' : '0'}`;
       const cached = weatherCache.get(cacheKey);
       if (cached && Date.now() < cached.expiresAt) {
         sendJson(res, 200, cached.payload);
@@ -2025,26 +2058,136 @@ const server = http.createServer(async (req, res) => {
 
       const wxUrl =
         `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}` +
-        `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
-        `&temperature_unit=fahrenheit&wind_speed_unit=mph`;
+        `&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+        `&hourly=temperature_2m,apparent_temperature,precipitation_probability,wind_speed_10m,wind_gusts_10m,weather_code` +
+        `&forecast_days=7&timezone=auto&temperature_unit=fahrenheit&wind_speed_unit=mph`;
       const wxJson = await fetchJsonWithTimeout(wxUrl, 7000);
       const cur = wxJson?.current || {};
-      const tempF = Math.round(Number(cur.temperature_2m ?? 68));
+      if (cur.temperature_2m == null) {
+        sendJson(res, 502, { error: 'Live meteorological reading unavailable for this coordinate.' });
+        return;
+      }
+      const tempF = Math.round(Number(cur.temperature_2m));
       const feelsLikeF = Math.round(Number(cur.apparent_temperature ?? tempF));
-      const humidity = Math.round(Number(cur.relative_humidity_2m ?? 50));
+      const humidity = Math.round(Number(cur.relative_humidity_2m ?? 0));
       const windMph = Math.round(Number(cur.wind_speed_10m ?? 0));
       const windGustMph = Math.round(Number(cur.wind_gusts_10m ?? windMph));
       const windDeg = Math.round(Number(cur.wind_direction_10m ?? 0));
       const weatherCode = Number(cur.weather_code ?? 0);
       const heat = classifyPiaaHeatAlert(feelsLikeF, weatherCode);
 
+      // Parse hourly timeline & match exact kickoff window if kickoffIso was supplied
+      const hTimes = Array.isArray(wxJson?.hourly?.time) ? wxJson.hourly.time : [];
+      const hTemp = wxJson?.hourly?.temperature_2m || [];
+      const hApp = wxJson?.hourly?.apparent_temperature || [];
+      const hPop = wxJson?.hourly?.precipitation_probability || [];
+      const hWind = wxJson?.hourly?.wind_speed_10m || [];
+      const hGust = wxJson?.hourly?.wind_gusts_10m || [];
+      const hCode = wxJson?.hourly?.weather_code || [];
+
+      const nowMs = Date.now();
+      const targetMs = kickoffIso ? Date.parse(kickoffIso) : NaN;
+      let bestIdx = -1;
+      let bestDiff = Infinity;
+      let nowIdx = 0;
+      let nowDiff = Infinity;
+
+      for (let i = 0; i < hTimes.length; i += 1) {
+        const tMs = Date.parse(hTimes[i]);
+        if (!Number.isFinite(tMs)) continue;
+        const dNow = Math.abs(tMs - nowMs);
+        if (dNow < nowDiff) {
+          nowDiff = dNow;
+          nowIdx = i;
+        }
+        if (Number.isFinite(targetMs)) {
+          const dTarget = Math.abs(tMs - targetMs);
+          if (dTarget < bestDiff && dTarget <= 6 * 3600 * 1000) {
+            bestDiff = dTarget;
+            bestIdx = i;
+          }
+        }
+      }
+
+      const buildHourSlot = (idx) => {
+        if (idx < 0 || idx >= hTimes.length || hTemp[idx] == null) return null;
+        const code = Number(hCode[idx] ?? 0);
+        return {
+          timeIso: String(hTimes[idx]),
+          tempF: Math.round(Number(hTemp[idx])),
+          feelsLikeF: Math.round(Number(hApp[idx] ?? hTemp[idx])),
+          precipProbPct: Math.round(Number(hPop[idx] ?? 0)),
+          windMph: Math.round(Number(hWind[idx] ?? 0)),
+          windGustMph: Math.round(Number(hGust[idx] ?? hWind[idx] ?? 0)),
+          weatherCode: code,
+          weatherText: describeWmoWeather(code),
+        };
+      };
+
+      const kickoffForecast = bestIdx >= 0 ? buildHourSlot(bestIdx) : null;
+      const startStrip = bestIdx >= 0 ? bestIdx : nowIdx;
+      const hourlyWindow = [];
+      for (let k = startStrip; k < Math.min(hTimes.length, startStrip + 6); k += 1) {
+        const slot = buildHourSlot(k);
+        if (slot) hourlyWindow.push(slot);
+      }
+
+      const evalRef = kickoffForecast || buildHourSlot(nowIdx) || {
+        tempF,
+        precipProbPct: 0,
+        windMph,
+        windGustMph,
+        weatherCode,
+      };
+      const precipProbPct = Number(evalRef.precipProbPct || 0);
+      const isWetCode = evalRef.weatherCode >= 51;
+      let wetBallRisk = 'LOW';
+      let fgRangeDeltaYds = 0;
+      let kickingAdvisory = '';
+
+      if (indoorDome) {
+        wetBallRisk = 'DOME (NONE)';
+        fgRangeDeltaYds = 0;
+        kickingAdvisory = 'Indoor / Retractable Roof Stadium — On-field kicking & ball security unaffected by outside elements.';
+      } else {
+        if (precipProbPct >= 60 || evalRef.weatherCode >= 63) wetBallRisk = 'HIGH';
+        else if (precipProbPct >= 30 || isWetCode) wetBallRisk = 'MODERATE';
+
+        if (evalRef.tempF < 32) fgRangeDeltaYds -= 3;
+        else if (evalRef.tempF < 45) fgRangeDeltaYds -= 2;
+        else if (evalRef.tempF > 82) fgRangeDeltaYds += 1;
+
+        if (evalRef.windGustMph >= 25 || evalRef.windMph >= 18) fgRangeDeltaYds -= 5;
+        else if (evalRef.windGustMph >= 16 || evalRef.windMph >= 12) fgRangeDeltaYds -= 3;
+
+        if (wetBallRisk === 'HIGH') fgRangeDeltaYds -= 2;
+
+        const parts = [];
+        if (fgRangeDeltaYds <= -4) {
+          parts.push(`Heavy wind/cold reduces effective FG range by ~${Math.abs(fgRangeDeltaYds)} yds (4th-down GO threshold expands)`);
+        } else if (fgRangeDeltaYds < 0) {
+          parts.push(`Conditions trim FG range by ~${Math.abs(fgRangeDeltaYds)} yds`);
+        } else {
+          parts.push('Clean kicking air — standard FG range holds');
+        }
+        if (wetBallRisk === 'HIGH') {
+          parts.push('high wet-ball slickness (favor ground game & two-hand ball security)');
+        } else if (wetBallRisk === 'MODERATE') {
+          parts.push('keep dry game balls rotated on sideline');
+        }
+        kickingAdvisory = parts.join(' • ');
+      }
+
       const payload = {
         locationLabel,
+        venueName,
+        indoorDome,
         latitude: lat,
         longitude: lon,
         tempF,
         feelsLikeF,
         humidity,
+        precipProbPct,
         windMph,
         windGustMph,
         windDeg,
@@ -2053,6 +2196,11 @@ const server = http.createServer(async (req, res) => {
         weatherText: describeWmoWeather(weatherCode),
         heatTier: heat.tier,
         heatBadge: heat.badge,
+        wetBallRisk,
+        fgRangeDeltaYds,
+        kickingAdvisory,
+        kickoffForecast,
+        hourlyWindow,
         updatedAt: new Date().toISOString(),
       };
       weatherCache.set(cacheKey, { expiresAt: Date.now() + 5 * 60 * 1000, payload });
@@ -2153,6 +2301,320 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       sendJson(res, 502, {
         error: 'Fantasy slate feed temporarily unavailable',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
+  // Wave 9: Full NFL & NCAA D1-D3 Team Season Schedule & "Where to Watch" TV Network Guide
+  if (pathname === '/api/football-hub/team-schedule') {
+    const league = (parsedUrl.searchParams.get('league') || 'nfl').trim();
+    const teamId = (parsedUrl.searchParams.get('teamId') || '').trim();
+    const abbrev = (parsedUrl.searchParams.get('abbrev') || '').trim();
+    if (!['nfl', 'college-football'].includes(league) || (!teamId && !abbrev)) {
+      sendJson(res, 400, { error: 'Valid league (nfl | college-football) and teamId or abbrev required.' });
+      return;
+    }
+    try {
+      let resolvedKey = /^[0-9]{1,8}$/.test(teamId) ? teamId : '';
+      if (!resolvedKey && abbrev) {
+        if (league === 'nfl') {
+          resolvedKey = abbrev.toLowerCase().replace(/[^a-z0-9]/g, '');
+        } else {
+          try {
+            const all = await loadAllProAndCollegeTeams();
+            const hit = all.find(
+              (t) =>
+                t.league === 'college-football' &&
+                String(t.abbreviation || '').toUpperCase() === abbrev.toUpperCase()
+            );
+            if (hit?.id) resolvedKey = String(hit.id);
+          } catch {
+            // fallback to abbrev slug
+          }
+          if (!resolvedKey) resolvedKey = abbrev.toLowerCase().replace(/[^a-z0-9]/g, '');
+        }
+      }
+      const cacheKey = `team_sched_${league}_${resolvedKey}`;
+      const hitCache = hubCache.get(cacheKey);
+      if (hitCache && Date.now() < hitCache.expiresAt) {
+        sendJson(res, 200, hitCache.payload);
+        return;
+      }
+
+      const url = `https://site.api.espn.com/apis/site/v2/sports/football/${league}/teams/${encodeURIComponent(resolvedKey)}/schedule`;
+      const json = await fetchJsonWithTimeout(url, 9000);
+      const tm = json?.team || {};
+      const myId = String(tm.id || resolvedKey);
+      const myAbbr = String(tm.abbreviation || abbrev || '').toUpperCase();
+
+      const extractScoreStr = (sc) => {
+        if (sc == null) return '';
+        if (typeof sc === 'object') {
+          if (sc.displayValue != null) return String(sc.displayValue);
+          if (sc.value != null) return String(Math.round(Number(sc.value)));
+          return '';
+        }
+        return String(sc);
+      };
+
+      const games = (Array.isArray(json?.events) ? json.events : []).map((ev) => {
+        const comp = ev?.competitions?.[0] || {};
+        const comps = Array.isArray(comp.competitors) ? comp.competitors : [];
+        const me =
+          comps.find((c) => String(c?.team?.id || c?.id || '') === myId) ||
+          comps.find((c) => String(c?.team?.abbreviation || '').toUpperCase() === myAbbr) ||
+          comps[0] ||
+          {};
+        const opp = comps.find((c) => c !== me) || comps[1] || {};
+        const oppTeam = opp.team || {};
+        const isHome = me.homeAway === 'home';
+        const stType = comp?.status?.type || ev?.status?.type || {};
+        const state = String(stType.state || 'pre');
+        const completed = Boolean(stType.completed) || state === 'post';
+        const myScore = extractScoreStr(me.score);
+        const oppScore = extractScoreStr(opp.score);
+        let result = '';
+        if (completed) {
+          if (me.winner === true) result = 'W';
+          else if (opp.winner === true) result = 'L';
+          else if (myScore !== '' && oppScore !== '' && myScore === oppScore) result = 'T';
+        }
+        const tvNames = [];
+        for (const b of comp.broadcasts || []) {
+          for (const nm of b?.names || []) {
+            if (nm && !tvNames.includes(nm)) tvNames.push(String(nm));
+          }
+          if (b?.media?.shortName && !tvNames.includes(b.media.shortName)) {
+            tvNames.push(String(b.media.shortName));
+          }
+        }
+        for (const gb of comp.geoBroadcasts || []) {
+          const sn = gb?.media?.shortName;
+          if (sn && !tvNames.includes(sn)) tvNames.push(String(sn));
+        }
+        const oppRankRaw = Number(opp?.curatedRank?.current || 99);
+        return {
+          eventId: String(ev.id || ''),
+          dateIso: String(ev.date || comp.date || ''),
+          weekText: String(ev?.week?.text || ev?.seasonType?.name || ''),
+          seasonType: Number(ev?.seasonType?.type || json?.requestedSeason?.type || 2),
+          isHome,
+          atVs: isHome ? 'vs' : '@',
+          opponentId: String(oppTeam.id || ''),
+          opponentName: String(oppTeam.displayName || oppTeam.shortDisplayName || oppTeam.nickname || 'TBD'),
+          opponentAbbrev: String(oppTeam.abbreviation || ''),
+          opponentLogo: resolveEspnTeamLogo(oppTeam, league),
+          opponentRank: oppRankRaw >= 1 && oppRankRaw <= 25 ? oppRankRaw : 0,
+          venueName: String(comp?.venue?.fullName || ''),
+          venueCity: String(comp?.venue?.address?.city || ''),
+          venueState: String(comp?.venue?.address?.state || ''),
+          venueIndoor: Boolean(comp?.venue?.indoor),
+          broadcast: tvNames.slice(0, 3).join(' / '),
+          state,
+          completed,
+          statusDetail: String(stType.shortDetail || stType.detail || ''),
+          myScore,
+          oppScore,
+          result,
+        };
+      });
+
+      const payload = {
+        ok: true,
+        league,
+        teamId: String(tm.id || resolvedKey),
+        teamName: String(tm.displayName || tm.name || myAbbr),
+        teamAbbrev: myAbbr,
+        teamLogo: resolveEspnTeamLogo(tm, league),
+        teamColorHex: normalizeHex(tm.color, '#1B5E3A'),
+        recordSummary: String(tm.recordSummary || ''),
+        standingSummary: String(tm.standingSummary || ''),
+        seasonLabel: String(json?.season?.displayName || json?.season?.year || ''),
+        games,
+      };
+      hubCache.set(cacheKey, { expiresAt: Date.now() + 3 * 60 * 1000, payload });
+      sendJson(res, 200, payload);
+    } catch (err) {
+      sendJson(res, 502, {
+        error: 'Team season schedule temporarily unavailable',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
+  // Wave 9: Live NFL & NCAA Athlete Season Stat Dossier + Game Log
+  if (pathname === '/api/football-hub/athlete-dossier') {
+    const league = (parsedUrl.searchParams.get('league') || 'nfl').trim();
+    let athleteId = (parsedUrl.searchParams.get('athleteId') || '').trim().replace(/[^0-9]/g, '');
+    const searchName = (parsedUrl.searchParams.get('name') || '').trim();
+    const teamAbbrev = (parsedUrl.searchParams.get('teamAbbrev') || '').trim();
+    if (!['nfl', 'college-football'].includes(league) || (!athleteId && !searchName)) {
+      sendJson(res, 400, { error: 'Valid league and numeric athleteId (or player name) required.' });
+      return;
+    }
+    try {
+      // Resolve numeric athleteId from live team roster when tapped by name + teamAbbrev
+      if (!athleteId && searchName && teamAbbrev) {
+        let teamIdForLookup = '';
+        try {
+          const all = await loadAllProAndCollegeTeams();
+          const tHit = all.find(
+            (t) =>
+              t.league === league &&
+              String(t.abbreviation || '').toUpperCase() === teamAbbrev.toUpperCase()
+          );
+          if (tHit?.id) teamIdForLookup = String(tHit.id);
+        } catch {
+          // optional
+        }
+        if (teamIdForLookup) {
+          try {
+            const rost = await loadTeamRoster(league, teamIdForLookup);
+            const cleanTarget = searchName.replace(/#\d+/g, '').trim().toLowerCase();
+            const pHit = (rost?.players || []).find(
+              (p) => String(p.name || '').trim().toLowerCase() === cleanTarget && /^[0-9]+$/.test(String(p.id || ''))
+            );
+            if (pHit) athleteId = String(pHit.id);
+          } catch {
+            // optional
+          }
+        }
+      }
+
+      if (!athleteId) {
+        sendJson(res, 404, { error: 'Live ESPN athlete ID could not be resolved for this player.' });
+        return;
+      }
+
+      const cacheKey = `ath_dossier_${league}_${athleteId}`;
+      const hitCache = hubCache.get(cacheKey);
+      if (hitCache && Date.now() < hitCache.expiresAt) {
+        sendJson(res, 200, hitCache.payload);
+        return;
+      }
+
+      const [bioRaw, ovRaw] = await Promise.all([
+        fetchJsonWithTimeout(
+          `https://site.web.api.espn.com/apis/common/v3/sports/football/${league}/athletes/${athleteId}`,
+          8000
+        ).catch(() => ({})),
+        fetchJsonWithTimeout(
+          `https://site.web.api.espn.com/apis/common/v3/sports/football/${league}/athletes/${athleteId}/overview`,
+          8000
+        ).catch(() => ({})),
+      ]);
+
+      const ath = bioRaw?.athlete || bioRaw || {};
+      const tm = ath?.team || {};
+      const inj0 = Array.isArray(ath?.injuries) && ath.injuries.length > 0 ? ath.injuries[0] : null;
+
+      // 1. Real Season Stats (Overview statistics splits or bio statsSummary — zero fake numbers)
+      const seasonStats = [];
+      const ovStats = ovRaw?.statistics;
+      if (ovStats && Array.isArray(ovStats.labels) && Array.isArray(ovStats.splits) && ovStats.splits.length > 0) {
+        const split = ovStats.splits[0];
+        const vals = Array.isArray(split?.stats) ? split.stats : [];
+        for (let i = 0; i < Math.min(ovStats.labels.length, vals.length, 10); i += 1) {
+          seasonStats.push({
+            label: String(ovStats.labels[i] || ''),
+            name: String(ovStats.names?.[i] || ovStats.labels[i] || ''),
+            value: String(vals[i] ?? '0'),
+          });
+        }
+      } else if (Array.isArray(ath?.statsSummary?.statistics)) {
+        for (const st of ath.statsSummary.statistics.slice(0, 8)) {
+          seasonStats.push({
+            label: String(st.shortDisplayName || st.abbreviation || st.displayName || ''),
+            name: String(st.displayName || ''),
+            value: String(st.displayValue ?? ''),
+          });
+        }
+      }
+
+      // 2. Real Recent Game Log (up to last 6 games)
+      const recentGames = [];
+      const gl = ovRaw?.gameLog;
+      const glStatBlock = Array.isArray(gl?.statistics) ? gl.statistics[0] : null;
+      const glEventsMap = gl?.events && typeof gl.events === 'object' ? gl.events : {};
+      if (glStatBlock && Array.isArray(glStatBlock.events)) {
+        const labels = Array.isArray(glStatBlock.labels) ? glStatBlock.labels : [];
+        for (const row of glStatBlock.events.slice(0, 6)) {
+          const evId = String(row?.eventId || '');
+          const meta = glEventsMap[evId] || {};
+          const opp = meta?.opponent || {};
+          const vals = Array.isArray(row?.stats) ? row.stats : [];
+          const pairs = [];
+          for (let i = 0; i < Math.min(labels.length, vals.length, 6); i += 1) {
+            pairs.push(`${labels[i]} ${vals[i]}`);
+          }
+          recentGames.push({
+            eventId: evId,
+            gameDate: String(meta.gameDate || ''),
+            atVs: String(meta.atVs || 'vs'),
+            opponentAbbrev: String(opp.abbreviation || opp.displayName || ''),
+            opponentLogo: String(opp.logo || ''),
+            gameResult: String(meta.gameResult || ''),
+            score: String(meta.score || ''),
+            statLine: pairs.join('  •  '),
+          });
+        }
+      }
+
+      // 3. Next Scheduled Matchup
+      const nxtEv =
+        (Array.isArray(ovRaw?.nextEvent) && ovRaw.nextEvent[0]) ||
+        (Array.isArray(ath?.nextEvent) && ath.nextEvent[0]) ||
+        null;
+      let nextGame = null;
+      if (nxtEv) {
+        const nComp = nxtEv?.competitions?.[0] || {};
+        const bc =
+          nComp?.broadcasts?.[0]?.names?.[0] ||
+          nComp?.geoBroadcasts?.[0]?.media?.shortName ||
+          '';
+        nextGame = {
+          eventId: String(nxtEv.id || ''),
+          dateIso: String(nxtEv.date || ''),
+          shortName: String(nxtEv.shortName || nxtEv.name || ''),
+          broadcast: String(bc),
+        };
+      }
+
+      const payload = {
+        ok: true,
+        league,
+        athleteId: String(ath.id || athleteId),
+        name: String(ath.displayName || ath.fullName || searchName || 'Athlete'),
+        jersey: ath.jersey != null ? String(ath.jersey) : '',
+        position: String(ath?.position?.abbreviation || ath?.position?.displayName || ''),
+        teamId: String(tm.id || ''),
+        teamName: String(tm.displayName || ''),
+        teamAbbrev: String(tm.abbreviation || teamAbbrev || ''),
+        teamColorHex: normalizeHex(tm.color, '#1B5E3A'),
+        teamLogo: resolveEspnTeamLogo(tm, league),
+        headshot: resolveEspnHeadshot(ath, league),
+        displayHeight: String(ath.displayHeight || ''),
+        displayWeight: String(ath.displayWeight || ''),
+        experience: String(ath.displayExperience || ath?.experience?.displayValue || ''),
+        college: String(ath?.college?.name || ath?.college?.shortName || ''),
+        draft: String(ath.displayDraft || ''),
+        injuryStatus: inj0 ? String(inj0.status || '') : '',
+        injuryDetail: inj0
+          ? String(inj0?.details?.type || inj0.shortComment || inj0.longComment || '').trim()
+          : '',
+        seasonCategoryTitle: String(ovStats?.displayName || ath?.statsSummary?.displayName || 'Current Season'),
+        seasonStats,
+        recentGames,
+        nextGame,
+      };
+      hubCache.set(cacheKey, { expiresAt: Date.now() + 3 * 60 * 1000, payload });
+      sendJson(res, 200, payload);
+    } catch (err) {
+      sendJson(res, 502, {
+        error: 'Live athlete dossier temporarily unavailable',
         detail: err instanceof Error ? err.message : String(err),
       });
     }

@@ -1215,6 +1215,15 @@ public final class Wave7LiveHubSuite {
                         ProStudioUi.applyTabularSans(trTv, 0f);
                         row.addView(trTv);
 
+                        row.setOnClickListener(new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                Wave9UtilitySuite.showTeamSeasonScheduleSheet(
+                                        activity, theme, "college-football", "", r.abbrev, r.name);
+                            }
+                        });
+                        UiTheme.attachSpringPress(row);
+
                         card.addView(row);
                         card.addView(spaceV(5));
                     }
@@ -1263,7 +1272,8 @@ public final class Wave7LiveHubSuite {
                         mid.addView(makeLabel(t.name, 13.5f, theme.textPrimary, true));
                         mid.addView(makeLabel(
                                 (inPlayoffs ? "PLAYOFF SEED" : "IN THE HUNT")
-                                        + (t.streak.isEmpty() ? "" : (" • " + t.streak)),
+                                        + (t.streak.isEmpty() ? "" : (" • " + t.streak))
+                                        + " • Schedule & TV",
                                 10f, theme.textSecondary, true));
                         row.addView(mid, new LinearLayout.LayoutParams(
                                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1278,6 +1288,15 @@ public final class Wave7LiveHubSuite {
                         ProStudioUi.applyTabularSans(dfTv, 0.02f);
                         right.addView(dfTv);
                         row.addView(right);
+
+                        row.setOnClickListener(new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                Wave9UtilitySuite.showTeamSeasonScheduleSheet(
+                                        activity, theme, "nfl", t.teamId, t.abbrev, t.name);
+                            }
+                        });
+                        UiTheme.attachSpringPress(row);
 
                         card.addView(row);
                         card.addView(spaceV(5));
@@ -1369,6 +1388,54 @@ public final class Wave7LiveHubSuite {
             hdr.addView(btnClose);
             sheetBody.addView(hdr);
             sheetBody.addView(spaceV(8));
+
+            LinearLayout quickBar = new LinearLayout(activity);
+            quickBar.setOrientation(LinearLayout.HORIZONTAL);
+            TextView btnAwaySched = makeChip(g.awayAbbrev + " Sched & TV", theme.glassTileBg, Color.WHITE);
+            btnAwaySched.setGravity(Gravity.CENTER);
+            btnAwaySched.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave9UtilitySuite.showTeamSeasonScheduleSheet(
+                            activity, theme, g.league, g.awayTeamId, g.awayAbbrev, g.awayName);
+                }
+            });
+            quickBar.addView(btnAwaySched, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            quickBar.addView(spaceH(6));
+
+            TextView btnHomeSched = makeChip(g.homeAbbrev + " Sched & TV", theme.glassTileBg, Color.WHITE);
+            btnHomeSched.setGravity(Gravity.CENTER);
+            btnHomeSched.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave9UtilitySuite.showTeamSeasonScheduleSheet(
+                            activity, theme, g.league, g.homeTeamId, g.homeAbbrev, g.homeName);
+                }
+            });
+            quickBar.addView(btnHomeSched, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            quickBar.addView(spaceH(6));
+
+            TextView btnWx = makeChip("Kickoff Wx", theme.glassTileBg, GOLD_BG);
+            btnWx.setGravity(Gravity.CENTER);
+            btnWx.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    String q = (!g.venueCity.isEmpty() && !g.venueState.isEmpty())
+                            ? (g.venueCity + ", " + g.venueState)
+                            : (!g.venueName.isEmpty() ? g.venueName : g.homeName);
+                    Wave9UtilitySuite.showKickoffWeatherForecastSheet(
+                            activity,
+                            theme,
+                            q,
+                            g.venueName,
+                            g.kickoffIso,
+                            g.venueIndoor,
+                            g.awayAbbrev + " @ " + g.homeAbbrev);
+                }
+            });
+            quickBar.addView(btnWx);
+            sheetBody.addView(quickBar);
+            sheetBody.addView(spaceV(6));
 
             TextView btnMirror = makeChip(
                     "Mirror Live Drive on Scoreboard & Jumbotron", GOLD_BG, GOLD_FG);
@@ -1478,8 +1545,8 @@ public final class Wave7LiveHubSuite {
         private void renderGameCenterSummaryInto(
                 LinearLayout host,
                 JSONObject sum,
-                EspnRosterClient.LiveScoreboardGame g,
-                UiTheme theme) {
+                final EspnRosterClient.LiveScoreboardGame g,
+                final UiTheme theme) {
             host.removeAllViews();
             int awayCol = parseHexSafe(g.awayColorHex, 0xFFC44D21);
             int homeCol = parseHexSafe(g.homeColorHex, 0xFF1B5E3A);
@@ -1487,7 +1554,7 @@ public final class Wave7LiveHubSuite {
             // 1. Headshot Leaders
             JSONArray leadersArr = sum.optJSONArray("leaders");
             if (leadersArr != null && leadersArr.length() > 0) {
-                TextView k1 = makeLabel("HEADSHOT STAT LEADERS", 10f, GOLD_BG, true);
+                TextView k1 = makeLabel("HEADSHOT STAT LEADERS (TAP FOR SEASON DOSSIER)", 10f, GOLD_BG, true);
                 ProStudioUi.applyMicroLabel(k1);
                 host.addView(k1);
                 host.addView(spaceV(6));
@@ -1496,7 +1563,7 @@ public final class Wave7LiveHubSuite {
                     JSONObject block = leadersArr.optJSONObject(b);
                     if (block == null) continue;
                     JSONObject tm = block.optJSONObject("team");
-                    String tAbbr = tm != null ? tm.optString("abbreviation", "") : "";
+                    final String tAbbr = tm != null ? tm.optString("abbreviation", "") : "";
                     JSONArray cats = block.optJSONArray("leaders");
                     if (cats == null) continue;
                     for (int c = 0; c < Math.min(2, cats.length()); c++) {
@@ -1506,7 +1573,8 @@ public final class Wave7LiveHubSuite {
                         if (top == null) continue;
                         JSONObject ath = top.optJSONObject("athlete");
                         if (ath == null) continue;
-                        String name = ath.optString("displayName", ath.optString("shortName", ""));
+                        final String athId = ath.optString("id", "");
+                        final String name = ath.optString("displayName", ath.optString("shortName", ""));
                         String statLine = top.optString("displayValue", "");
                         String hsUrl = EspnRosterClient.extractHeadshotUrl(ath, g.league);
 
@@ -1531,6 +1599,15 @@ public final class Wave7LiveHubSuite {
                         ProStudioUi.applyTabularSans(stTv, 0.01f);
                         copy.addView(stTv);
                         row.addView(copy);
+
+                        row.setOnClickListener(new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                Wave9UtilitySuite.showLiveAthleteDossierSheet(
+                                        activity, theme, g.league, athId, name, tAbbr);
+                            }
+                        });
+                        UiTheme.attachSpringPress(row);
 
                         host.addView(row);
                         host.addView(spaceV(5));

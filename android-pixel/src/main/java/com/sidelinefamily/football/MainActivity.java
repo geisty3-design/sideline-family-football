@@ -1338,6 +1338,21 @@ public class MainActivity extends Activity {
             }
         }
 
+        View scoutBanner = Wave9UtilitySuite.buildScoreboardScoutBannerOrNull(
+                this,
+                theme,
+                game,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        renderCurrentTab();
+                    }
+                });
+        if (scoutBanner != null) {
+            contentColumn.addView(scoutBanner);
+            contentColumn.addView(spaceV(12));
+        }
+
         // 3. Android 18 Photographic Broadcast Scorebug
         contentColumn.addView(buildScorebugCard(lvl));
         contentColumn.addView(spaceV(16));
@@ -1768,6 +1783,87 @@ public class MainActivity extends Activity {
 
         addVectorCommandPair(
                 secLeague,
+                ProStudioUi.ICON_SHARE,
+                "Export .CSV",
+                "Sheets & MaxPreps stats",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave9UtilitySuite.showCsvExporterSheet(
+                                MainActivity.this, theme, game, dbHelper.listSavedGames());
+                    }
+                },
+                ProStudioUi.ICON_RADAR,
+                "Scout Book",
+                "Opponent counter sheet",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave9UtilitySuite.showOpponentScoutNotebookSheet(
+                                MainActivity.this,
+                                theme,
+                                game,
+                                new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        renderCurrentTab();
+                                    }
+                                });
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_SHIELD,
+                "Safety & Hit Log",
+                "Incident & emergency",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave9UtilitySuite.showSidelineInjuryAndEmergencySheet(
+                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+                    }
+                },
+                ProStudioUi.ICON_CHECK,
+                "Gear & Forms",
+                "Jerseys & physicals",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave9UtilitySuite.showEquipmentAndPaperworkVaultSheet(
+                                MainActivity.this, theme, dbHelper.listFamilyPlayers());
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_SUN,
+                "Kickoff Forecast",
+                "Hourly wind, rain & FG",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave9UtilitySuite.showKickoffWeatherForecastSheet(
+                                MainActivity.this, theme, "", "", "", false, "");
+                    }
+                },
                 ProStudioUi.ICON_FOOTBALL,
                 "BAYFL Hub",
                 "7 divisions & 12 clubs",
@@ -1779,10 +1875,26 @@ public class MainActivity extends Activity {
                         dlg.dismiss();
                         showBayflYouthHubSheet();
                     }
-                },
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
                 ProStudioUi.ICON_PLAYERS,
                 "NFL & NCAA",
                 "32 NFL & 750+ colleges",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showRosterDirectorySheet();
+                    }
+                },
+                ProStudioUi.ICON_TROPHY,
+                "Team Schedules",
+                "NFL/NCAA TV & kickoffs",
                 theme.glassCardBg,
                 theme.textPrimary,
                 new View.OnClickListener() {
@@ -3424,6 +3536,26 @@ public class MainActivity extends Activity {
         heroChips.addView(btnDepth);
         heroChips.addView(spaceH(6));
 
+        heroChips.addView(makeTopChip("Gear & Forms", 0xD8111B27, Color.WHITE,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave9UtilitySuite.showEquipmentAndPaperworkVaultSheet(
+                                MainActivity.this, theme, dbHelper.listFamilyPlayers());
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
+        heroChips.addView(makeTopChip("Safety Log", 0xD8111B27, Color.WHITE,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave9UtilitySuite.showSidelineInjuryAndEmergencySheet(
+                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
         TextView btnCards = makeTopChip("Foil Cards", 0xD8111B27, Color.WHITE,
                 new View.OnClickListener() {
                     @Override
@@ -3656,6 +3788,16 @@ public class MainActivity extends Activity {
                 });
         ProStudioUi.attachStartIcon(this, btnVault, ProStudioUi.ICON_VAULT, GOLD_BANNER_FG, 14f, 5f);
         heroChips.addView(btnVault);
+        heroChips.addView(spaceH(6));
+
+        heroChips.addView(makeTopChip("Export .CSV", 0xD8111B27, GOLD_BANNER_BG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave9UtilitySuite.showCsvExporterSheet(
+                                MainActivity.this, theme, game, dbHelper.listSavedGames());
+                    }
+                }));
         heroChips.addView(spaceH(6));
 
         heroChips.addView(makeTopChip("Gazette", 0xD8111B27, Color.WHITE,
@@ -4423,6 +4565,19 @@ public class MainActivity extends Activity {
                 HorizontalScrollView actScroll = new HorizontalScrollView(MainActivity.this);
                 LinearLayout acts = new LinearLayout(MainActivity.this);
                 acts.setOrientation(LinearLayout.HORIZONTAL);
+                acts.addView(makePillButton("Schedule & TV", GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave9UtilitySuite.showTeamSeasonScheduleSheet(
+                                MainActivity.this,
+                                theme,
+                                t.league,
+                                t.id,
+                                t.abbreviation,
+                                t.displayName);
+                    }
+                }));
+                acts.addView(spaceH(6));
                 acts.addView(makePillButton("Load as Away", theme.primary, theme.onPrimary, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -4460,16 +4615,39 @@ public class MainActivity extends Activity {
 
                 if (!pulledPlayers.isEmpty()) {
                     selectedBox.addView(spaceV(8));
-                    StringBuilder preview = new StringBuilder();
-                    int limit = Math.min(pulledPlayers.size(), 18);
+                    selectedBox.addView(makeText(
+                            "Tap any player below for live ESPN season stats & game log:",
+                            10.5f,
+                            GOLD_BANNER_BG,
+                            true));
+                    selectedBox.addView(spaceV(5));
+                    HorizontalScrollView pScroll = new HorizontalScrollView(MainActivity.this);
+                    pScroll.setHorizontalScrollBarEnabled(false);
+                    LinearLayout pRow = new LinearLayout(MainActivity.this);
+                    pRow.setOrientation(LinearLayout.HORIZONTAL);
+                    int limit = Math.min(pulledPlayers.size(), 24);
                     for (int i = 0; i < limit; i++) {
-                        if (i > 0) preview.append("  •  ");
-                        preview.append(pulledPlayers.get(i).chipLabel());
+                        final GameState.RosterPlayer pl = pulledPlayers.get(i);
+                        pRow.addView(makeTopChip(
+                                pl.chipLabel(),
+                                theme.glassCardBg,
+                                theme.textPrimary,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        Wave9UtilitySuite.showLiveAthleteDossierSheet(
+                                                MainActivity.this,
+                                                theme,
+                                                t.league,
+                                                pl.espnAthleteId,
+                                                pl.name,
+                                                t.abbreviation);
+                                    }
+                                }));
+                        pRow.addView(spaceH(5));
                     }
-                    if (pulledPlayers.size() > limit) {
-                        preview.append("  … +").append(pulledPlayers.size() - limit).append(" more");
-                    }
-                    selectedBox.addView(makeText(preview.toString(), 11.5f, theme.textSecondary, false));
+                    pScroll.addView(pRow);
+                    selectedBox.addView(pScroll);
                 }
             }
         };

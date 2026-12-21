@@ -136,6 +136,7 @@ public final class ApkFileProvider extends ContentProvider {
             if (lower.endsWith(".png")) return MIME_PNG;
             if (lower.endsWith(".mp4")) return MIME_MP4;
             if (lower.endsWith(".ics")) return "text/calendar";
+            if (lower.endsWith(".csv")) return "text/csv";
             if (lower.endsWith(".json")) return "application/json";
             if (lower.endsWith(".wav")) return "audio/wav";
         }

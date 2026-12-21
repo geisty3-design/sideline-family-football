@@ -367,15 +367,24 @@ export function renderMyFantasyTrackerHtml(searchFilter = '') {
                 .map(
                   (p) => `
                 <div class="fantasy-starter-card ${p.isRedZone ? 'is-redzone' : ''}">
-                  ${buildHeadshotAvatarHtml(p.name, p.headshot, p.isRedZone ? '#FF3B4E' : '#50E39A', 44, p.position)}
-                  <div class="fantasy-starter-mid">
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      <span class="performer-mvp-pill">${esc(p.position || 'FLEX')}</span>
-                      <strong>${esc(p.name)}</strong>
-                      <span style="font-size:0.72rem;color:rgba(255,255,255,0.6);">${esc(p.matchup)}</span>
-                      ${p.isRedZone ? '<span class="apple-rz-badge">RED ZONE</span>' : ''}
+                  <div style="display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;" data-ath-dossier='${esc(
+                    JSON.stringify({
+                      athleteId: p.athleteId || '',
+                      name: p.name,
+                      teamAbbrev: p.teamAbbrev,
+                      league: p.league || 'nfl',
+                    })
+                  )}' title="View Live Season Stats &amp; Game Log">
+                    ${buildHeadshotAvatarHtml(p.name, p.headshot, p.isRedZone ? '#FF3B4E' : '#50E39A', 44, p.position)}
+                    <div class="fantasy-starter-mid">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <span class="performer-mvp-pill">${esc(p.position || 'FLEX')}</span>
+                        <strong>${esc(p.name)}</strong>
+                        <span style="font-size:0.72rem;color:rgba(255,255,255,0.6);">${esc(p.matchup)}</span>
+                        ${p.isRedZone ? '<span class="apple-rz-badge">RED ZONE</span>' : ''}
+                      </div>
+                      <div class="performer-mini-stats">${esc(p.statSummary)}</div>
                     </div>
-                    <div class="performer-mini-stats">${esc(p.statSummary)}</div>
                   </div>
                   <div class="fantasy-starter-right">
                     <strong class="performer-fpts-num">${p.fpts.toFixed(1)}</strong>
@@ -403,14 +412,23 @@ export function renderMyFantasyTrackerHtml(searchFilter = '') {
                   const pts = pickFptsByMode(p, mode);
                   return `
                     <div class="fantasy-starter-card ${p.isRedZone ? 'is-redzone' : ''}">
-                      ${buildHeadshotAvatarHtml(p.name, p.headshot, '#FCC934', 40, p.position)}
-                      <div class="fantasy-starter-mid">
-                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                          <span class="apple-league-pill">${esc(p.teamAbbrev)} • ${esc(p.position)}</span>
-                          <strong>${esc(p.name)}</strong>
-                          ${p.isRedZone ? '<span class="apple-rz-badge">RZ</span>' : ''}
+                      <div style="display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;" data-ath-dossier='${esc(
+                        JSON.stringify({
+                          athleteId: p.athleteId || '',
+                          name: p.name,
+                          teamAbbrev: p.teamAbbrev,
+                          league: p.league || 'nfl',
+                        })
+                      )}' title="View Live Season Stats &amp; Game Log">
+                        ${buildHeadshotAvatarHtml(p.name, p.headshot, '#FCC934', 40, p.position)}
+                        <div class="fantasy-starter-mid">
+                          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <span class="apple-league-pill">${esc(p.teamAbbrev)} • ${esc(p.position)}</span>
+                            <strong>${esc(p.name)}</strong>
+                            ${p.isRedZone ? '<span class="apple-rz-badge">RZ</span>' : ''}
+                          </div>
+                          <div class="performer-mini-stats">${esc(p.statSummary)} • ${esc(p.matchup || '')}</div>
                         </div>
-                        <div class="performer-mini-stats">${esc(p.statSummary)} • ${esc(p.matchup || '')}</div>
                       </div>
                       <div class="fantasy-starter-right">
                         <strong class="performer-fpts-num">${pts.toFixed(1)}</strong>
@@ -857,7 +875,14 @@ export function renderGameCenterInjuriesAndDepthHtml(sum, gameItem) {
                 ${(g.slots || [])
                   .map(
                     (sl, idx) => `
-                  <div class="depth-slot-pill">
+                  <div class="depth-slot-pill" style="cursor:pointer;" data-ath-dossier='${esc(
+                    JSON.stringify({
+                      athleteId: sl.athleteId || '',
+                      name: sl.name,
+                      teamAbbrev: sl.teamAbbrev || depthBlock.teamAbbrev,
+                      league: sl.league || gameItem.league,
+                    })
+                  )}' title="View Live Season Stats &amp; Game Log">
                     ${buildHeadshotAvatarHtml(sl.name, sl.headshot, colorHex || '#FCC934', 26, sl.jersey ? `#${sl.jersey}` : '')}
                     <div>
                       <div style="font-size:0.75rem;font-weight:800;color:#fff;">
@@ -895,7 +920,14 @@ export function renderGameCenterInjuriesAndDepthHtml(sum, gameItem) {
                   ${teamBlock.players
                     .map(
                       (p) => `
-                    <div class="performer-mini-card">
+                    <div class="performer-mini-card" style="cursor:pointer;" data-ath-dossier='${esc(
+                      JSON.stringify({
+                        athleteId: p.athleteId || '',
+                        name: p.name,
+                        teamAbbrev: p.teamAbbrev || teamBlock.teamAbbrev,
+                        league: p.league || gameItem.league,
+                      })
+                    )}' title="View Live Season Stats &amp; Game Log">
                       ${buildHeadshotAvatarHtml(p.name, p.headshot, '#FF3B4E', 34, p.position)}
                       <div class="performer-mini-copy" style="flex:1;">
                         <div class="performer-mini-top">
@@ -935,13 +967,22 @@ export function renderGameCenterFantasyBoxHtml(sum, gameItem) {
             const rostered = isFantasyStarter(p.teamAbbrev, p.name);
             return `
               <div class="fantasy-starter-card">
-                ${buildHeadshotAvatarHtml(p.name, p.headshot, '#50E39A', 38, p.position)}
-                <div class="fantasy-starter-mid">
-                  <div style="display:flex;align-items:center;gap:6px;">
-                    <span class="apple-league-pill">${esc(p.teamAbbrev)} • ${esc(p.position)}</span>
-                    <strong>${esc(p.name)}</strong>
+                <div style="display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;" data-ath-dossier='${esc(
+                  JSON.stringify({
+                    athleteId: p.athleteId || '',
+                    name: p.name,
+                    teamAbbrev: p.teamAbbrev,
+                    league: gameItem.league,
+                  })
+                )}' title="View Live Season Stats &amp; Game Log">
+                  ${buildHeadshotAvatarHtml(p.name, p.headshot, '#50E39A', 38, p.position)}
+                  <div class="fantasy-starter-mid">
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <span class="apple-league-pill">${esc(p.teamAbbrev)} • ${esc(p.position)}</span>
+                      <strong>${esc(p.name)}</strong>
+                    </div>
+                    <div class="performer-mini-stats">${esc(p.statSummary)}</div>
                   </div>
-                  <div class="performer-mini-stats">${esc(p.statSummary)}</div>
                 </div>
                 <div class="fantasy-starter-right">
                   <strong class="performer-fpts-num">${pts.toFixed(1)}</strong>

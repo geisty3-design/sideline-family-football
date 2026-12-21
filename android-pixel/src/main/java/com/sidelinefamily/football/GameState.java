@@ -84,6 +84,8 @@ public final class GameState {
         public final String side; // "away" | "home"
         public final String levelId;
         public String headshotUrl = "";
+        public String espnAthleteId = "";
+        public String espnLeague = "";
 
         public RosterPlayer(
                 long dbId,

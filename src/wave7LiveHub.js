@@ -27,6 +27,11 @@ import {
   toggleMyTeamAlertsEnabled,
   togglePinQuadBox,
 } from './wave8ProEcosystem.js';
+import {
+  openKickoffWeatherForecastModal,
+  openLiveAthleteDossierModal,
+  openTeamSeasonScheduleModal,
+} from './wave9UtilitySuite.js';
 
 const FAV_TEAMS_KEY = 'sideline_fav_teams_v43';
 const YOUTH_PORTRAITS_KEY = 'sideline_youth_portraits_v43';
@@ -627,6 +632,16 @@ export function renderLiveFootballHubView(callbacks = {}) {
         renderLiveFootballHubView(callbacks);
       });
     });
+    container.querySelectorAll('[data-ath-dossier]').forEach((el) => {
+      el.addEventListener('click', () => {
+        try {
+          const info = JSON.parse(el.getAttribute('data-ath-dossier') || '{}');
+          openLiveAthleteDossierModal(info, callbacks.openModal);
+        } catch {
+          // ignore
+        }
+      });
+    });
     const fInp = container.querySelector('#input-fantasy-pool-search');
     if (fInp) {
       fInp.addEventListener('input', () => {
@@ -803,6 +818,40 @@ export function renderLiveFootballHubView(callbacks = {}) {
       renderLiveFootballHubView(callbacks);
     });
   });
+
+  container.querySelectorAll('[data-team-sched]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      try {
+        const info = JSON.parse(btn.getAttribute('data-team-sched') || '{}');
+        openTeamSeasonScheduleModal(info, callbacks.openModal);
+      } catch {
+        // ignore
+      }
+    });
+  });
+
+  container.querySelectorAll('[data-wx-ev]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const evId = btn.getAttribute('data-wx-ev');
+      const lg = btn.getAttribute('data-wx-lg');
+      const match = liveHubGames.find((x) => x.eventId === evId && x.league === lg);
+      if (match) {
+        const q = [match.venueCity, match.venueState].filter(Boolean).join(', ') || match.venue || match.homeName;
+        openKickoffWeatherForecastModal(
+          {
+            query: q,
+            venueName: match.venue || '',
+            kickoffIso: match.kickoffIso || '',
+            indoorDome: Boolean(match.venueIndoor),
+            matchupLabel: `${match.awayAbbrev} @ ${match.homeAbbrev}`,
+          },
+          callbacks.openModal
+        );
+      }
+    });
+  });
 }
 
 function renderAppleSportsGameCardHtml(g) {
@@ -824,8 +873,9 @@ function renderAppleSportsGameCardHtml(g) {
           ${g.isRedZone ? '<span class="apple-rz-badge">RED ZONE</span>' : isLive ? '<span class="apple-live-badge">LIVE</span>' : ''}
           <span class="apple-status-txt">${esc(g.statusDetail || '')}</span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;">
+        <div style="display:flex;align-items:center;gap:5px;">
           ${g.broadcast ? `<span class="apple-tv-pill">${esc(g.broadcast)}</span>` : ''}
+          <button type="button" class="quad-pin-chip" data-wx-ev="${esc(g.eventId)}" data-wx-lg="${esc(g.league)}" title="Stadium Kickoff Weather &amp; Wind">Wx</button>
           <button type="button" class="quad-pin-chip ${quadPinned ? 'is-on' : ''}" data-quad-card-ev="${esc(g.eventId)}" data-quad-card-lg="${esc(g.league)}" title="Pin to Quad-Box 4-Up Wall">4-Up</button>
         </div>
       </div>
@@ -838,6 +888,14 @@ function renderAppleSportsGameCardHtml(g) {
             ${g.awayRank > 0 ? `<span class="apple-rank-num">#${g.awayRank}</span>` : ''}
             <span class="apple-team-name">${esc(g.awayName)}</span>
             ${g.awayRecord ? `<span class="apple-team-rec">${esc(g.awayRecord)}</span>` : ''}
+            <button type="button" class="quad-pin-chip" style="padding:1px 6px;font-size:0.62rem;" data-team-sched='${esc(
+              JSON.stringify({
+                league: g.league,
+                teamId: g.awayTeamId,
+                abbrev: g.awayAbbrev,
+                teamName: g.awayName,
+              })
+            )}' title="${esc(g.awayName)} Full Season Schedule &amp; TV">Sched</button>
             ${isLive && g.possessionSide === 'away' ? '<span class="apple-poss-dot" title="Possession"></span>' : ''}
           </div>
           <span class="apple-team-score">${g.state === 'pre' ? '—' : g.awayScore}</span>
@@ -850,6 +908,14 @@ function renderAppleSportsGameCardHtml(g) {
             ${g.homeRank > 0 ? `<span class="apple-rank-num">#${g.homeRank}</span>` : ''}
             <span class="apple-team-name">${esc(g.homeName)}</span>
             ${g.homeRecord ? `<span class="apple-team-rec">${esc(g.homeRecord)}</span>` : ''}
+            <button type="button" class="quad-pin-chip" style="padding:1px 6px;font-size:0.62rem;" data-team-sched='${esc(
+              JSON.stringify({
+                league: g.league,
+                teamId: g.homeTeamId,
+                abbrev: g.homeAbbrev,
+                teamName: g.homeName,
+              })
+            )}' title="${esc(g.homeName)} Full Season Schedule &amp; TV">Sched</button>
             ${isLive && g.possessionSide === 'home' ? '<span class="apple-poss-dot" title="Possession"></span>' : ''}
           </div>
           <span class="apple-team-score">${g.state === 'pre' ? '—' : g.homeScore}</span>
@@ -905,9 +971,16 @@ function renderStandingsAndRankingsHtml() {
                     <span class="standings-seed">#${r.rank}</span>
                     <button type="button" class="apple-fav-btn ${fav ? 'is-on' : ''}" data-st-fav-lg="college-football" data-st-fav="${esc(r.abbrev)}">★</button>
                     ${r.logo ? `<img src="${esc(r.logo)}" alt="" class="apple-team-logo" loading="lazy" />` : ''}
-                    <div class="standings-team-col">
+                    <div class="standings-team-col" style="cursor:pointer;" data-st-sched='${esc(
+                      JSON.stringify({
+                        league: 'college-football',
+                        teamId: r.teamId || '',
+                        abbrev: r.abbrev,
+                        teamName: r.name,
+                      })
+                    )}' title="View Full Season Schedule &amp; TV Networks">
                       <strong>${esc(r.name)}</strong>
-                      <span>${esc(r.record)}${r.points ? ` • ${r.points} Poll Pts` : ''}</span>
+                      <span>${esc(r.record)}${r.points ? ` • ${r.points} Poll Pts` : ''} • Tap for Schedule &amp; TV</span>
                     </div>
                     <span class="standings-trend" style="color:${trendCol};">${trendTxt}</span>
                   </div>
@@ -935,9 +1008,16 @@ function renderStandingsAndRankingsHtml() {
                     <span class="standings-seed">${seed}</span>
                     <button type="button" class="apple-fav-btn ${fav ? 'is-on' : ''}" data-st-fav-lg="nfl" data-st-fav="${esc(t.abbrev)}">★</button>
                     ${t.logo ? `<img src="${esc(t.logo)}" alt="" class="apple-team-logo" loading="lazy" />` : ''}
-                    <div class="standings-team-col">
+                    <div class="standings-team-col" style="cursor:pointer;" data-st-sched='${esc(
+                      JSON.stringify({
+                        league: 'nfl',
+                        teamId: t.teamId || '',
+                        abbrev: t.abbrev,
+                        teamName: t.name,
+                      })
+                    )}' title="View Full Season Schedule &amp; TV Networks">
                       <strong>${esc(t.name)}</strong>
-                      <span>${inPlayoffs ? 'PLAYOFF PICTURE' : 'IN THE HUNT'}${t.streak ? ` • ${esc(t.streak)}` : ''}</span>
+                      <span>${inPlayoffs ? 'PLAYOFF PICTURE' : 'IN THE HUNT'}${t.streak ? ` • ${esc(t.streak)}` : ''} • Schedule &amp; TV</span>
                     </div>
                     <div class="standings-nums">
                       <strong>${esc(t.record)}</strong>
@@ -984,6 +1064,18 @@ function wireStandingsEvents(container, callbacks) {
       renderLiveFootballHubView(callbacks);
     });
   });
+  container.querySelectorAll('[data-st-sched]').forEach((el) => {
+    el.addEventListener('click', () => {
+      try {
+        openTeamSeasonScheduleModal(
+          JSON.parse(el.getAttribute('data-st-sched') || '{}'),
+          callbacks.openModal
+        );
+      } catch {
+        // ignore
+      }
+    });
+  });
 }
 
 // --- Photographic Ad-Free NFL & College Breaking News Wire ---
@@ -1023,19 +1115,23 @@ export async function openGameCenterModal(gameItem, callbacks = {}) {
   body.innerHTML = `
     <div class="photo-hero-card photo-hero-card--stadium" style="min-height:132px;">
       <div class="photo-hero-inner" style="width:100%;justify-content:space-between;align-items:center;">
-        <div style="display:flex;align-items:center;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;cursor:pointer;" id="gc-away-sched-trigger" title="View ${esc(
+          gameItem.awayName
+        )} Season Schedule &amp; TV">
           ${gameItem.awayLogo ? `<img src="${esc(gameItem.awayLogo)}" alt="" width="44" height="44" style="object-fit:contain;" />` : ''}
           <div>
-            <div class="photo-hero-kicker">${esc(gameItem.awayRecord || 'AWAY')}</div>
+            <div class="photo-hero-kicker">${esc(gameItem.awayRecord || 'AWAY')} • SCHED ▸</div>
             <div style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:#fff;">${esc(gameItem.awayAbbrev)} ${gameItem.awayScore}</div>
           </div>
         </div>
         <div style="text-align:center;">
           <span class="apple-rz-badge" style="${gameItem.isRedZone ? '' : 'background:rgba(252,201,52,0.2);color:#fcc934;'}">${esc(gameItem.isRedZone ? 'RED ZONE' : gameItem.statusDetail || 'GAMEDAY')}</span>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;cursor:pointer;" id="gc-home-sched-trigger" title="View ${esc(
+          gameItem.homeName
+        )} Season Schedule &amp; TV">
           <div style="text-align:right;">
-            <div class="photo-hero-kicker">${esc(gameItem.homeRecord || 'HOME')}</div>
+            <div class="photo-hero-kicker">◂ SCHED • ${esc(gameItem.homeRecord || 'HOME')}</div>
             <div style="font-family:var(--font-display);font-size:2rem;font-weight:800;color:#fff;">${gameItem.homeScore} ${esc(gameItem.homeAbbrev)}</div>
           </div>
           ${gameItem.homeLogo ? `<img src="${esc(gameItem.homeLogo)}" alt="" width="44" height="44" style="object-fit:contain;" />` : ''}
@@ -1049,16 +1145,72 @@ export async function openGameCenterModal(gameItem, callbacks = {}) {
         <button type="button" class="telemetry-tab-btn" data-gc-pane="injuries">Injuries &amp; 3-Deep</button>
         <button type="button" class="telemetry-tab-btn" data-gc-pane="fantasy">Fantasy FPTS</button>
       </div>
-      <button type="button" id="btn-gc-mirror-now" class="photo-glass-btn photo-glass-btn--gold">Mirror Live Drive on Turf</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" id="btn-gc-weather" class="photo-glass-btn">Kickoff Weather</button>
+        <button type="button" id="btn-gc-mirror-now" class="photo-glass-btn photo-glass-btn--gold">Mirror Live Drive on Turf</button>
+      </div>
     </div>
     <div id="gc-live-details"><div class="panel-caption">Loading box score, injuries, 3-deep lineups &amp; fantasy leaders...</div></div>
   `;
 
+  body.querySelector('#gc-away-sched-trigger')?.addEventListener('click', () => {
+    openTeamSeasonScheduleModal(
+      {
+        league: gameItem.league,
+        teamId: gameItem.awayTeamId,
+        abbrev: gameItem.awayAbbrev,
+        teamName: gameItem.awayName,
+      },
+      callbacks.openModal
+    );
+  });
+  body.querySelector('#gc-home-sched-trigger')?.addEventListener('click', () => {
+    openTeamSeasonScheduleModal(
+      {
+        league: gameItem.league,
+        teamId: gameItem.homeTeamId,
+        abbrev: gameItem.homeAbbrev,
+        teamName: gameItem.homeName,
+      },
+      callbacks.openModal
+    );
+  });
+  body.querySelector('#btn-gc-weather')?.addEventListener('click', () => {
+    const q =
+      [gameItem.venueCity, gameItem.venueState].filter(Boolean).join(', ') ||
+      gameItem.venue ||
+      gameItem.homeName;
+    openKickoffWeatherForecastModal(
+      {
+        query: q,
+        venueName: gameItem.venue || '',
+        kickoffIso: gameItem.kickoffIso || '',
+        indoorDome: Boolean(gameItem.venueIndoor),
+        matchupLabel: `${gameItem.awayAbbrev} @ ${gameItem.homeAbbrev}`,
+      },
+      callbacks.openModal
+    );
+  });
   body.querySelector('#btn-gc-mirror-now')?.addEventListener('click', () => {
     if (typeof callbacks.onMirrorLiveGame === 'function') {
       callbacks.onMirrorLiveGame(gameItem);
     }
   });
+
+  const wireDossierClicks = (rootEl) => {
+    rootEl.querySelectorAll('[data-ath-dossier]').forEach((el) => {
+      el.addEventListener('click', () => {
+        try {
+          openLiveAthleteDossierModal(
+            JSON.parse(el.getAttribute('data-ath-dossier') || '{}'),
+            callbacks.openModal
+          );
+        } catch {
+          // ignore
+        }
+      });
+    });
+  };
 
   try {
     const r = await fetch(
@@ -1079,10 +1231,12 @@ export async function openGameCenterModal(gameItem, callbacks = {}) {
       });
       if (activeGcPane === 'injuries') {
         detailsEl.innerHTML = renderGameCenterInjuriesAndDepthHtml(sum, gameItem);
+        wireDossierClicks(detailsEl);
         return;
       }
       if (activeGcPane === 'fantasy') {
         detailsEl.innerHTML = renderGameCenterFantasyBoxHtml(sum, gameItem);
+        wireDossierClicks(detailsEl);
         detailsEl.querySelectorAll('[data-gc-fpts-pin]').forEach((pinBtn) => {
           pinBtn.addEventListener('click', () => {
             try {
@@ -1111,13 +1265,20 @@ export async function openGameCenterModal(gameItem, callbacks = {}) {
         ${
           Array.isArray(sum.leaders) && sum.leaders.length > 0
             ? `<div class="gc-section-box">
-                <div class="pro-command-kicker">HEADSHOT STAT LEADERS</div>
+                <div class="pro-command-kicker">HEADSHOT STAT LEADERS (TAP PLAYER FOR SEASON DOSSIER)</div>
                 <div class="gc-leaders-grid">
                   ${sum.leaders
                     .slice(0, 6)
                     .map(
                       (l) => `
-                    <div class="performer-mini-card">
+                    <div class="performer-mini-card" style="cursor:pointer;" data-ath-dossier='${esc(
+                      JSON.stringify({
+                        athleteId: l.athleteId || '',
+                        name: l.name,
+                        teamAbbrev: l.teamAbbrev,
+                        league: l.league || gameItem.league,
+                      })
+                    )}' title="View Live Season Stats &amp; Game Log">
                       ${buildHeadshotAvatarHtml(l.name, l.headshot, '#FCC934', 38, l.jersey ? `#${l.jersey}` : '')}
                       <div class="performer-mini-copy">
                         <div class="performer-mini-top">

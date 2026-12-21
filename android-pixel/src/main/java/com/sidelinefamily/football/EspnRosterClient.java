@@ -372,7 +372,10 @@ public final class EspnRosterClient {
         else if (hintLower.contains("offens")) unit = "Offense";
 
         String hsUrl = extractHeadshotUrl(ath, league);
-        out.add(new GameState.RosterPlayer(-1, name, jersey, pos, unit, side, levelId, hsUrl));
+        GameState.RosterPlayer rp = new GameState.RosterPlayer(-1, name, jersey, pos, unit, side, levelId, hsUrl);
+        rp.espnAthleteId = ath.optString("id", "").trim();
+        rp.espnLeague = league == null ? "" : league;
+        out.add(rp);
     }
 
     public static String classifyUnit(String pos) {
@@ -505,6 +508,12 @@ public final class EspnRosterClient {
         public String topLeaderName = "";
         public String topLeaderStat = "";
         public String topLeaderHeadshot = "";
+        public String topLeaderId = "";
+        public String kickoffIso = "";
+        public String venueName = "";
+        public String venueCity = "";
+        public String venueState = "";
+        public boolean venueIndoor = false;
 
         public LiveScoreboardGame(
                 String eventId,
@@ -758,6 +767,17 @@ public final class EspnRosterClient {
 
             item.isRedZone = redZone;
             item.possessionText = possText;
+            item.kickoffIso = ev.optString("date", "");
+            JSONObject ven = comp.optJSONObject("venue");
+            if (ven != null) {
+                item.venueName = ven.optString("fullName", "").trim();
+                item.venueIndoor = ven.optBoolean("indoor", false);
+                JSONObject addr = ven.optJSONObject("address");
+                if (addr != null) {
+                    item.venueCity = addr.optString("city", "").trim();
+                    item.venueState = addr.optString("state", "").trim();
+                }
+            }
 
             JSONArray awayRecs = awayObj.optJSONArray("records");
             if (awayRecs != null && awayRecs.length() > 0 && awayRecs.optJSONObject(0) != null) {
@@ -795,6 +815,7 @@ public final class EspnRosterClient {
                     item.topLeaderStat = top0.optString("displayValue", "");
                     JSONObject ath = top0.optJSONObject("athlete");
                     if (ath != null) {
+                        item.topLeaderId = ath.optString("id", "");
                         item.topLeaderName = ath.optString("shortName", ath.optString("displayName", ""));
                         item.topLeaderHeadshot = extractHeadshotUrl(ath, league);
                     }
