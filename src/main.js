@@ -144,6 +144,10 @@ import {
   openSeasonRolloverWizardModal,
   openVolunteerDutySheetModal,
 } from './wave10Season2027Suite.js';
+import {
+  ingestIncomingWebShareIfPresent,
+  openDreambeansBridgeModal,
+} from './dreambeansBridge.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -8792,6 +8796,37 @@ function initWave10Season2027Suite() {
   $('btn-games-open-volunteers')?.addEventListener('click', openVolunteers);
 }
 
+function initDreambeansBridge() {
+  const closeToolbox = () => $('modal-toolbox')?.classList.add('hidden');
+  const launchDreambeansModal = (preferLockerTab = false) => {
+    closeToolbox();
+    openDreambeansBridgeModal(game, savedGames, familyRoster, openOverachieverModal, {
+      preferLockerTab,
+      onNotify: (msg) => showAlert(msg),
+      onScoutUpdated: () => renderOpponentScoutBanner(),
+      onPinToGameTitle: (beanTitle) => {
+        game.title = beanTitle;
+        saveLocalState();
+        renderAll();
+        showAlert(`Pinned "${beanTitle}" to active game note!`);
+      },
+    });
+  };
+
+  $('btn-toolbox-dreambeans')?.addEventListener('click', () => launchDreambeansModal(false));
+  $('btn-games-open-dreambeans')?.addEventListener('click', () => launchDreambeansModal(false));
+
+  const incoming = ingestIncomingWebShareIfPresent();
+  if (incoming.openedViaShortcut) {
+    setTimeout(() => {
+      launchDreambeansModal(true);
+      if (incoming.capturedBean) {
+        showAlert('Saved shared story into your Sideline Dreambeans Locker!');
+      }
+    }, 260);
+  }
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
 initOverachieverSuite();
@@ -8802,6 +8837,7 @@ initWave6ProSuite();
 initWave7GoToFootballHub();
 initWave9UtilitySuite();
 initWave10Season2027Suite();
+initDreambeansBridge();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();

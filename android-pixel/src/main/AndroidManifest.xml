@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.sidelinefamily.football"
-    android:versionCode="22"
-    android:versionName="4.6.0">
+    android:versionCode="23"
+    android:versionName="4.7.0">
 
     <uses-sdk
         android:minSdkVersion="26"
@@ -14,6 +14,13 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Android 11-18 package visibility for 1-tap launch & sharing with Google Dreambeans & Gmail -->
+    <queries>
+        <package android:name="com.google.android.apps.labs.lotus" />
+        <package android:name="com.google.android.gm" />
+        <package android:name="com.google.android.apps.photos" />
+    </queries>
 
     <uses-feature
         android:name="android.hardware.microphone"
@@ -43,6 +50,19 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Native Android Share Target so Google Dreambeans can share story links & illustrations directly into Sideline Family -->
+            <intent-filter android:label="Save to Sideline Dreambeans Locker">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <intent-filter android:label="Save to Sideline Dreambeans Locker">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
             </intent-filter>
 
             <intent-filter android:autoVerify="true">

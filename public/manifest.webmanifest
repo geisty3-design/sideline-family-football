@@ -57,6 +57,23 @@
       "description": "Open your saved season games",
       "url": "/?view=games",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Google Dreambeans Locker",
+      "short_name": "Dreambeans",
+      "description": "Two-way story & gameday context bridge with Google Dreambeans",
+      "url": "/?action=dreambeans",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
-  ]
+  ],
+  "share_target": {
+    "action": "/?source=dreambeans_share",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "db_title",
+      "text": "db_text",
+      "url": "db_url"
+    }
+  }
 }

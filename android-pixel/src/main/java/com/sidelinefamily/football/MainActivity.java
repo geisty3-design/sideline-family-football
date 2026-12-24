@@ -602,8 +602,48 @@ public class MainActivity extends Activity {
         renderAllChromeAndContent();
     }
 
+    private void openDreambeansBridgeSheet(final boolean startOnLockerTab) {
+        DreambeansBridgeSuite.showDreambeansBridgeSheet(
+                this,
+                theme,
+                game,
+                dbHelper,
+                R.drawable.bg_stadium_hero,
+                startOnLockerTab,
+                new DreambeansBridgeSuite.BridgeCallbacks() {
+                    @Override
+                    public void onPinBeanToGameNote(String noteTitle) {
+                        if (game != null && noteTitle != null) {
+                            game.title = noteTitle;
+                            dbHelper.saveActiveDraft(game);
+                            renderAllChromeAndContent();
+                        }
+                    }
+
+                    @Override
+                    public void onScoutBookUpdated() {
+                        renderAllChromeAndContent();
+                    }
+                });
+    }
+
     private void handleShortcutIntent(Intent intent) {
         if (intent == null) return;
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            final boolean captured = DreambeansBridgeSuite.ingestIncomingAndroidShare(this, intent);
+            if (captured) {
+                clockHandler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing()) {
+                            toast("Saved shared story to Dreambeans Locker!");
+                            openDreambeansBridgeSheet(true);
+                        }
+                    }
+                }, 240L);
+            }
+            return;
+        }
         Uri data = intent.getData();
         if (data == null) return;
         String viewParam = data.getQueryParameter("view");
@@ -611,11 +651,19 @@ public class MainActivity extends Activity {
                 || "games".equals(viewParam) || "rules".equals(viewParam)) {
             activeTab = viewParam;
         }
-        if ("directory".equals(data.getQueryParameter("action"))) {
+        String actParam = data.getQueryParameter("action");
+        if ("directory".equals(actParam)) {
             clockHandler.postDelayed(new Runnable() {
                 @Override
                 public void run() {
                     if (!isFinishing()) showRosterDirectorySheet();
+                }
+            }, 220L);
+        } else if ("dreambeans".equals(actParam)) {
+            clockHandler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isFinishing()) openDreambeansBridgeSheet(false);
                 }
             }, 220L);
         }
@@ -1963,6 +2011,34 @@ public class MainActivity extends Activity {
                         dlg.dismiss();
                         Wave10Season2027Suite.showLiveInjuryAndTransactionsSheet(
                                 MainActivity.this, theme);
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_SHARE,
+                "Google Dreambeans",
+                "2-way story & Photos bridge",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        openDreambeansBridgeSheet(false);
+                    }
+                },
+                ProStudioUi.ICON_SUN,
+                "Open Dreambeans",
+                "Launch Google Labs app",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        DreambeansBridgeSuite.openGoogleDreambeansApp(MainActivity.this);
                     }
                 });
         secLeague.addView(spaceV(9));
@@ -3897,6 +3973,15 @@ public class MainActivity extends Activity {
                 });
         ProStudioUi.attachStartIcon(this, btnVault, ProStudioUi.ICON_VAULT, GOLD_BANNER_FG, 14f, 5f);
         heroChips.addView(btnVault);
+        heroChips.addView(spaceH(6));
+
+        heroChips.addView(makeTopChip("Google Dreambeans", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openDreambeansBridgeSheet(false);
+                    }
+                }));
         heroChips.addView(spaceH(6));
 
         heroChips.addView(makeTopChip("2027 Rollover", GOLD_BANNER_BG, GOLD_BANNER_FG,
