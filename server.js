@@ -137,6 +137,99 @@ function summarizePressBoxEvents(events) {
   return [...byAthlete.values()];
 }
 
+// V6.0 Major Stores: Athlete Recruiting Vault, League Commissioner Portal & Dual-Wrist Referee Crew Sync
+function clampIntServer(val, lo, hi, fallback) {
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.trunc(n))) : fallback;
+}
+
+const athleteVaultProfiles = new Map(); // code -> { writeToken, updatedAt, profile }
+const leagueCommissionerHubs = new Map(); // code -> { commissionerToken, updatedAt, leagueName, divisionLabel, seasonYear, games: [] }
+const refCrewRooms = new Map(); // 6-digit pin -> { seq, updatedAt, officials: Map, state, signal }
+
+function pruneV6Stores() {
+  const now = Date.now();
+  const longTtl = 14 * 24 * 60 * 60 * 1000;
+  const refTtl = 24 * 60 * 60 * 1000;
+  for (const [k, v] of athleteVaultProfiles.entries()) {
+    if (!v || now - (v.updatedAt || 0) > longTtl) athleteVaultProfiles.delete(k);
+  }
+  while (athleteVaultProfiles.size > 500) {
+    const first = athleteVaultProfiles.keys().next().value;
+    if (!first) break;
+    athleteVaultProfiles.delete(first);
+  }
+  for (const [k, v] of leagueCommissionerHubs.entries()) {
+    if (!v || now - (v.updatedAt || 0) > longTtl) leagueCommissionerHubs.delete(k);
+  }
+  while (leagueCommissionerHubs.size > 300) {
+    const first = leagueCommissionerHubs.keys().next().value;
+    if (!first) break;
+    leagueCommissionerHubs.delete(first);
+  }
+  for (const [k, v] of refCrewRooms.entries()) {
+    if (!v || now - (v.updatedAt || 0) > refTtl) refCrewRooms.delete(k);
+  }
+  while (refCrewRooms.size > 400) {
+    const first = refCrewRooms.keys().next().value;
+    if (!first) break;
+    refCrewRooms.delete(first);
+  }
+}
+
+function computeLeaguePortalStandings(games) {
+  const teams = new Map();
+  const performers = new Map();
+  for (const g of games || []) {
+    if (!g || !g.awayName || !g.homeName) continue;
+    const as = Number(g.awayScore);
+    const hs = Number(g.homeScore);
+    if (!Number.isFinite(as) || !Number.isFinite(hs)) continue;
+    for (const nm of [g.awayName, g.homeName]) {
+      if (!teams.has(nm)) {
+        teams.set(nm, { team: nm, w: 0, l: 0, t: 0, gp: 0, pf: 0, pa: 0, diff: 0 });
+      }
+    }
+    const a = teams.get(g.awayName);
+    const h = teams.get(g.homeName);
+    a.gp += 1;
+    h.gp += 1;
+    a.pf += as;
+    a.pa += hs;
+    a.diff = a.pf - a.pa;
+    h.pf += hs;
+    h.pa += as;
+    h.diff = h.pf - h.pa;
+    if (as > hs) {
+      a.w += 1;
+      h.l += 1;
+    } else if (hs > as) {
+      h.w += 1;
+      a.l += 1;
+    } else {
+      a.t += 1;
+      h.t += 1;
+    }
+    if (g.mvpPlayer) {
+      const pKey = `${g.mvpPlayer} (${g.mvpTeam || ''})`.trim();
+      performers.set(pKey, (performers.get(pKey) || 0) + 1);
+    }
+  }
+  const standings = [...teams.values()].sort((x, y) => {
+    const px = x.w * 2 + x.t;
+    const py = y.w * 2 + y.t;
+    if (py !== px) return py - px;
+    if (y.diff !== x.diff) return y.diff - x.diff;
+    if (y.pf !== x.pf) return y.pf - x.pf;
+    return x.team.localeCompare(y.team);
+  });
+  const topPerformers = [...performers.entries()]
+    .map(([label, awards]) => ({ label, awards }))
+    .sort((a, b) => b.awards - a.awards)
+    .slice(0, 12);
+  return { standings, topPerformers };
+}
+
 function normalizeHex(raw, fallback = '#1B5E3A') {
   const cleaned = String(raw || '').replace(/^#/, '').trim();
   if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
@@ -2371,6 +2464,346 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         sendJson(res, 400, {
           error: err instanceof Error ? err.message : 'Unable to update Press-Box Crew room.',
+        });
+      }
+      return;
+    }
+  }
+
+  // V6.0 Major #2: Multi-Season Athlete Career & Recruiting Portfolio Vault (?athlete=XXXXXX)
+  if (pathname === '/api/athlete-vault') {
+    pruneV6Stores();
+    if (method === 'GET') {
+      const code = String(parsedUrl.searchParams.get('code') || '')
+        .trim()
+        .toUpperCase();
+      if (!/^[A-Z0-9]{4,12}$/.test(code)) {
+        sendJson(res, 400, { error: 'Valid 4-12 character athlete profile code required.' });
+        return;
+      }
+      const entry = athleteVaultProfiles.get(code);
+      if (!entry) {
+        sendJson(res, 404, { error: 'Athlete Career Vault code not found or expired.' });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        code,
+        updatedAt: entry.updatedAt,
+        shareUrl: `https://sideline-family.cloud.run/?athlete=${code}`,
+        profile: entry.profile,
+      });
+      return;
+    }
+
+    if (method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 65536);
+        const code = String(body.code || '')
+          .trim()
+          .toUpperCase();
+        const writeToken = String(body.writeToken || '').trim();
+        if (!/^[A-Z0-9]{4,12}$/.test(code) || writeToken.length < 8) {
+          sendJson(res, 400, { error: 'Valid code and writeToken required.' });
+          return;
+        }
+        const existing = athleteVaultProfiles.get(code);
+        if (existing && existing.writeToken !== writeToken) {
+          sendJson(res, 403, { error: 'Athlete code belongs to another family vault.' });
+          return;
+        }
+        const raw = typeof body.profile === 'string' ? JSON.parse(body.profile) : body.profile;
+        if (!raw || typeof raw !== 'object' || !String(raw.name || '').trim()) {
+          sendJson(res, 400, { error: 'Valid athlete profile object with name required.' });
+          return;
+        }
+        const profile = {
+          name: String(raw.name || '').trim().slice(0, 56),
+          jersey: String(raw.jersey || '').trim().slice(0, 8),
+          position: String(raw.position || 'ATH').trim().slice(0, 24),
+          gradYear: String(raw.gradYear || '').trim().slice(0, 12),
+          schoolOrClub: String(raw.schoolOrClub || '').trim().slice(0, 64),
+          heightWeight: String(raw.heightWeight || '').trim().slice(0, 32),
+          gpaOrAcademic: String(raw.gpaOrAcademic || '').trim().slice(0, 32),
+          highlightUrl: String(raw.highlightUrl || '').trim().slice(0, 220),
+          combineBest40: String(raw.combineBest40 || '').trim().slice(0, 20),
+          gamesLogged: Math.max(0, Math.trunc(Number(raw.gamesLogged || 0))),
+          careerTouchdowns: Math.max(0, Math.trunc(Number(raw.careerTouchdowns || 0))),
+          careerPoints: Math.max(0, Math.trunc(Number(raw.careerPoints || 0))),
+          careerPlaysInvolved: Math.max(0, Math.trunc(Number(raw.careerPlaysInvolved || 0))),
+          seasons: Array.isArray(raw.seasons)
+            ? raw.seasons.slice(0, 10).map((s) => ({
+                label: String(s?.label || '').slice(0, 36),
+                games: Math.max(0, Math.trunc(Number(s?.games || 0))),
+                tds: Math.max(0, Math.trunc(Number(s?.tds || 0))),
+                pts: Math.max(0, Math.trunc(Number(s?.pts || 0))),
+              }))
+            : [],
+          bioNote: String(raw.bioNote || '').trim().slice(0, 280),
+        };
+        const updatedAt = Date.now();
+        athleteVaultProfiles.set(code, { writeToken, updatedAt, profile });
+        sendJson(res, 200, {
+          ok: true,
+          code,
+          updatedAt,
+          shareUrl: `https://sideline-family.cloud.run/?athlete=${code}`,
+          profile,
+        });
+      } catch (err) {
+        sendJson(res, 400, {
+          error: err instanceof Error ? err.message : 'Unable to publish Athlete Career Vault.',
+        });
+      }
+      return;
+    }
+  }
+
+  // V6.0 Major #5: Club / League Commissioner Portal (?league_hub=XXXXXX)
+  if (pathname === '/api/league-commissioner') {
+    pruneV6Stores();
+    if (method === 'GET') {
+      const code = String(parsedUrl.searchParams.get('code') || '')
+        .trim()
+        .toUpperCase();
+      if (!/^[A-Z0-9]{4,12}$/.test(code)) {
+        sendJson(res, 400, { error: 'Valid 4-12 character League Portal code required.' });
+        return;
+      }
+      const hub = leagueCommissionerHubs.get(code);
+      if (!hub) {
+        sendJson(res, 200, {
+          ok: true,
+          code,
+          exists: false,
+          leagueName: '',
+          divisionLabel: '',
+          seasonYear: '2026-2027',
+          games: [],
+          standings: [],
+          topPerformers: [],
+        });
+        return;
+      }
+      const computed = computeLeaguePortalStandings(hub.games);
+      sendJson(res, 200, {
+        ok: true,
+        code,
+        exists: true,
+        updatedAt: hub.updatedAt,
+        shareUrl: `https://sideline-family.cloud.run/?league_hub=${code}`,
+        leagueName: hub.leagueName,
+        divisionLabel: hub.divisionLabel,
+        seasonYear: hub.seasonYear,
+        games: hub.games.slice(-120),
+        standings: computed.standings,
+        topPerformers: computed.topPerformers,
+      });
+      return;
+    }
+
+    if (method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 65536);
+        const code = String(body.code || '')
+          .trim()
+          .toUpperCase();
+        if (!/^[A-Z0-9]{4,12}$/.test(code)) {
+          sendJson(res, 400, { error: 'Valid 4-12 character League code required.' });
+          return;
+        }
+        const action = String(body.action || 'submit_game').trim();
+        let hub = leagueCommissionerHubs.get(code);
+
+        if (action === 'configure') {
+          const token = String(body.commissionerToken || '').trim();
+          if (token.length < 8) {
+            sendJson(res, 400, { error: 'Valid commissionerToken required.' });
+            return;
+          }
+          if (hub && hub.commissionerToken !== token) {
+            sendJson(res, 403, { error: 'League code belongs to another Commissioner.' });
+            return;
+          }
+          hub = {
+            commissionerToken: token,
+            updatedAt: Date.now(),
+            leagueName: String(body.leagueName || hub?.leagueName || 'Youth Football League')
+              .trim()
+              .slice(0, 72),
+            divisionLabel: String(body.divisionLabel || hub?.divisionLabel || '')
+              .trim()
+              .slice(0, 48),
+            seasonYear: String(body.seasonYear || hub?.seasonYear || '2026-2027')
+              .trim()
+              .slice(0, 16),
+            games: hub ? hub.games : [],
+          };
+          leagueCommissionerHubs.set(code, hub);
+        } else if (action === 'clear') {
+          const token = String(body.commissionerToken || '').trim();
+          if (!hub || hub.commissionerToken !== token) {
+            sendJson(res, 403, { error: 'Commissioner authorization required to clear results.' });
+            return;
+          }
+          hub.games = [];
+          hub.updatedAt = Date.now();
+        } else if (action === 'submit_game') {
+          if (!hub) {
+            hub = {
+              commissionerToken: String(body.commissionerToken || `cm_${Date.now()}`).slice(0, 36),
+              updatedAt: Date.now(),
+              leagueName: String(body.leagueName || 'Community Football League').trim().slice(0, 72),
+              divisionLabel: String(body.divisionLabel || '').trim().slice(0, 48),
+              seasonYear: '2026-2027',
+              games: [],
+            };
+            leagueCommissionerHubs.set(code, hub);
+          }
+          const g = body.game || {};
+          const awayName = String(g.awayName || '').trim().slice(0, 44);
+          const homeName = String(g.homeName || '').trim().slice(0, 44);
+          if (!awayName || !homeName) {
+            sendJson(res, 400, { error: 'Both awayName and homeName required.' });
+            return;
+          }
+          const gameId = String(g.id || `lg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`).slice(0, 40);
+          const existingIdx = hub.games.findIndex((x) => x.id === gameId);
+          const record = {
+            id: gameId,
+            awayName,
+            homeName,
+            awayScore: Math.max(0, Math.min(200, Math.trunc(Number(g.awayScore || 0)))),
+            homeScore: Math.max(0, Math.min(200, Math.trunc(Number(g.homeScore || 0)))),
+            division: String(g.division || hub.divisionLabel || '').slice(0, 40),
+            mvpPlayer: String(g.mvpPlayer || '').trim().slice(0, 44),
+            mvpTeam: String(g.mvpTeam || '').trim().slice(0, 44),
+            submittedBy: String(g.submittedBy || 'Scorekeeper').trim().slice(0, 28),
+            playedAt: String(g.playedAt || new Date().toISOString().slice(0, 10)).slice(0, 24),
+          };
+          if (existingIdx >= 0) hub.games[existingIdx] = record;
+          else hub.games.push(record);
+          if (hub.games.length > 240) hub.games = hub.games.slice(-240);
+          hub.updatedAt = Date.now();
+        }
+
+        const computed = computeLeaguePortalStandings(hub?.games || []);
+        sendJson(res, 200, {
+          ok: true,
+          code,
+          exists: Boolean(hub),
+          updatedAt: hub?.updatedAt || Date.now(),
+          shareUrl: `https://sideline-family.cloud.run/?league_hub=${code}`,
+          leagueName: hub?.leagueName || '',
+          divisionLabel: hub?.divisionLabel || '',
+          seasonYear: hub?.seasonYear || '2026-2027',
+          games: (hub?.games || []).slice(-120),
+          standings: computed.standings,
+          topPerformers: computed.topPerformers,
+        });
+      } catch (err) {
+        sendJson(res, 400, {
+          error: err instanceof Error ? err.message : 'Unable to update League Commissioner Portal.',
+        });
+      }
+      return;
+    }
+  }
+
+  // V6.0 Major #4: Dual-Wrist Pixel Watch 4 & Phone Referee Officiating Crew Sync (/api/ref-crew-sync)
+  if (pathname === '/api/ref-crew-sync') {
+    pruneV6Stores();
+    if (method === 'GET') {
+      const pin = String(parsedUrl.searchParams.get('pin') || '')
+        .replace(/[^0-9]/g, '')
+        .trim();
+      if (!/^[0-9]{6}$/.test(pin)) {
+        sendJson(res, 400, { error: 'Valid 6-digit numeric Ref Crew PIN required.' });
+        return;
+      }
+      const room = refCrewRooms.get(pin);
+      if (!room) {
+        sendJson(res, 200, {
+          ok: true,
+          pin,
+          seq: 0,
+          officials: [],
+          state: null,
+          signal: null,
+        });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        pin,
+        seq: room.seq,
+        updatedAt: room.updatedAt,
+        officials: [...room.officials.values()],
+        state: room.state,
+        signal: room.signal,
+      });
+      return;
+    }
+
+    if (method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 16384);
+        const pin = String(body.pin || '')
+          .replace(/[^0-9]/g, '')
+          .trim();
+        if (!/^[0-9]{6}$/.test(pin)) {
+          sendJson(res, 400, { error: 'Valid 6-digit numeric Ref Crew PIN required.' });
+          return;
+        }
+        const role = String(body.role || 'Head Referee').trim().slice(0, 28);
+        const device = String(body.device || 'Pixel Watch 4').trim().slice(0, 24);
+        let room = refCrewRooms.get(pin);
+        if (!room) {
+          room = { seq: 0, updatedAt: Date.now(), officials: new Map(), state: null, signal: null };
+          refCrewRooms.set(pin, room);
+        }
+        room.officials.set(`${role}::${device}`, { role, device, seenAt: Date.now() });
+        if (body.state && typeof body.state === 'object') {
+          const s = body.state;
+          room.state = {
+            period: clampIntServer(s.period, 1, 9, 1),
+            clockSeconds: clampIntServer(s.clockSeconds, 0, 3600, 720),
+            clockRunning: Boolean(s.clockRunning),
+            playClockSeconds: clampIntServer(s.playClockSeconds, 0, 60, 40),
+            playClockRunning: Boolean(s.playClockRunning),
+            down: clampIntServer(s.down, 1, 4, 1),
+            yardsToGo: clampIntServer(s.yardsToGo, 1, 99, 10),
+            ballOn: clampIntServer(s.ballOn, 1, 99, 25),
+            awayScore: clampIntServer(s.awayScore, 0, 250, 0),
+            homeScore: clampIntServer(s.homeScore, 0, 250, 0),
+            updatedBy: role,
+          };
+          room.seq += 1;
+        }
+        const sigType = String(body.signalType || '').trim();
+        if (['whistle', 'flag', 'ready', 'two_min'].includes(sigType)) {
+          room.signal = {
+            seq: (room.signal?.seq || 0) + 1,
+            type: sigType,
+            sender: role,
+            note: String(body.signalNote || '').trim().slice(0, 64),
+            at: Date.now(),
+          };
+          room.seq += 1;
+        }
+        room.updatedAt = Date.now();
+        sendJson(res, 200, {
+          ok: true,
+          pin,
+          seq: room.seq,
+          updatedAt: room.updatedAt,
+          officials: [...room.officials.values()],
+          state: room.state,
+          signal: room.signal,
+        });
+      } catch (err) {
+        sendJson(res, 400, {
+          error: err instanceof Error ? err.message : 'Unable to update Ref Crew Sync.',
         });
       }
       return;

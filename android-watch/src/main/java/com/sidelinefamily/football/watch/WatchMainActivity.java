@@ -435,6 +435,9 @@ public final class WatchMainActivity extends Activity {
             clockHandler.postDelayed(remotePollTick, 1200L);
         }
         clockHandler.postDelayed(watchLiveAlertTick, 4500L);
+        if (isWatchRefCrewEnabled()) {
+            clockHandler.postDelayed(watchRefCrewPollTick, 2500L);
+        }
 
         // Silent background OTA check on Watch launch so new releases light up automatically
         store.checkLatestWatchReleaseAsync(
@@ -1360,6 +1363,20 @@ public final class WatchMainActivity extends Activity {
                         showWatchKneelAndTwoMinDialog();
                     }
                 }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "V6 Gameday Quick-Tile Card",
+                0xCC1B281E,
+                0xFF50E39A,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchGamedayQuickTileDialog();
+                    }
+                }));
 
         return wrapInCircularScroll(col);
     }
@@ -1422,6 +1439,37 @@ public final class WatchMainActivity extends Activity {
                     @Override
                     public void onClick(View v) {
                         showCircularPinPadDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        boolean refOn = isWatchRefCrewEnabled();
+        col.addView(makeWatchPill(
+                refOn
+                        ? ("Ref Crew Wrist Sync ON (" + getWatchRefCrewPin() + ")")
+                        : "Dual-Wrist Referee Crew Sync",
+                refOn ? 0xFF1E563B : 0xCC1A283A,
+                refOn ? 0xFF50E39A : GOLD_BG,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchRefereeCrewSyncDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "V6 Gameday Quick-Tile Card",
+                0xCC182636,
+                0xFF38BDF8,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchGamedayQuickTileDialog();
                     }
                 }));
         col.addView(spaceV(5));
@@ -3644,5 +3692,629 @@ public final class WatchMainActivity extends Activity {
 
     private int dp(float val) {
         return UiTheme.dp(this, val);
+    }
+
+    // =========================================================================
+    // V6.0 GLANCEABLE GAMEDAY TILE CARD & DUAL-WRIST REFEREE CREW SYNC
+    // =========================================================================
+    private static final String WATCH_V6_PREFS = "sideline_watch_v6_crew";
+    private static final String KEY_W_REF_PIN = "watch_ref_crew_pin";
+    private static final String KEY_W_REF_ON = "watch_ref_crew_enabled";
+    private static final String KEY_W_REF_ROLE = "watch_ref_crew_role";
+    private static final String WATCH_REF_API =
+            "https://sideline-family.cloud.run/api/ref-crew-sync";
+    private int lastWatchRefSignalSeq = -1;
+    private String lastWatchRefBanner = "Crew Idle";
+
+    private boolean isWatchRefCrewEnabled() {
+        return getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE)
+                .getBoolean(KEY_W_REF_ON, false);
+    }
+
+    private String getWatchRefCrewPin() {
+        SharedPreferences sp = getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE);
+        String p = sp.getString(KEY_W_REF_PIN, "");
+        if (p == null || p.length() != 6) {
+            p = String.format(Locale.US, "%06d", 100000 + new java.util.Random().nextInt(900000));
+            sp.edit().putString(KEY_W_REF_PIN, p).apply();
+        }
+        return p;
+    }
+
+    private String getWatchRefCrewRole() {
+        return getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE)
+                .getString(KEY_W_REF_ROLE, "Head Ref");
+    }
+
+    private final Runnable watchRefCrewPollTick =
+            new Runnable() {
+                @Override
+                public void run() {
+                    if (isFinishing() || !isWatchRefCrewEnabled()) return;
+                    final String pin = getWatchRefCrewPin();
+                    new Thread(
+                                    new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            try {
+                                                java.net.HttpURLConnection conn =
+                                                        (java.net.HttpURLConnection)
+                                                                new java.net.URL(
+                                                                                WATCH_REF_API
+                                                                                        + "?pin="
+                                                                                        + pin)
+                                                                        .openConnection();
+                                                conn.setConnectTimeout(5000);
+                                                conn.setReadTimeout(5500);
+                                                conn.setRequestMethod("GET");
+                                                int code = conn.getResponseCode();
+                                                if (code >= 200 && code < 300) {
+                                                    java.io.BufferedReader br =
+                                                            new java.io.BufferedReader(
+                                                                    new java.io.InputStreamReader(
+                                                                            conn.getInputStream(),
+                                                                            java.nio.charset
+                                                                                    .StandardCharsets
+                                                                                    .UTF_8));
+                                                    StringBuilder sb = new StringBuilder();
+                                                    String line;
+                                                    while ((line = br.readLine()) != null) {
+                                                        sb.append(line);
+                                                    }
+                                                    br.close();
+                                                    JSONObject root =
+                                                            new JSONObject(sb.toString());
+                                                    final JSONObject room =
+                                                            root.optJSONObject("room");
+                                                    if (room != null) {
+                                                        clockHandler.post(
+                                                                new Runnable() {
+                                                                    @Override
+                                                                    public void run() {
+                                                                        applyIncomingWatchRefRoom(
+                                                                                room);
+                                                                    }
+                                                                });
+                                                    }
+                                                }
+                                            } catch (Exception ignored) {
+                                            }
+                                        }
+                                    },
+                                    "watch4-ref-crew-poll")
+                            .start();
+                    clockHandler.postDelayed(this, 4000L);
+                }
+            };
+
+    private void applyIncomingWatchRefRoom(JSONObject room) {
+        int seq = room.optInt("signalSeq", 0);
+        String sig = room.optString("lastSignal", "");
+        String by = room.optString("lastSignalBy", "Crew");
+        if (lastWatchRefSignalSeq >= 0 && seq > lastWatchRefSignalSeq && !sig.isEmpty()) {
+            if (sig.contains("2:00")) {
+                haptics.twoMinuteWarningAlert();
+            } else if (sig.contains("FLAG")) {
+                haptics.expiredHorn();
+            } else {
+                haptics.refereeWhistle();
+            }
+            lastWatchRefBanner = sig + " (" + by + ")";
+            toast("🚨 " + lastWatchRefBanner);
+        }
+        lastWatchRefSignalSeq = seq;
+    }
+
+    private void pushWatchRefCrewSignalAsync(final String signal, final int playClockSec) {
+        final String pin = getWatchRefCrewPin();
+        final String role = getWatchRefCrewRole();
+        new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    JSONObject body = new JSONObject();
+                                    body.put("pin", pin);
+                                    body.put("officialRole", role + " (Watch 4)");
+                                    body.put("awayName", game.awayName);
+                                    body.put("homeName", game.homeName);
+                                    body.put("awayScore", game.awayScore);
+                                    body.put("homeScore", game.homeScore);
+                                    body.put("period", game.period);
+                                    body.put("clockSeconds", game.clockSeconds);
+                                    if (playClockSec > 0) {
+                                        body.put("playClockSeconds", playClockSec);
+                                    }
+                                    body.put("down", game.down);
+                                    body.put("yardsToGo", game.yardsToGo);
+                                    body.put("ballOn", game.ballOn);
+                                    body.put("possession", game.possession);
+                                    if (signal != null && !signal.isEmpty()) {
+                                        body.put("signal", signal);
+                                    }
+
+                                    java.net.HttpURLConnection conn =
+                                            (java.net.HttpURLConnection)
+                                                    new java.net.URL(WATCH_REF_API)
+                                                            .openConnection();
+                                    conn.setConnectTimeout(5500);
+                                    conn.setReadTimeout(6000);
+                                    conn.setRequestMethod("POST");
+                                    conn.setDoOutput(true);
+                                    conn.setRequestProperty(
+                                            "Content-Type", "application/json; charset=UTF-8");
+                                    byte[] payload =
+                                            body.toString()
+                                                    .getBytes(
+                                                            java.nio.charset.StandardCharsets
+                                                                    .UTF_8);
+                                    java.io.OutputStream os = conn.getOutputStream();
+                                    os.write(payload);
+                                    os.flush();
+                                    os.close();
+                                    final int code = conn.getResponseCode();
+                                    clockHandler.post(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    if (code >= 200 && code < 300) {
+                                                        toast(
+                                                                signal != null && !signal.isEmpty()
+                                                                        ? ("Sent: " + signal)
+                                                                        : ("Crew PIN "
+                                                                                + pin
+                                                                                + " synced"));
+                                                    } else {
+                                                        toast("Offline — check Watch Wi-Fi/LTE");
+                                                    }
+                                                }
+                                            });
+                                } catch (Exception e) {
+                                    clockHandler.post(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    toast("Crew offline — retry on Wi-Fi/LTE");
+                                                }
+                                            });
+                                }
+                            }
+                        },
+                        "watch4-ref-crew-push")
+                .start();
+    }
+
+    private void showWatchGamedayQuickTileDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        LinearLayout col = makeCircularScrollColumn();
+
+        col.addView(
+                makeWatchPill(
+                        "‹ Close Quick-Tile",
+                        0xCC1E2730,
+                        Color.WHITE,
+                        10f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                            }
+                        }));
+        col.addView(spaceV(4));
+
+        TextView hdr = makeWatchText("GAMEDAY GLANCE TILE", 10.5f, GOLD_BG, true);
+        hdr.setGravity(Gravity.CENTER);
+        col.addView(hdr);
+        col.addView(spaceV(3));
+
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER_HORIZONTAL);
+        tile.setPadding(dp(10), dp(8), dp(10), dp(8));
+        tile.setBackground(UiTheme.roundedShape(this, 0xE6101822, 15f, GOLD_BG, 1.3f));
+
+        TextView scoreTv =
+                makeWatchText(
+                        game.awayName.toUpperCase(Locale.US)
+                                + " "
+                                + game.awayScore
+                                + "  —  "
+                                + game.homeScore
+                                + " "
+                                + game.homeName.toUpperCase(Locale.US),
+                        12.5f,
+                        Color.WHITE,
+                        true);
+        ProStudioUi.applyTabularDisplay(scoreTv, 0.02f);
+        scoreTv.setGravity(Gravity.CENTER);
+        tile.addView(scoreTv);
+
+        String dd =
+                game.getPeriodShortLabel(game.period)
+                        + " "
+                        + GameState.formatClock(game.clockSeconds)
+                        + "  •  "
+                        + game.down
+                        + (game.down == 1
+                                ? "st"
+                                : game.down == 2 ? "nd" : game.down == 3 ? "rd" : "th")
+                        + " & "
+                        + game.yardsToGo;
+        TextView sitTv = makeWatchText(dd, 10.5f, 0xFF50E39A, true);
+        sitTv.setGravity(Gravity.CENTER);
+        tile.addView(sitTv);
+
+        String h2Team =
+                "away".equals(game.getSecondHalfReceiver()) ? game.awayName : game.homeName;
+        TextView metaTv =
+                makeWatchText(
+                        "TOs: "
+                                + game.awayTimeouts
+                                + "-"
+                                + game.homeTimeouts
+                                + "  •  2H Ball: "
+                                + h2Team,
+                        9.5f,
+                        0xFFB8C7D9,
+                        false);
+        metaTv.setGravity(Gravity.CENTER);
+        tile.addView(metaTv);
+        col.addView(tile);
+        col.addView(spaceV(5));
+
+        col.addView(
+                makeWatchPill(
+                        "Dual-Wrist Ref Crew Sync",
+                        GOLD_BG,
+                        GOLD_FG,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchRefereeCrewSyncDialog();
+                            }
+                        }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
+                        "4th-Down Coach Call",
+                        0xCC182636,
+                        0xFF38BDF8,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchFourthDownCoachDialog();
+                            }
+                        }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
+                        "Kneel & 2-Min Math",
+                        0xCC182622,
+                        0xFF50E39A,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchKneelAndTwoMinDialog();
+                            }
+                        }));
+
+        ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    private void showWatchRefereeCrewSyncDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+
+        final Runnable rebuild =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                                renderCurrentFace();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        final String pin = getWatchRefCrewPin();
+                        final boolean on = isWatchRefCrewEnabled();
+                        final String role = getWatchRefCrewRole();
+
+                        TextView tvPin =
+                                makeWatchText("REF CREW PIN: " + pin, 12f, GOLD_BG, true);
+                        ProStudioUi.applyTabularDisplay(tvPin, 0.03f);
+                        tvPin.setGravity(Gravity.CENTER);
+                        col.addView(tvPin);
+
+                        TextView tvRole =
+                                makeWatchText(
+                                        "Role: " + role + " • " + lastWatchRefBanner,
+                                        9.5f,
+                                        0xFFB8C7D9,
+                                        false);
+                        tvRole.setGravity(Gravity.CENTER);
+                        col.addView(tvRole);
+                        col.addView(spaceV(4));
+
+                        final Runnable self = this;
+                        col.addView(
+                                makeWatchPill(
+                                        on ? "Crew Live Poll: ON" : "Enable Crew Live Poll",
+                                        on ? 0xFF1F6E43 : GOLD_BG,
+                                        on ? Color.WHITE : GOLD_FG,
+                                        10.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                boolean next = !isWatchRefCrewEnabled();
+                                                getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE)
+                                                        .edit()
+                                                        .putBoolean(KEY_W_REF_ON, next)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                clockHandler.removeCallbacks(watchRefCrewPollTick);
+                                                if (next) {
+                                                    pushWatchRefCrewSignalAsync("", 40);
+                                                    clockHandler.postDelayed(
+                                                            watchRefCrewPollTick, 1200L);
+                                                }
+                                                self.run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Enter 6-Digit Crew PIN",
+                                        0xCC1B2838,
+                                        0xFF38BDF8,
+                                        10.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                showWatchRefCrewPinPad(self);
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        final String[] roles = {"Head Ref", "Back Judge", "Line Judge", "Umpire"};
+                        col.addView(
+                                makeWatchPill(
+                                        "Cycle Official Role (" + role + ")",
+                                        0xCC18222E,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                int nextIdx = 0;
+                                                for (int i = 0; i < roles.length; i++) {
+                                                    if (roles[i].equals(role)) {
+                                                        nextIdx = (i + 1) % roles.length;
+                                                        break;
+                                                    }
+                                                }
+                                                getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE)
+                                                        .edit()
+                                                        .putString(KEY_W_REF_ROLE, roles[nextIdx])
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                self.run();
+                                            }
+                                        }));
+                        col.addView(spaceV(5));
+
+                        // Instant Wrist Crew Haptic Signal Buttons
+                        col.addView(
+                                makeWatchPill(
+                                        "🚨 BUZZ CREW: FLAG THROWN",
+                                        0xFFD93848,
+                                        Color.WHITE,
+                                        10.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                haptics.expiredHorn();
+                                                pushWatchRefCrewSignalAsync("FLAG THROWN", 0);
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "DEAD-BALL WHISTLE",
+                                        0xCC1F2D3D,
+                                        GOLD_BG,
+                                        10.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                haptics.refereeWhistle();
+                                                pushWatchRefCrewSignalAsync(
+                                                        "DEAD-BALL WHISTLE", 0);
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout pcRow = new LinearLayout(WatchMainActivity.this);
+                        pcRow.setOrientation(LinearLayout.HORIZONTAL);
+                        TextView b40 =
+                                makeWatchPill(
+                                        "40s Ready",
+                                        0xCC162B22,
+                                        0xFF50E39A,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                haptics.buttonClick();
+                                                pushWatchRefCrewSignalAsync("40S PLAY CLOCK", 40);
+                                            }
+                                        });
+                        b40.setLayoutParams(
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        TextView b25 =
+                                makeWatchPill(
+                                        "25s Ready",
+                                        0xCC182636,
+                                        0xFF38BDF8,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                haptics.buttonClick();
+                                                pushWatchRefCrewSignalAsync("25S READY", 25);
+                                            }
+                                        });
+                        b25.setLayoutParams(
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        pcRow.addView(b40);
+                        pcRow.addView(spaceH(4));
+                        pcRow.addView(b25);
+                        col.addView(pcRow);
+                    }
+                };
+        rebuild.run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    private void showWatchRefCrewPinPad(final Runnable onSaved) {
+        final Dialog padDlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        LinearLayout col = makeCircularScrollColumn();
+        final StringBuilder buf = new StringBuilder();
+        final TextView tvDigits = makeWatchText("_ _ _ _ _ _", 15f, GOLD_BG, true);
+        tvDigits.setGravity(Gravity.CENTER);
+        col.addView(makeWatchText("ENTER 6-DIGIT REF PIN", 10f, 0xFFB8C7D9, true));
+        col.addView(spaceV(3));
+        col.addView(tvDigits);
+        col.addView(spaceV(4));
+
+        for (int r = 0; r < 3; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 1; c <= 3; c++) {
+                final String d = String.valueOf(r * 3 + c);
+                TextView btn =
+                        makeWatchPill(
+                                d,
+                                0xCC1A2430,
+                                Color.WHITE,
+                                12f,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        if (buf.length() < 6) {
+                                            buf.append(d);
+                                            haptics.buttonClick();
+                                            tvDigits.setText(buf.toString());
+                                        }
+                                    }
+                                });
+                btn.setLayoutParams(
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                row.addView(btn);
+                if (c < 3) row.addView(spaceH(3));
+            }
+            col.addView(row);
+            col.addView(spaceV(3));
+        }
+
+        LinearLayout bot = new LinearLayout(this);
+        bot.setOrientation(LinearLayout.HORIZONTAL);
+        TextView clr =
+                makeWatchPill(
+                        "CLR",
+                        0xCC2A1A20,
+                        0xFFFF5C6C,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                buf.setLength(0);
+                                tvDigits.setText("_ _ _ _ _ _");
+                            }
+                        });
+        clr.setLayoutParams(
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView zero =
+                makeWatchPill(
+                        "0",
+                        0xCC1A2430,
+                        Color.WHITE,
+                        12f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (buf.length() < 6) {
+                                    buf.append("0");
+                                    haptics.buttonClick();
+                                    tvDigits.setText(buf.toString());
+                                }
+                            }
+                        });
+        zero.setLayoutParams(
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView ok =
+                makeWatchPill(
+                        "LINK",
+                        GOLD_BG,
+                        GOLD_FG,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (buf.length() == 6) {
+                                    getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE)
+                                            .edit()
+                                            .putString(KEY_W_REF_PIN, buf.toString())
+                                            .putBoolean(KEY_W_REF_ON, true)
+                                            .apply();
+                                    clockHandler.removeCallbacks(watchRefCrewPollTick);
+                                    clockHandler.postDelayed(watchRefCrewPollTick, 800L);
+                                    padDlg.dismiss();
+                                    if (onSaved != null) onSaved.run();
+                                } else {
+                                    toast("Enter 6 digits");
+                                }
+                            }
+                        });
+        ok.setLayoutParams(
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bot.addView(clr);
+        bot.addView(spaceH(3));
+        bot.addView(zero);
+        bot.addView(spaceH(3));
+        bot.addView(ok);
+        col.addView(bot);
+
+        ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+        padDlg.setContentView(sv);
+        padDlg.show();
     }
 }

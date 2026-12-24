@@ -1,13 +1,13 @@
 {
   "name": "sideline-family-football",
-  "version": "5.0.0",
-  "description": "Sideline Family V5.0 Major Release — Photographic Pro-Sports American Football Broadcast Scorekeeper, 19-Division Rulebook & 2-Min/Kneel Engine, Film Room & Telestrator, Special Teams Lab, Defensive Coverage Hot-Read Board, Multi-Parent Press-Box Stat Crew, Laminated Coordinator Call Sheet & Watch 4 Standalone Suite",
+  "version": "6.0.0",
+  "description": "Sideline Family V6.0 Next-Gen Major Release — Role-Adaptive Persona Workspaces (Family, Coach, Referee), Multi-Season Athlete Career Vault, Burned-In Scorebug Video Camera Studio, Dual-Wrist Watch 4 Referee Crew Sync, League Commissioner Portal, Halftime Self-Scout, Signal Flash Board, Tale of the Tape, CDC & Heat Safety, Ride-Home Lineman Slips & Dead-Zone Offline Sync Queue",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/wave6Suite.js && node --check src/wave7LiveHub.js && node --check src/wave8ProEcosystem.js && node --check src/wave9UtilitySuite.js && node --check src/wave10Season2027Suite.js && node --check src/dreambeansBridge.js && node --check src/wave12FlagshipSuite.js && node --check src/wave13V5MajorSuite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
+    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/wave6Suite.js && node --check src/wave7LiveHub.js && node --check src/wave8ProEcosystem.js && node --check src/wave9UtilitySuite.js && node --check src/wave10Season2027Suite.js && node --check src/dreambeansBridge.js && node --check src/wave12FlagshipSuite.js && node --check src/wave13V5MajorSuite.js && node --check src/wave14V6MajorSuite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
     "start": "node server.js",
     "dev": "node server.js"
   }

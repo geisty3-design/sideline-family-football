@@ -179,6 +179,7 @@
       </div>
     </section>
     <div id="level-pills" class="level-pills is-collapsed" role="tablist" aria-label="Football levels from BAYFL Youth Flag to NFL"></div>
+    <div id="v6-persona-dock-host" aria-label="V6 Role-Adaptive Workspace Mode"></div>
 
     <!-- VIEW 1: LIVE SCOREBOARD & FIELD -->
     <section id="view-scoreboard" class="view-panel">
@@ -1056,14 +1057,14 @@
     <div class="modal-card modal-wide">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <h2 id="modal-toolbox-title">Command Center V5.0</h2>
+        <h2 id="modal-toolbox-title">Command Center V6.0</h2>
         <button id="btn-close-toolbox" type="button" class="modal-close" aria-label="Close Command Center">✕</button>
       </div>
 
       <div class="photo-hero-card photo-hero-card--aerial" style="min-height:126px;">
         <div class="photo-hero-inner">
           <div>
-            <span class="photo-hero-kicker">SIDELINE STUDIO V5.0 • BROADCAST, FILM &amp; ANALYTICS</span>
+            <span class="photo-hero-kicker">SIDELINE STUDIO V6.0 • PERSONA WORKSPACES, FILM &amp; ANALYTICS</span>
             <h3 class="photo-hero-title">Gameday Operations</h3>
           </div>
           <div class="photo-hero-actions">
@@ -1073,11 +1074,11 @@
         </div>
       </div>
 
-      <!-- V5.0 Instant Command Center Search & Category Filter -->
+      <!-- V6.0 Instant Command Center Search & Category Filter -->
       <div style="display:flex;flex-direction:column;gap:8px;margin:10px 0 4px;">
-        <input id="inp-v5-toolbox-search" type="search" placeholder="Instant find any V5.0 tool (e.g. Kneel, Coverage, Call Sheet, Film, Press-Box, Spray, Car Audio)..." style="width:100%;padding:9px 12px;border-radius:10px;background:#09111a;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
+        <input id="inp-v5-toolbox-search" type="search" placeholder="Instant find any V6.0 tool (e.g. Halftime, Signal Flash, Athlete Vault, League Portal, Ref Sync, CDC Heat)..." style="width:100%;padding:9px 12px;border-radius:10px;background:#09111a;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="primary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="all">All V5.0 Tools</button>
+          <button type="button" class="primary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="all">All V6.0 Tools</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="broadcast">Broadcast &amp; Live Crew</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="analytics">Analytics &amp; Playbook</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="league">Coaching, Rules &amp; Season</button>
@@ -1410,6 +1411,76 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM12 12v5M8 21h8"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Bowls &amp; Playoffs</span><span class="pro-tile-meta">Live TV &amp; Pairings</span></span>
+          </button>
+
+          <button id="btn-toolbox-athlete-vault" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Athlete Vault</span><span class="pro-tile-meta">Multi-Season Recruiting</span></span>
+          </button>
+
+          <button id="btn-toolbox-video-scorebug" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5.5" width="14" height="13" rx="2.5"/><polygon points="16.5 10 21.5 7 21.5 17 16.5 14"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Live Scorebug Cam</span><span class="pro-tile-meta">Burned-In Video Clips</span></span>
+          </button>
+
+          <button id="btn-toolbox-ref-crew-sync" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><path d="M9 3h6M9 21h6"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">2-Watch Ref Sync</span><span class="pro-tile-meta">Dual-Wrist Officiating</span></span>
+          </button>
+
+          <button id="btn-toolbox-league-portal" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2l8 4v6c0 5-3.4 9-8 10-4.6-1-8-5-8-10V6l8-4z"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">League Portal</span><span class="pro-tile-meta">Commissioner Standings</span></span>
+          </button>
+
+          <button id="btn-toolbox-halftime-brief" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h18M12 3v18"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Halftime Self-Scout</span><span class="pro-tile-meta">1H Tendencies &amp; MPR</span></span>
+          </button>
+
+          <button id="btn-toolbox-signal-flash" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Signal Flash Cards</span><span class="pro-tile-meta">No-Huddle Code Board</span></span>
+          </button>
+
+          <button id="btn-toolbox-tale-tape" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6v12M16 6v12M4 12h16"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Tale of the Tape</span><span class="pro-tile-meta">Head-to-Head Compare</span></span>
+          </button>
+
+          <button id="btn-toolbox-cdc-heat" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v12"/><circle cx="12" cy="17" r="4"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">CDC &amp; Heat Safety</span><span class="pro-tile-meta">Concussion &amp; Hydration</span></span>
+          </button>
+
+          <button id="btn-toolbox-ride-home" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Ride-Home Slip</span><span class="pro-tile-meta">Athlete &amp; Lineman Card</span></span>
+          </button>
+
+          <button id="btn-toolbox-deadzone-queue" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9M8 17l4 4 4-4"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Dead-Zone Queue</span><span class="pro-tile-meta">Offline Auto-Replay</span></span>
           </button>
 
           <button id="btn-autopilot-toggle" type="button" class="pro-command-tile" aria-pressed="true">

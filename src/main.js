@@ -166,6 +166,21 @@ import {
   openSpecialTeamsLabModal,
   openTwoMinuteAndKneelCalculatorModal,
 } from './wave13V5MajorSuite.js';
+import {
+  checkIncomingV6ShareUrls,
+  initDeadZoneAutoFlush,
+  openAthleteCareerVaultModal,
+  openConcussionAndHeatAdvisorModal,
+  openDeadZoneQueueModal,
+  openHalftimeAdjustmentModal,
+  openLeagueCommissionerPortalModal,
+  openLiveVideoScorebugStudioModal,
+  openRefereeCrewSyncModal,
+  openRideHomePlayerSlipModal,
+  openSignalFlashEncoderModal,
+  openTaleOfTheTapeComparisonModal,
+  renderV6PersonaQuickDock,
+} from './wave14V6MajorSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -8986,6 +9001,89 @@ function initWave13V5MajorSuite() {
   }
 }
 
+function initWave14V6MajorSuite() {
+  const closeToolbox = () => $('modal-toolbox')?.classList.add('hidden');
+  const notify = (msg) => showAlert(msg);
+
+  initDeadZoneAutoFlush(notify);
+
+  const handlers = {
+    athlete_vault: () => {
+      closeToolbox();
+      openAthleteCareerVaultModal(game, savedGames, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    video_bug: () => {
+      closeToolbox();
+      openLiveVideoScorebugStudioModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    ref_sync: () => {
+      closeToolbox();
+      openRefereeCrewSyncModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    league_portal: () => {
+      closeToolbox();
+      openLeagueCommissionerPortalModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    halftime: () => {
+      closeToolbox();
+      openHalftimeAdjustmentModal(game, familyRoster, openOverachieverModal);
+    },
+    signal_flash: () => {
+      closeToolbox();
+      openSignalFlashEncoderModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    tale_tape: () => {
+      closeToolbox();
+      openTaleOfTheTapeComparisonModal(game, savedGames, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    concussion_heat: () => {
+      closeToolbox();
+      openConcussionAndHeatAdvisorModal(openOverachieverModal, { onNotify: notify });
+    },
+    ride_home: () => {
+      closeToolbox();
+      openRideHomePlayerSlipModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    deadzone: () => {
+      closeToolbox();
+      openDeadZoneQueueModal(openOverachieverModal, notify);
+    },
+    call_sheet: () => {
+      closeToolbox();
+      openCoordinatorCallSheetModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    fourth_bot: () => {
+      closeToolbox();
+      openDivisionFourthDownBotModal(game, openOverachieverModal);
+    },
+    casebook: () => {
+      closeToolbox();
+      openRefereeCasebookModal(game, openOverachieverModal);
+    },
+    two_min: () => {
+      closeToolbox();
+      openTwoMinuteAndKneelCalculatorModal(game, openOverachieverModal);
+    },
+  };
+
+  renderV6PersonaQuickDock(handlers);
+
+  $('btn-toolbox-athlete-vault')?.addEventListener('click', handlers.athlete_vault);
+  $('btn-toolbox-video-scorebug')?.addEventListener('click', handlers.video_bug);
+  $('btn-toolbox-ref-crew-sync')?.addEventListener('click', handlers.ref_sync);
+  $('btn-toolbox-league-portal')?.addEventListener('click', handlers.league_portal);
+  $('btn-toolbox-halftime-brief')?.addEventListener('click', handlers.halftime);
+  $('btn-toolbox-signal-flash')?.addEventListener('click', handlers.signal_flash);
+  $('btn-toolbox-tale-tape')?.addEventListener('click', handlers.tale_tape);
+  $('btn-toolbox-cdc-heat')?.addEventListener('click', handlers.concussion_heat);
+  $('btn-toolbox-ride-home')?.addEventListener('click', handlers.ride_home);
+  $('btn-toolbox-deadzone-queue')?.addEventListener('click', handlers.deadzone);
+
+  setTimeout(() => {
+    checkIncomingV6ShareUrls(openOverachieverModal, notify);
+  }, 420);
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
 initOverachieverSuite();
@@ -8999,6 +9097,7 @@ initWave10Season2027Suite();
 initDreambeansBridge();
 initWave12FlagshipSuite();
 initWave13V5MajorSuite();
+initWave14V6MajorSuite();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();
