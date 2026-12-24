@@ -569,7 +569,10 @@
           <div class="photo-hero-actions">
             <button id="btn-roster-open-film-room" type="button" class="photo-glass-btn photo-glass-btn--gold">Film Room</button>
             <button id="btn-roster-open-ngs-spray" type="button" class="photo-glass-btn photo-glass-btn--gold">2D Spray &amp; Gaps</button>
-            <button id="btn-roster-open-combine" type="button" class="photo-glass-btn photo-glass-btn--gold">40-Yd Combine</button>
+            <button id="btn-roster-open-coverage" type="button" class="photo-glass-btn photo-glass-btn--gold">Coverage Board</button>
+            <button id="btn-roster-open-callsheet" type="button" class="photo-glass-btn photo-glass-btn--gold">Call Sheet</button>
+            <button id="btn-roster-open-special-teams" type="button" class="photo-glass-btn">Special Teams Lab</button>
+            <button id="btn-roster-open-combine" type="button" class="photo-glass-btn">40-Yd Combine</button>
             <button id="btn-roster-open-progression" type="button" class="photo-glass-btn">2027 Offseason Log</button>
             <button id="btn-roster-open-practice" type="button" class="photo-glass-btn">Practice Horn</button>
             <button id="btn-roster-open-playbook" type="button" class="photo-glass-btn">Motion Playbook</button>
@@ -612,9 +615,10 @@
             <h2 class="photo-hero-title">Season Hub</h2>
           </div>
           <div class="photo-hero-actions">
+            <button id="btn-games-open-pressbox" type="button" class="photo-glass-btn photo-glass-btn--gold">Press-Box Stat Crew</button>
             <button id="btn-games-open-tourney" type="button" class="photo-glass-btn photo-glass-btn--gold">Tourney Director</button>
             <button id="btn-games-open-dreambeans" type="button" class="photo-glass-btn photo-glass-btn--gold">Google Dreambeans</button>
-            <button id="btn-games-open-rollover" type="button" class="photo-glass-btn photo-glass-btn--gold">2027 Rollover</button>
+            <button id="btn-games-open-rollover" type="button" class="photo-glass-btn">2027 Rollover</button>
             <button id="btn-games-open-volunteers" type="button" class="photo-glass-btn">Volunteer Crew</button>
             <button id="btn-games-export-csv" type="button" class="photo-glass-btn photo-glass-btn--gold">Export .CSV</button>
             <button id="btn-games-open-vault" type="button" class="photo-glass-btn">Backup Vault</button>
@@ -653,9 +657,10 @@
             <h2 class="photo-hero-title">Rulebook Atlas</h2>
           </div>
           <div class="photo-hero-actions">
+            <button id="btn-rules-open-2min" type="button" class="photo-glass-btn photo-glass-btn--gold">2-Min &amp; Kneel Math</button>
             <button id="btn-rules-open-casebook" type="button" class="photo-glass-btn photo-glass-btn--gold">What's the Ruling? Casebook</button>
             <button id="btn-rules-open-4thbot" type="button" class="photo-glass-btn">4th-Down Bot</button>
-            <button id="btn-rules-open-overrides" type="button" class="photo-glass-btn photo-glass-btn--gold">2027 Bylaws Override Editor</button>
+            <button id="btn-rules-open-overrides" type="button" class="photo-glass-btn">2027 Bylaws Override Editor</button>
           </div>
         </div>
       </div>
@@ -678,6 +683,7 @@
             <button type="button" class="photo-glass-btn" data-live-hub-sec="playoffs">Playoff Sim</button>
             <button type="button" class="photo-glass-btn" data-live-hub-sec="standings">Standings &amp; Top 25</button>
             <button type="button" class="photo-glass-btn" data-live-hub-sec="news">News Wire</button>
+            <button id="btn-live-open-bowls" type="button" class="photo-glass-btn photo-glass-btn--gold">Bowls &amp; Postseason</button>
             <button id="btn-live-open-car-audio" type="button" class="photo-glass-btn photo-glass-btn--gold" title="Hands-Free Drive Home Car Audio Mode">Car Audio</button>
             <button id="btn-live-hub-alerts" type="button" class="photo-glass-btn photo-glass-btn--gold" title="My Teams Live RedZone &amp; Score Alerts">Alerts: ON</button>
             <button id="btn-live-hub-refresh" type="button" class="photo-glass-btn" title="Refresh Live Feed">Refresh</button>
@@ -1050,20 +1056,31 @@
     <div class="modal-card modal-wide">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <h2 id="modal-toolbox-title">Command Center</h2>
+        <h2 id="modal-toolbox-title">Command Center V5.0</h2>
         <button id="btn-close-toolbox" type="button" class="modal-close" aria-label="Close Command Center">✕</button>
       </div>
 
       <div class="photo-hero-card photo-hero-card--aerial" style="min-height:126px;">
         <div class="photo-hero-inner">
           <div>
-            <span class="photo-hero-kicker">SIDELINE STUDIO • BROADCAST &amp; ANALYTICS</span>
+            <span class="photo-hero-kicker">SIDELINE STUDIO V5.0 • BROADCAST, FILM &amp; ANALYTICS</span>
             <h3 class="photo-hero-title">Gameday Operations</h3>
           </div>
           <div class="photo-hero-actions">
             <button id="btn-toolbox-motion-playbook" type="button" class="photo-glass-btn">Motion Playbook</button>
             <button id="btn-toolbox-jumbotron" type="button" class="photo-glass-btn photo-glass-btn--gold">Launch Jumbotron TV</button>
           </div>
+        </div>
+      </div>
+
+      <!-- V5.0 Instant Command Center Search & Category Filter -->
+      <div style="display:flex;flex-direction:column;gap:8px;margin:10px 0 4px;">
+        <input id="inp-v5-toolbox-search" type="search" placeholder="Instant find any V5.0 tool (e.g. Kneel, Coverage, Call Sheet, Film, Press-Box, Spray, Car Audio)..." style="width:100%;padding:9px 12px;border-radius:10px;background:#09111a;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="primary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="all">All V5.0 Tools</button>
+          <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="broadcast">Broadcast &amp; Live Crew</button>
+          <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="analytics">Analytics &amp; Playbook</button>
+          <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="league">Coaching, Rules &amp; Season</button>
         </div>
       </div>
 
@@ -1351,6 +1368,48 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 17h14v-5l-2-5H7l-2 5v5z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Car Audio Mode</span><span class="pro-tile-meta">Drive Home ★ My Teams</span></span>
+          </button>
+
+          <button id="btn-toolbox-2min-kneel" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">2-Min &amp; Kneel Math</span><span class="pro-tile-meta">Victory Clinch &amp; TOs</span></span>
+          </button>
+
+          <button id="btn-toolbox-special-teams" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v6M8 4h8"/><circle cx="12" cy="14" r="7"/><path d="M12 14l3-3"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Special Teams Lab</span><span class="pro-tile-meta">Hang-Time &amp; Coffin Map</span></span>
+          </button>
+
+          <button id="btn-toolbox-coverage-board" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l8 3v6c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3z"/><circle cx="12" cy="11" r="2.5"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Coverage Board</span><span class="pro-tile-meta">Shells &amp; QB Hot-Reads</span></span>
+          </button>
+
+          <button id="btn-toolbox-pressbox-crew" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M17 11h6"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Press-Box Crew</span><span class="pro-tile-meta">Split Offense + Tackles</span></span>
+          </button>
+
+          <button id="btn-toolbox-call-sheet" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Call Sheet &amp; Spotter</span><span class="pro-tile-meta">1-Page Print &amp; .PNG</span></span>
+          </button>
+
+          <button id="btn-toolbox-bowl-center" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM12 12v5M8 21h8"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Bowls &amp; Playoffs</span><span class="pro-tile-meta">Live TV &amp; Pairings</span></span>
           </button>
 
           <button id="btn-autopilot-toggle" type="button" class="pro-command-tile" aria-pressed="true">

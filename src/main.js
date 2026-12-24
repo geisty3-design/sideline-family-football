@@ -157,6 +157,15 @@ import {
   openRefereeCasebookModal,
   openTournamentDirectorModal,
 } from './wave12FlagshipSuite.js';
+import {
+  initV5CommandCenterFilter,
+  openCoordinatorCallSheetModal,
+  openDefensiveCoverageBoardModal,
+  openPostseasonBowlCenterModal,
+  openPressBoxStatCrewModal,
+  openSpecialTeamsLabModal,
+  openTwoMinuteAndKneelCalculatorModal,
+} from './wave13V5MajorSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -8907,6 +8916,76 @@ function initWave12FlagshipSuite() {
   }, 320);
 }
 
+function initWave13V5MajorSuite() {
+  initV5CommandCenterFilter();
+  const closeToolbox = () => $('modal-toolbox')?.classList.add('hidden');
+
+  const openTwoMin = () => {
+    closeToolbox();
+    openTwoMinuteAndKneelCalculatorModal(game, openOverachieverModal);
+  };
+  $('btn-rules-open-2min')?.addEventListener('click', openTwoMin);
+  $('btn-toolbox-2min-kneel')?.addEventListener('click', openTwoMin);
+
+  const openSpecialTeams = () => {
+    closeToolbox();
+    openSpecialTeamsLabModal(game, openOverachieverModal, {
+      onNotify: (msg) => showAlert(msg),
+    });
+  };
+  $('btn-roster-open-special-teams')?.addEventListener('click', openSpecialTeams);
+  $('btn-toolbox-special-teams')?.addEventListener('click', openSpecialTeams);
+
+  const openCoverage = () => {
+    closeToolbox();
+    openDefensiveCoverageBoardModal(game, openOverachieverModal, {
+      onNotify: (msg) => showAlert(msg),
+      onScoutUpdated: () => renderOpponentScoutBanner(),
+    });
+  };
+  $('btn-roster-open-coverage')?.addEventListener('click', openCoverage);
+  $('btn-toolbox-coverage-board')?.addEventListener('click', openCoverage);
+
+  const openPressBox = () => {
+    closeToolbox();
+    openPressBoxStatCrewModal(game, familyRoster, openOverachieverModal, {
+      onNotify: (msg) => showAlert(msg),
+    });
+  };
+  $('btn-games-open-pressbox')?.addEventListener('click', openPressBox);
+  $('btn-toolbox-pressbox-crew')?.addEventListener('click', openPressBox);
+
+  const openCallSheet = () => {
+    closeToolbox();
+    openCoordinatorCallSheetModal(game, familyRoster, openOverachieverModal, {
+      onNotify: (msg) => showAlert(msg),
+    });
+  };
+  $('btn-roster-open-callsheet')?.addEventListener('click', openCallSheet);
+  $('btn-toolbox-call-sheet')?.addEventListener('click', openCallSheet);
+
+  const openBowls = () => {
+    closeToolbox();
+    openPostseasonBowlCenterModal(openOverachieverModal);
+  };
+  $('btn-live-open-bowls')?.addEventListener('click', openBowls);
+  $('btn-toolbox-bowl-center')?.addEventListener('click', openBowls);
+
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const pbCode = (params.get('pressbox') || '').trim().toUpperCase();
+    if (/^[A-Z0-9]{4,10}$/.test(pbCode)) {
+      localStorage.setItem(
+        'sideline_v5_pressbox_cfg_v1',
+        JSON.stringify({ roomCode: pbCode, spotterName: 'Parent Spotter', role: 'defense', side: 'home' })
+      );
+      setTimeout(() => openPressBox(), 360);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
 initOverachieverSuite();
@@ -8919,6 +8998,7 @@ initWave9UtilitySuite();
 initWave10Season2027Suite();
 initDreambeansBridge();
 initWave12FlagshipSuite();
+initWave13V5MajorSuite();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();

@@ -1095,4 +1095,144 @@ public final class FootballRulesEngine {
                 avgNetPuntYds,
                 breakEven);
     }
+
+    // =========================================================================
+    // V5.0 Major (Wave 13): Shared 19-Division 2-Minute & Victory Kneel-Down Math
+    // Shared across Native Android 18 Pixel Phone AND Standalone Pixel Watch 4!
+    // =========================================================================
+    public static final class VictoryKneelEvaluation {
+        public final String levelName;
+        public final int playClockSec;
+        public final boolean hasTwoMinWarning;
+        public final boolean canKneelOut;
+        public final int clockAfterSeriesSec;
+        public final List<String> snapSteps;
+        public final int estHurrySnaps;
+        public final String ydsPerSnapForFg;
+        public final String ydsPerSnapForTd;
+        public final String defensiveTriggerNote;
+
+        public VictoryKneelEvaluation(
+                String levelName,
+                int playClockSec,
+                boolean hasTwoMinWarning,
+                boolean canKneelOut,
+                int clockAfterSeriesSec,
+                List<String> snapSteps,
+                int estHurrySnaps,
+                String ydsPerSnapForFg,
+                String ydsPerSnapForTd,
+                String defensiveTriggerNote) {
+            this.levelName = levelName;
+            this.playClockSec = playClockSec;
+            this.hasTwoMinWarning = hasTwoMinWarning;
+            this.canKneelOut = canKneelOut;
+            this.clockAfterSeriesSec = clockAfterSeriesSec;
+            this.snapSteps = snapSteps;
+            this.estHurrySnaps = estHurrySnaps;
+            this.ydsPerSnapForFg = ydsPerSnapForFg;
+            this.ydsPerSnapForTd = ydsPerSnapForTd;
+            this.defensiveTriggerNote = defensiveTriggerNote;
+        }
+    }
+
+    private static String fmtClockMmSs(int sec) {
+        int safe = Math.max(0, sec);
+        return String.format(java.util.Locale.US, "%d:%02d", safe / 60, safe % 60);
+    }
+
+    public static VictoryKneelEvaluation evaluateVictoryKneelAndTwoMin(
+            String levelId,
+            int clockSeconds,
+            int currentDown,
+            int oppTimeouts,
+            int ownTimeouts,
+            int scoreDiff,
+            int yardsFromOppGoal) {
+        LevelSpec lvl = getLevelById(levelId);
+        String id = levelId == null ? "pro_nfl" : levelId.toLowerCase(java.util.Locale.US);
+        int playClockSec = 40;
+        if (lvl.clockPresets != null) {
+            for (ClockPreset cp : lvl.clockPresets) {
+                if (!cp.tenths && cp.seconds >= 20) {
+                    playClockSec = cp.seconds;
+                    break;
+                }
+            }
+        }
+        boolean hasTwoMin = "pro_nfl".equals(id)
+                || id.contains("ncaa")
+                || id.contains("college")
+                || "olympic_flag".equals(id);
+        int snapBurn = 4;
+
+        int down = clampInt(currentDown, 1, 4);
+        int defTo = clampInt(oppTimeouts, 0, 3);
+        int offTo = clampInt(ownTimeouts, 0, 3);
+        int secLeft = Math.max(0, clockSeconds);
+
+        int downsToUse = Math.max(1, 4 - down + 1);
+        int simClock = secLeft;
+        int remDefTo = defTo;
+        List<String> steps = new ArrayList<>();
+
+        for (int i = 0; i < downsToUse; i++) {
+            if (simClock <= 0) break;
+            int dNum = down + i;
+            int prev = simClock;
+            int afterSnap = Math.max(0, simClock - snapBurn);
+            boolean hitTwoMin = false;
+            if (hasTwoMin && prev > 120 && afterSnap <= 120) {
+                afterSnap = 120;
+                hitTwoMin = true;
+            }
+            if (afterSnap <= 0) {
+                steps.add("Down " + dNum + ": Kneel burns final " + prev + "s -> 0:00!");
+                simClock = 0;
+                break;
+            }
+            if (hitTwoMin) {
+                steps.add("Down " + dNum + ": Reaches 2:00 automatic clock stop (2:00 left).");
+                simClock = afterSnap;
+            } else if (remDefTo > 0 && dNum < 4) {
+                remDefTo--;
+                steps.add("Down " + dNum + ": Kneel (-4s) -> Defense Timeout (" + remDefTo
+                        + " TO left, " + fmtClockMmSs(afterSnap) + ").");
+                simClock = afterSnap;
+            } else if (dNum < 4) {
+                int nextClk = Math.max(0, afterSnap - playClockSec);
+                steps.add("Down " + dNum + ": Kneel + " + playClockSec + "s runoff -> "
+                        + fmtClockMmSs(nextClk) + " left.");
+                simClock = nextClk;
+            } else {
+                int nextClk = Math.max(0, simClock - 5);
+                steps.add("4th Down: Final 5s throwaway/punt burn -> " + fmtClockMmSs(nextClk) + " left.");
+                simClock = nextClk;
+            }
+        }
+
+        boolean canKneelOut = (scoreDiff > 0) && (simClock == 0);
+        int avgHurrySec = offTo >= 2 ? 14 : (offTo == 1 ? 18 : 22);
+        int estSnaps = Math.max(1, (secLeft + offTo * 20) / avgHurrySec);
+        int yfog = clampInt(yardsFromOppGoal, 1, 99);
+        int ydsFg = Math.max(0, yfog - 28);
+
+        String defNote = (remDefTo < defTo)
+                ? ("Defense MUST call timeout immediately on tackle to save " + fmtClockMmSs(simClock) + ".")
+                : (defTo == 0
+                        ? "Defense has 0 timeouts left — keep runner inbounds!"
+                        : "Defense holds timeouts until runoff would expire clock.");
+
+        return new VictoryKneelEvaluation(
+                lvl.shortName,
+                playClockSec,
+                hasTwoMin,
+                canKneelOut,
+                simClock,
+                steps,
+                estSnaps,
+                String.format(java.util.Locale.US, "%.1f", ydsFg / (double) estSnaps),
+                String.format(java.util.Locale.US, "%.1f", yfog / (double) estSnaps),
+                defNote);
+    }
 }

@@ -783,6 +783,17 @@ public final class Wave7LiveHubSuite {
                 heroPills.addView(spaceH(6));
             }
 
+            TextView btnBowls = makeChip("Bowls & Playoffs", GOLD_BG, GOLD_FG);
+            btnBowls.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave13V5MajorSuite.showPostseasonBowlCenterSheet(
+                            activity, theme, rosterClient);
+                }
+            });
+            heroPills.addView(btnBowls);
+            heroPills.addView(spaceH(6));
+
             TextView btnCarAudio = makeChip("Car Audio", GOLD_BG, GOLD_FG);
             btnCarAudio.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -1921,8 +1932,10 @@ public final class Wave7LiveHubSuite {
                 }
             }
 
-            // 3. Scoring Plays Timeline
+            // 3. Real-Time Scoring Momentum Sparkline + Scoring Plays Timeline
             JSONArray spArr = sum.optJSONArray("scoringPlays");
+            host.addView(spaceV(6));
+            host.addView(Wave13V5MajorSuite.buildMomentumSparklineView(activity, g, spArr));
             if (spArr != null && spArr.length() > 0) {
                 host.addView(spaceV(6));
                 TextView k3 = makeLabel("SCORING SUMMARY (" + spArr.length() + ")", 10f, GOLD_BG, true);

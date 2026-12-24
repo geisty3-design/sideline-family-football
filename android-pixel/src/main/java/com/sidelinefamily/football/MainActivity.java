@@ -1562,8 +1562,8 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_stadium_aerial,
                 theme.primary,
-                "SIDELINE STUDIO  •  BROADCAST & ANALYTICS",
-                "COMMAND CENTER",
+                "SIDELINE STUDIO V5.0  •  BROADCAST, FILM & ANALYTICS",
+                "COMMAND CENTER V5.0",
                 heroStrip));
         body.addView(spaceV(14));
 
@@ -2130,6 +2130,96 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         dlg.dismiss();
                         openCarAudioMode();
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_CLOCK,
+                "2-Min & Kneel Math",
+                "Victory clinch & TOs",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave13V5MajorSuite.showTwoMinuteAndKneelSheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_STOPWATCH,
+                "Special Teams Lab",
+                "Hang-time & coffin map",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave13V5MajorSuite.showSpecialTeamsLabSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_SHIELD,
+                "Coverage Board",
+                "Shells & QB hot-reads",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave13V5MajorSuite.showDefensiveCoverageBoardSheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_PLAYERS,
+                "Press-Box Crew",
+                "Split offense + tackles",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave13V5MajorSuite.showPressBoxStatCrewSheet(
+                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_CARD,
+                "Call Sheet & Spotter",
+                "Situations + jersey #s",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave13V5MajorSuite.showCoordinatorCallSheetDialog(
+                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+                    }
+                },
+                ProStudioUi.ICON_TROPHY,
+                "Bowls & Playoffs",
+                "Live TV & pairings",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave13V5MajorSuite.showPostseasonBowlCenterSheet(
+                                MainActivity.this, theme, rosterClient);
                     }
                 });
         secLeague.addView(spaceV(9));
@@ -3812,6 +3902,36 @@ public class MainActivity extends Activity {
                 }));
         heroChips.addView(spaceH(6));
 
+        heroChips.addView(makeTopChip("Coverage Board", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave13V5MajorSuite.showDefensiveCoverageBoardSheet(
+                                MainActivity.this, theme, game);
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
+        heroChips.addView(makeTopChip("Call Sheet", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave13V5MajorSuite.showCoordinatorCallSheetDialog(
+                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
+        heroChips.addView(makeTopChip("Special Teams Lab", 0xD8111B27, GOLD_BANNER_BG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave13V5MajorSuite.showSpecialTeamsLabSheet(
+                                MainActivity.this, theme, game);
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
         heroChips.addView(makeTopChip("2027 Offseason Log", 0xD8111B27, Color.WHITE,
                 new View.OnClickListener() {
                     @Override
@@ -4091,6 +4211,16 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(View v) {
                         openDreambeansBridgeSheet(false);
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
+        heroChips.addView(makeTopChip("Press-Box Stat Crew", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave13V5MajorSuite.showPressBoxStatCrewSheet(
+                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
                     }
                 }));
         heroChips.addView(spaceH(6));
@@ -4434,6 +4564,19 @@ public class MainActivity extends Activity {
         rulesHeroScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout rulesHeroChips = new LinearLayout(this);
         rulesHeroChips.setOrientation(LinearLayout.HORIZONTAL);
+
+        rulesHeroChips.addView(makeTopChip(
+                "2-Min & Kneel Math",
+                GOLD_BANNER_BG,
+                GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave13V5MajorSuite.showTwoMinuteAndKneelSheet(
+                                MainActivity.this, theme, game);
+                    }
+                }));
+        rulesHeroChips.addView(spaceH(6));
 
         TextView btnCasebook = makeTopChip(
                 "What's the Ruling? Casebook",

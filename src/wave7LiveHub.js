@@ -36,6 +36,7 @@ import {
   openLiveInjuryAndTransactionsModal,
   renderDraftOrderAndClinchingHtml,
 } from './wave10Season2027Suite.js';
+import { renderGameMomentumSparklineSvg } from './wave13V5MajorSuite.js';
 
 const FAV_TEAMS_KEY = 'sideline_fav_teams_v43';
 const YOUTH_PORTRAITS_KEY = 'sideline_youth_portraits_v43';
@@ -1544,6 +1545,8 @@ export async function openGameCenterModal(gameItem, callbacks = {}) {
               </div>`
             : ''
         }
+
+        ${renderGameMomentumSparklineSvg(gameItem, sum.scoringPlays)}
 
         ${
           Array.isArray(sum.scoringPlays) && sum.scoringPlays.length > 0

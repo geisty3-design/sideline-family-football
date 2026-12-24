@@ -1346,6 +1346,20 @@ public final class WatchMainActivity extends Activity {
                         showWatchFourthDownCoachDialog();
                     }
                 }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "Kneel-Down & 2-Min Clock Math",
+                0xCC182536,
+                0xFF38BDF8,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchKneelAndTwoMinDialog();
+                    }
+                }));
 
         return wrapInCircularScroll(col);
     }
@@ -3021,6 +3035,94 @@ public final class WatchMainActivity extends Activity {
             col.addView(opt);
             col.addView(spaceV(4));
         }
+
+        ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // WRIST 19-DIVISION VICTORY KNEEL-DOWN & 2-MINUTE CLOCK CHECK (V5.0)
+    // =========================================================================
+    private void showWatchKneelAndTwoMinDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        LinearLayout col = makeCircularScrollColumn();
+
+        col.addView(makeWatchPill("‹ Back", 0xCC1E2730, Color.WHITE, 10.5f, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dlg.dismiss();
+            }
+        }));
+        col.addView(spaceV(4));
+
+        boolean offHome = "home".equals(game.possession);
+        int scoreDiff = offHome ? (game.homeScore - game.awayScore) : (game.awayScore - game.homeScore);
+        int oppTo = offHome ? game.awayTimeouts : game.homeTimeouts;
+        int ownTo = offHome ? game.homeTimeouts : game.awayTimeouts;
+        int distToGoal = "away".equals(game.possession)
+                ? Math.max(1, game.fieldLength - game.ballOn)
+                : Math.max(1, game.ballOn);
+        int scaledYfog = game.fieldLength == 100
+                ? distToGoal
+                : Math.max(1, Math.min(99, (distToGoal * 100) / Math.max(1, game.fieldLength)));
+
+        FootballRulesEngine.VictoryKneelEvaluation ev =
+                FootballRulesEngine.evaluateVictoryKneelAndTwoMin(
+                        game.levelId,
+                        game.clockSeconds,
+                        game.down,
+                        oppTo,
+                        ownTo,
+                        scoreDiff,
+                        scaledYfog);
+
+        TextView title = makeWatchText(ev.levelName.toUpperCase(Locale.US) + " CLOCK AI", 10.5f, GOLD_BG, true);
+        title.setGravity(Gravity.CENTER);
+        col.addView(title);
+        col.addView(spaceV(4));
+
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(dp(10), dp(8), dp(10), dp(8));
+        hero.setBackground(UiTheme.roundedShape(
+                this,
+                ev.canKneelOut ? 0xCC10281E : 0xCC1E1A10,
+                14f,
+                ev.canKneelOut ? 0xFF50E39A : GOLD_BG,
+                1.4f));
+
+        String headline = scoreDiff > 0
+                ? (ev.canKneelOut
+                        ? "VICTORY KNEEL CLINCHED"
+                        : ("NEED 1ST DOWN (" + (ev.clockAfterSeriesSec / 60) + ":"
+                                + String.format(Locale.US, "%02d", ev.clockAfterSeriesSec % 60) + " LEFT)"))
+                : ("~" + ev.estHurrySnaps + " HURRY-UP SNAPS");
+        TextView tvHead = makeWatchText(headline, 12f, ev.canKneelOut ? 0xFF50E39A : GOLD_BG, true);
+        tvHead.setGravity(Gravity.CENTER);
+        hero.addView(tvHead);
+
+        String sub = scoreDiff > 0
+                ? ("Play Clock " + ev.playClockSec + "s • Opp " + oppTo + " TO")
+                : ("Need " + ev.ydsPerSnapForFg + "y/snap FG • " + ev.ydsPerSnapForTd + "y/snap TD");
+        TextView tvSub = makeWatchText(sub, 9.5f, Color.WHITE, false);
+        tvSub.setGravity(Gravity.CENTER);
+        hero.addView(tvSub);
+        col.addView(hero);
+        col.addView(spaceV(5));
+
+        for (String step : ev.snapSteps) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(9), dp(6), dp(9), dp(6));
+            card.setBackground(UiTheme.roundedShape(this, 0xCC131B24, 11f, 0x33FFFFFF, 1f));
+            card.addView(makeWatchText(step, 9.5f, 0xFFE5EEF8, false));
+            col.addView(card);
+            col.addView(spaceV(3));
+        }
+
+        col.addView(makeWatchText(ev.defensiveTriggerNote, 9f, GOLD_BG, true));
 
         ScrollView sv = wrapInCircularScroll(col);
         sv.setBackgroundColor(Color.BLACK);

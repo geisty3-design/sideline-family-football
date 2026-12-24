@@ -52,6 +52,91 @@ function pruneTournamentRooms() {
   }
 }
 
+const pressBoxRooms = new Map(); // key: roomCode (4-10 uppercase alphanumeric) -> { updatedAt, matchupLabel, spotters: Map, events: [] }
+const PRESS_BOX_TTL_MS = 48 * 60 * 60 * 1000;
+
+function prunePressBoxRooms() {
+  const now = Date.now();
+  for (const [key, val] of pressBoxRooms.entries()) {
+    if (!val || now - (val.updatedAt || 0) > PRESS_BOX_TTL_MS) {
+      pressBoxRooms.delete(key);
+    }
+  }
+  while (pressBoxRooms.size > 400) {
+    const oldestKey = pressBoxRooms.keys().next().value;
+    if (!oldestKey) break;
+    pressBoxRooms.delete(oldestKey);
+  }
+}
+
+function summarizePressBoxEvents(events) {
+  const byAthlete = new Map();
+  for (const ev of events || []) {
+    if (!ev || !ev.athlete) continue;
+    const key = `${ev.side || 'home'}::${ev.athlete}`;
+    if (!byAthlete.has(key)) {
+      byAthlete.set(key, {
+        side: ev.side === 'away' ? 'away' : 'home',
+        athlete: ev.athlete,
+        rushCar: 0,
+        rushYds: 0,
+        rec: 0,
+        recYds: 0,
+        tds: 0,
+        tackles: 0,
+        flagPulls: 0,
+        tfl: 0,
+        sacks: 0,
+        pbu: 0,
+        ints: 0,
+        forcedFumbles: 0,
+      });
+    }
+    const row = byAthlete.get(key);
+    const yds = Number(ev.yards || 0);
+    switch (ev.statType) {
+      case 'rush':
+        row.rushCar += 1;
+        row.rushYds += yds;
+        break;
+      case 'rec':
+        row.rec += 1;
+        row.recYds += yds;
+        break;
+      case 'td':
+        row.tds += 1;
+        break;
+      case 'tackle':
+        row.tackles += 1;
+        break;
+      case 'flag_pull':
+        row.flagPulls += 1;
+        break;
+      case 'tfl':
+        row.tackles += 1;
+        row.tfl += 1;
+        break;
+      case 'sack':
+        row.tackles += 1;
+        row.tfl += 1;
+        row.sacks += 1;
+        break;
+      case 'pbu':
+        row.pbu += 1;
+        break;
+      case 'int':
+        row.ints += 1;
+        break;
+      case 'ff':
+        row.forcedFumbles += 1;
+        break;
+      default:
+        break;
+    }
+  }
+  return [...byAthlete.values()];
+}
+
 function normalizeHex(raw, fallback = '#1B5E3A') {
   const cleaned = String(raw || '').replace(/^#/, '').trim();
   if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
@@ -2142,6 +2227,150 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         sendJson(res, 400, {
           error: err instanceof Error ? err.message : 'Unable to publish Tournament Hub.',
+        });
+      }
+      return;
+    }
+  }
+
+  // V5.0 Major (Wave 13): Multi-Parent "Press-Box Stat Crew" Split Mode (Offense Logger + Defensive Tackle/Flag-Pull Logger)
+  if (pathname === '/api/press-box-crew') {
+    prunePressBoxRooms();
+    if (method === 'GET') {
+      const code = String(parsedUrl.searchParams.get('room') || '')
+        .trim()
+        .toUpperCase();
+      if (!/^[A-Z0-9]{4,10}$/.test(code)) {
+        sendJson(res, 400, { error: 'Valid 4-10 character Press-Box room code required.' });
+        return;
+      }
+      const room = pressBoxRooms.get(code);
+      if (!room) {
+        sendJson(res, 200, {
+          ok: true,
+          roomCode: code,
+          updatedAt: Date.now(),
+          matchupLabel: '',
+          spotters: [],
+          events: [],
+          rosterTotals: [],
+        });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        roomCode: code,
+        updatedAt: room.updatedAt,
+        matchupLabel: room.matchupLabel || '',
+        spotters: [...room.spotters.values()],
+        events: room.events.slice(-160),
+        rosterTotals: summarizePressBoxEvents(room.events),
+      });
+      return;
+    }
+
+    if (method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 65536);
+        const code = String(body.roomCode || '')
+          .trim()
+          .toUpperCase();
+        if (!/^[A-Z0-9]{4,10}$/.test(code)) {
+          sendJson(res, 400, { error: 'Valid 4-10 character roomCode required.' });
+          return;
+        }
+        const spotterName = String(body.spotterName || 'Sideline Spotter')
+          .trim()
+          .slice(0, 28);
+        const role = String(body.role || 'defense')
+          .trim()
+          .slice(0, 20);
+        const matchupLabel = String(body.matchupLabel || '')
+          .trim()
+          .slice(0, 80);
+        const action = String(body.action || 'append').trim();
+
+        let room = pressBoxRooms.get(code);
+        if (!room) {
+          room = {
+            updatedAt: Date.now(),
+            matchupLabel,
+            spotters: new Map(),
+            events: [],
+          };
+          pressBoxRooms.set(code, room);
+        }
+        if (matchupLabel) {
+          room.matchupLabel = matchupLabel;
+        }
+        room.spotters.set(`${spotterName}::${role}`, {
+          name: spotterName,
+          role,
+          seenAt: Date.now(),
+        });
+
+        const allowedTypes = new Set([
+          'rush',
+          'rec',
+          'td',
+          'tackle',
+          'flag_pull',
+          'tfl',
+          'sack',
+          'pbu',
+          'int',
+          'ff',
+        ]);
+
+        if (action === 'clear') {
+          room.events = [];
+        } else if (action === 'undo') {
+          for (let i = room.events.length - 1; i >= 0; i--) {
+            if (room.events[i].spotterName === spotterName) {
+              room.events.splice(i, 1);
+              break;
+            }
+          }
+        } else if (action === 'append' && body.event && typeof body.event === 'object') {
+          const ev = body.event;
+          const statType = String(ev.statType || '').trim();
+          const athlete = String(ev.athlete || '')
+            .trim()
+            .slice(0, 44);
+          if (allowedTypes.has(statType) && athlete) {
+            const eventId = String(ev.id || `pb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`).slice(0, 40);
+            if (!room.events.some((x) => x.id === eventId)) {
+              room.events.push({
+                id: eventId,
+                side: ev.side === 'away' ? 'away' : 'home',
+                athlete,
+                statType,
+                yards: Math.max(-40, Math.min(109, Math.trunc(Number(ev.yards || 0)))),
+                periodLabel: String(ev.periodLabel || '').slice(0, 14),
+                spotterName,
+                role,
+                at: Date.now(),
+              });
+              if (room.events.length > 500) {
+                room.events = room.events.slice(-500);
+              }
+            }
+          }
+        }
+
+        room.updatedAt = Date.now();
+        sendJson(res, 200, {
+          ok: true,
+          roomCode: code,
+          updatedAt: room.updatedAt,
+          matchupLabel: room.matchupLabel,
+          spotters: [...room.spotters.values()],
+          events: room.events.slice(-160),
+          rosterTotals: summarizePressBoxEvents(room.events),
+        });
+      } catch (err) {
+        sendJson(res, 400, {
+          error: err instanceof Error ? err.message : 'Unable to update Press-Box Crew room.',
         });
       }
       return;
