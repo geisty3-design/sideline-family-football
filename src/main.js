@@ -148,6 +148,15 @@ import {
   ingestIncomingWebShareIfPresent,
   openDreambeansBridgeModal,
 } from './dreambeansBridge.js';
+import {
+  checkIncomingTournamentViewerUrl,
+  openCarAudioDriveHomeModal,
+  openDivisionFourthDownBotModal,
+  openFilmRoomTelestratorModal,
+  openNextGenSprayAndRunGapModal,
+  openRefereeCasebookModal,
+  openTournamentDirectorModal,
+} from './wave12FlagshipSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -8827,6 +8836,77 @@ function initDreambeansBridge() {
   }
 }
 
+function initWave12FlagshipSuite() {
+  const closeToolbox = () => $('modal-toolbox')?.classList.add('hidden');
+
+  const openFilmRoom = () => {
+    closeToolbox();
+    openFilmRoomTelestratorModal(game, openOverachieverModal, {
+      onNotify: (msg) => showAlert(msg),
+    });
+  };
+  $('btn-ribbon-film-room')?.addEventListener('click', openFilmRoom);
+  $('btn-roster-open-film-room')?.addEventListener('click', openFilmRoom);
+  $('btn-toolbox-film-room')?.addEventListener('click', openFilmRoom);
+
+  const openNgsSpray = () => {
+    closeToolbox();
+    openNextGenSprayAndRunGapModal(game, openOverachieverModal, {
+      onNotify: (msg) => showAlert(msg),
+    });
+  };
+  $('btn-roster-open-ngs-spray')?.addEventListener('click', openNgsSpray);
+  $('btn-toolbox-ngs-spray')?.addEventListener('click', openNgsSpray);
+
+  const openFourthBot = () => {
+    closeToolbox();
+    openDivisionFourthDownBotModal(game, openOverachieverModal);
+  };
+  $('btn-rules-open-4thbot')?.addEventListener('click', openFourthBot);
+  $('btn-toolbox-4th-bot')?.addEventListener('click', openFourthBot);
+
+  const openCasebook = () => {
+    closeToolbox();
+    openRefereeCasebookModal(game, openOverachieverModal);
+  };
+  $('btn-rules-open-casebook')?.addEventListener('click', openCasebook);
+  $('btn-toolbox-ref-casebook')?.addEventListener('click', openCasebook);
+
+  const openTourney = () => {
+    closeToolbox();
+    openTournamentDirectorModal(game, openOverachieverModal, {
+      onNotify: (msg) => showAlert(msg),
+      onLoadMatchupToScoreboard: ({ title, awayName, homeName, awayScore, homeScore }) => {
+        $('modal-overachiever')?.classList.add('hidden');
+        game.title = title;
+        game.awayName = awayName || game.awayName;
+        game.homeName = homeName || game.homeName;
+        game.awayScore = Number(awayScore || 0);
+        game.homeScore = Number(homeScore || 0);
+        saveLocalState();
+        renderAll();
+        document.getElementById('tab-btn-scoreboard')?.click();
+        showAlert(`Loaded tournament matchup: ${game.awayName} vs ${game.homeName}`);
+      },
+    });
+  };
+  $('btn-games-open-tourney')?.addEventListener('click', openTourney);
+  $('btn-toolbox-tourney-dir')?.addEventListener('click', openTourney);
+
+  const openCarAudio = () => {
+    closeToolbox();
+    openCarAudioDriveHomeModal(openOverachieverModal, {
+      onNotify: (msg) => showAlert(msg),
+    });
+  };
+  $('btn-live-open-car-audio')?.addEventListener('click', openCarAudio);
+  $('btn-toolbox-car-audio')?.addEventListener('click', openCarAudio);
+
+  setTimeout(() => {
+    checkIncomingTournamentViewerUrl(openOverachieverModal, (msg) => showAlert(msg));
+  }, 320);
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
 initOverachieverSuite();
@@ -8838,6 +8918,7 @@ initWave7GoToFootballHub();
 initWave9UtilitySuite();
 initWave10Season2027Suite();
 initDreambeansBridge();
+initWave12FlagshipSuite();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();

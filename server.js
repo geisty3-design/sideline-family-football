@@ -35,6 +35,22 @@ const MIME_TYPES = {
 let cachedTeamsDirectory = null;
 let cachedTeamsExpiresAt = 0;
 const rosterCache = new Map(); // key: `${league}:${teamId}` -> { expiresAt, payload }
+const tournamentRooms = new Map(); // key: code (4-10 uppercase alphanumeric) -> { writeToken, updatedAt, tournament }
+const TOURNAMENT_ROOM_TTL_MS = 48 * 60 * 60 * 1000;
+
+function pruneTournamentRooms() {
+  const now = Date.now();
+  for (const [key, val] of tournamentRooms.entries()) {
+    if (!val || now - (val.updatedAt || 0) > TOURNAMENT_ROOM_TTL_MS) {
+      tournamentRooms.delete(key);
+    }
+  }
+  while (tournamentRooms.size > 400) {
+    const oldestKey = tournamentRooms.keys().next().value;
+    if (!oldestKey) break;
+    tournamentRooms.delete(oldestKey);
+  }
+}
 
 function normalizeHex(raw, fallback = '#1B5E3A') {
   const cleaned = String(raw || '').replace(/^#/, '').trim();
@@ -2025,6 +2041,111 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 400, { error: 'Invalid reaction request.' });
     }
     return;
+  }
+
+  // Wave 12 (v4.8.0): Saturday Jamboree / 7-on-7 / Flag Tournament Live Hub (?tourney=XXXXXX)
+  if (pathname === '/api/tournament-hub') {
+    pruneTournamentRooms();
+    if (method === 'GET') {
+      const code = String(parsedUrl.searchParams.get('code') || '')
+        .trim()
+        .toUpperCase();
+      if (!/^[A-Z0-9]{4,10}$/.test(code)) {
+        sendJson(res, 400, { error: 'Valid 4-10 character tournament code required.' });
+        return;
+      }
+      const entry = tournamentRooms.get(code);
+      if (!entry) {
+        sendJson(res, 404, { error: 'Live Tournament Hub code not found or expired.' });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        code,
+        updatedAt: entry.updatedAt,
+        shareUrl: `https://sideline-family.cloud.run/?tourney=${code}`,
+        tournament: entry.tournament,
+      });
+      return;
+    }
+
+    if (method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 98304);
+        const code = String(body.code || '')
+          .trim()
+          .toUpperCase();
+        const writeToken = String(body.writeToken || '').trim();
+        if (!/^[A-Z0-9]{4,10}$/.test(code) || writeToken.length < 8) {
+          sendJson(res, 400, { error: 'Valid tournament code and writeToken required.' });
+          return;
+        }
+        const existing = tournamentRooms.get(code);
+        if (existing && existing.writeToken !== writeToken) {
+          sendJson(res, 403, { error: 'Tournament code belongs to another Tournament Director.' });
+          return;
+        }
+        const rawTourney =
+          typeof body.tournament === 'string' ? JSON.parse(body.tournament) : body.tournament;
+        if (!rawTourney || typeof rawTourney !== 'object') {
+          sendJson(res, 400, { error: 'Valid tournament payload required.' });
+          return;
+        }
+
+        const sanitizeTeams = Array.isArray(rawTourney.teams)
+          ? rawTourney.teams
+              .map((t) => String(t || '').trim().slice(0, 44))
+              .filter(Boolean)
+              .slice(0, 16)
+          : [];
+        const sanitizeGames = (arr) =>
+          (Array.isArray(arr) ? arr : []).slice(0, 48).map((g, idx) => ({
+            id: String(g?.id || `g_${idx + 1}`).slice(0, 32),
+            round: String(g?.round || 'Pool').slice(0, 32),
+            field: String(g?.field || 'Field 1').slice(0, 24),
+            kickoff: String(g?.kickoff || '').slice(0, 24),
+            away: String(g?.away || 'TBD').slice(0, 44),
+            home: String(g?.home || 'TBD').slice(0, 44),
+            awayScore:
+              g?.awayScore === '' || g?.awayScore === null || g?.awayScore === undefined
+                ? null
+                : Math.max(0, Math.min(200, Math.trunc(Number(g.awayScore) || 0))),
+            homeScore:
+              g?.homeScore === '' || g?.homeScore === null || g?.homeScore === undefined
+                ? null
+                : Math.max(0, Math.min(200, Math.trunc(Number(g.homeScore) || 0))),
+            status: String(g?.status || 'Scheduled').slice(0, 20),
+          }));
+
+        const tournament = {
+          title: String(rawTourney.title || 'Saturday Football Jamboree').trim().slice(0, 72),
+          divisionLabel: String(rawTourney.divisionLabel || '').trim().slice(0, 48),
+          venue: String(rawTourney.venue || '').trim().slice(0, 64),
+          fieldCount: Math.max(1, Math.min(8, Math.trunc(Number(rawTourney.fieldCount) || 2))),
+          teams: sanitizeTeams,
+          poolGames: sanitizeGames(rawTourney.poolGames),
+          bracketGames: sanitizeGames(rawTourney.bracketGames),
+        };
+        const updatedAt = Date.now();
+        tournamentRooms.set(code, {
+          writeToken,
+          updatedAt,
+          tournament,
+        });
+        sendJson(res, 200, {
+          ok: true,
+          code,
+          updatedAt,
+          shareUrl: `https://sideline-family.cloud.run/?tourney=${code}`,
+          tournament,
+        });
+      } catch (err) {
+        sendJson(res, 400, {
+          error: err instanceof Error ? err.message : 'Unable to publish Tournament Hub.',
+        });
+      }
+      return;
+    }
   }
 
   // Live Sideline & Kickoff Stadium Weather, Wind Vector, Precipitation Risk & FG Range Physics

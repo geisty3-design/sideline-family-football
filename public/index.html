@@ -145,6 +145,13 @@
           </svg>
           <span>Voice</span>
         </button>
+        <button id="btn-ribbon-film-room" type="button" class="pro-action-pill pro-action-pill--gold" title="Hudl-Style Film Room, Slow-Mo &amp; Telestrator">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" />
+            <polygon points="10 9 15.5 12 10 15" />
+          </svg>
+          <span>Film</span>
+        </button>
         <button id="btn-open-highlight-cam" type="button" class="pro-action-pill" title="Telestrator &amp; Highlight Cam">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="2.5" y="6.5" width="13" height="11" rx="2.5" />
@@ -560,8 +567,10 @@
             <h2 class="photo-hero-title">Athletes &amp; Depth Chart</h2>
           </div>
           <div class="photo-hero-actions">
+            <button id="btn-roster-open-film-room" type="button" class="photo-glass-btn photo-glass-btn--gold">Film Room</button>
+            <button id="btn-roster-open-ngs-spray" type="button" class="photo-glass-btn photo-glass-btn--gold">2D Spray &amp; Gaps</button>
             <button id="btn-roster-open-combine" type="button" class="photo-glass-btn photo-glass-btn--gold">40-Yd Combine</button>
-            <button id="btn-roster-open-progression" type="button" class="photo-glass-btn photo-glass-btn--gold">2027 Offseason Log</button>
+            <button id="btn-roster-open-progression" type="button" class="photo-glass-btn">2027 Offseason Log</button>
             <button id="btn-roster-open-practice" type="button" class="photo-glass-btn">Practice Horn</button>
             <button id="btn-roster-open-playbook" type="button" class="photo-glass-btn">Motion Playbook</button>
             <button id="btn-roster-open-depth" type="button" class="photo-glass-btn">Depth Chart</button>
@@ -603,6 +612,7 @@
             <h2 class="photo-hero-title">Season Hub</h2>
           </div>
           <div class="photo-hero-actions">
+            <button id="btn-games-open-tourney" type="button" class="photo-glass-btn photo-glass-btn--gold">Tourney Director</button>
             <button id="btn-games-open-dreambeans" type="button" class="photo-glass-btn photo-glass-btn--gold">Google Dreambeans</button>
             <button id="btn-games-open-rollover" type="button" class="photo-glass-btn photo-glass-btn--gold">2027 Rollover</button>
             <button id="btn-games-open-volunteers" type="button" class="photo-glass-btn">Volunteer Crew</button>
@@ -643,6 +653,8 @@
             <h2 class="photo-hero-title">Rulebook Atlas</h2>
           </div>
           <div class="photo-hero-actions">
+            <button id="btn-rules-open-casebook" type="button" class="photo-glass-btn photo-glass-btn--gold">What's the Ruling? Casebook</button>
+            <button id="btn-rules-open-4thbot" type="button" class="photo-glass-btn">4th-Down Bot</button>
             <button id="btn-rules-open-overrides" type="button" class="photo-glass-btn photo-glass-btn--gold">2027 Bylaws Override Editor</button>
           </div>
         </div>
@@ -666,6 +678,7 @@
             <button type="button" class="photo-glass-btn" data-live-hub-sec="playoffs">Playoff Sim</button>
             <button type="button" class="photo-glass-btn" data-live-hub-sec="standings">Standings &amp; Top 25</button>
             <button type="button" class="photo-glass-btn" data-live-hub-sec="news">News Wire</button>
+            <button id="btn-live-open-car-audio" type="button" class="photo-glass-btn photo-glass-btn--gold" title="Hands-Free Drive Home Car Audio Mode">Car Audio</button>
             <button id="btn-live-hub-alerts" type="button" class="photo-glass-btn photo-glass-btn--gold" title="My Teams Live RedZone &amp; Score Alerts">Alerts: ON</button>
             <button id="btn-live-hub-refresh" type="button" class="photo-glass-btn" title="Refresh Live Feed">Refresh</button>
           </div>
@@ -1296,6 +1309,48 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l2.4 5.2L20 10.6l-5.6 2.4L12 18.2 9.6 13 4 10.6l5.6-2.4L12 3z"/><path d="M19 17l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1 1-2.2z"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Google Dreambeans</span><span class="pro-tile-meta">2-Way Story Bridge</span></span>
+          </button>
+
+          <button id="btn-toolbox-film-room" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><polygon points="10 9 15.5 12 10 15"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Film Room</span><span class="pro-tile-meta">Slow-Mo &amp; Telestrator</span></span>
+          </button>
+
+          <button id="btn-toolbox-ngs-spray" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M3 16h18M9 3v18M15 3v18"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">2D Spray &amp; Gaps</span><span class="pro-tile-meta">Next-Gen 12-Zone + O-Line</span></span>
+          </button>
+
+          <button id="btn-toolbox-4th-bot" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 18 9 12 13 15 21 6"/><polyline points="16 6 21 6 21 11"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Division 4th Bot</span><span class="pro-tile-meta">19-League Go / FG / Punt</span></span>
+          </button>
+
+          <button id="btn-toolbox-ref-casebook" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 7v5M12 15h.01"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">What's the Ruling?</span><span class="pro-tile-meta">19-Division Ref Casebook</span></span>
+          </button>
+
+          <button id="btn-toolbox-tourney-dir" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h5v4H4zM4 14h5v4H4zM15 10h5v4h-5z"/><path d="M9 8h3v8H9M12 12h3"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Tourney Director</span><span class="pro-tile-meta">Multi-Field &amp; Live QR</span></span>
+          </button>
+
+          <button id="btn-toolbox-car-audio" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 17h14v-5l-2-5H7l-2 5v5z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Car Audio Mode</span><span class="pro-tile-meta">Drive Home ★ My Teams</span></span>
           </button>
 
           <button id="btn-autopilot-toggle" type="button" class="pro-command-tile" aria-pressed="true">

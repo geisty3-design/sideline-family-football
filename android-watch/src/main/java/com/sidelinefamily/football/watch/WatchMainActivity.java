@@ -1332,6 +1332,20 @@ public final class WatchMainActivity extends Activity {
                         showWatchPenaltyCheatSheetDialog();
                     }
                 }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "4th-Down Coach Call (Go / FG / Punt)",
+                0xCC132B21,
+                0xFF50E39A,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchFourthDownCoachDialog();
+                    }
+                }));
 
         return wrapInCircularScroll(col);
     }
@@ -2893,6 +2907,118 @@ public final class WatchMainActivity extends Activity {
 
             col.addView(card, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            col.addView(spaceV(4));
+        }
+
+        ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // WRIST 19-DIVISION 4TH-DOWN COACH CALL (GO FOR IT vs FG vs PUNT)
+    // =========================================================================
+    private void showWatchFourthDownCoachDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final FootballRulesEngine.LevelSpec spec = FootballRulesEngine.getLevelById(game.levelId);
+        LinearLayout col = makeCircularScrollColumn();
+
+        col.addView(makeWatchPill("‹ Back", 0xCC1E2730, Color.WHITE, 10.5f, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dlg.dismiss();
+            }
+        }));
+        col.addView(spaceV(4));
+
+        boolean offHome = "home".equals(game.possession);
+        int scoreDiff = offHome ? (game.homeScore - game.awayScore) : (game.awayScore - game.homeScore);
+        int distToGoal = "away".equals(game.possession)
+                ? Math.max(1, game.fieldLength - game.ballOn)
+                : Math.max(1, game.ballOn);
+        int scaledYfog = game.fieldLength == 100
+                ? distToGoal
+                : Math.max(1, Math.min(99, (distToGoal * 100) / Math.max(1, game.fieldLength)));
+        int remSec = Math.max(30,
+                Math.max(0, game.totalPeriods - game.period) * game.periodMinutes * 60 + game.clockSeconds);
+
+        FootballRulesEngine.FourthDownDecision d = FootballRulesEngine.evaluateFourthDownDecision(
+                game.levelId,
+                scoreDiff,
+                remSec,
+                Math.max(1, game.yardsToGo),
+                scaledYfog,
+                0);
+
+        TextView title = makeWatchText(spec.shortName.toUpperCase(Locale.US) + " 4TH-DOWN AI", 10.5f, GOLD_BG, true);
+        title.setGravity(Gravity.CENTER);
+        col.addView(title);
+        col.addView(spaceV(4));
+
+        LinearLayout recCard = new LinearLayout(this);
+        recCard.setOrientation(LinearLayout.VERTICAL);
+        recCard.setPadding(dp(10), dp(8), dp(10), dp(8));
+        recCard.setBackground(UiTheme.roundedShape(this, 0xCC10241D, 14f, 0xFF50E39A, 1.4f));
+
+        TextView recCall = makeWatchText("CALL: " + d.recommendedAction, 13f, 0xFF50E39A, true);
+        recCall.setGravity(Gravity.CENTER);
+        recCard.addView(recCall);
+
+        TextView recWp = makeWatchText(
+                String.format(Locale.US, "%.1f%% Expected Win Prob", d.recommendedWp * 100.0),
+                10.5f,
+                Color.WHITE,
+                true);
+        recWp.setGravity(Gravity.CENTER);
+        recCard.addView(recWp);
+
+        String sit = (offHome ? game.homeName : game.awayName)
+                + " • 4th & " + Math.max(1, game.yardsToGo)
+                + " (" + scaledYfog + "y to EZ)";
+        TextView tvSit = makeWatchText(sit, 9.5f, 0xFFB0BEC5, false);
+        tvSit.setGravity(Gravity.CENTER);
+        recCard.addView(tvSit);
+
+        if (d.breakEvenPct != null) {
+            TextView tvBe = makeWatchText(
+                    "Break-Even Conversion: " + d.breakEvenPct + "%",
+                    9.5f,
+                    GOLD_BG,
+                    true);
+            tvBe.setGravity(Gravity.CENTER);
+            recCard.addView(tvBe);
+        }
+        col.addView(recCard);
+        col.addView(spaceV(5));
+
+        // All options summary
+        String[][] rows = {
+            {
+                "GO FOR IT",
+                String.format(Locale.US, "%.1f%% WP (%d%% conv)", d.goWp * 100.0, d.convProbPct)
+            },
+            {
+                "FIELD GOAL",
+                d.fgWp != null
+                        ? String.format(Locale.US, "%.1f%% WP (%dy • %d%%)", d.fgWp * 100.0, d.fgDistance, d.fgMakeProbPct)
+                        : "Out of Range / N/A"
+            },
+            {
+                d.puntLabel,
+                d.puntWp != null
+                        ? String.format(Locale.US, "%.1f%% WP (~%dy net)", d.puntWp * 100.0, d.avgNetPuntYds)
+                        : "No Punt in Flag"
+            }
+        };
+        for (String[] item : rows) {
+            LinearLayout opt = new LinearLayout(this);
+            opt.setOrientation(LinearLayout.VERTICAL);
+            opt.setPadding(dp(9), dp(6), dp(9), dp(6));
+            opt.setBackground(UiTheme.roundedShape(this, 0xCC131B24, 12f, 0x33FFFFFF, 1f));
+            opt.addView(makeWatchText(item[0], 9.5f, GOLD_BG, true));
+            opt.addView(makeWatchText(item[1], 10.5f, Color.WHITE, false));
+            col.addView(opt);
             col.addView(spaceV(4));
         }
 

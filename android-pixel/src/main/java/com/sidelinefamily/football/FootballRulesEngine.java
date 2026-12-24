@@ -891,4 +891,208 @@ public final class FootballRulesEngine {
 
         return Collections.unmodifiableList(list);
     }
+
+    // =========================================================================
+    // Wave 12 (v4.8.0): Shared 19-Division 4th-Down Decision Bot & Win-Prob Math
+    // Shared across Native Android 18 Pixel Phone AND Standalone Pixel Watch 4!
+    // =========================================================================
+    public static final class FourthDownDecision {
+        public final String tierLabel;
+        public final String recommendedAction;
+        public final double recommendedWp;
+        public final String recommendedDetail;
+        public final double goWp;
+        public final int convProbPct;
+        public final Double fgWp; // null when out of range or no-kicking division
+        public final int fgDistance;
+        public final int fgMakeProbPct;
+        public final Double puntWp; // null when no-punt flag division
+        public final String puntLabel;
+        public final int avgNetPuntYds;
+        public final Integer breakEvenPct; // null if no kicking/punting alternative
+
+        public FourthDownDecision(
+                String tierLabel,
+                String recommendedAction,
+                double recommendedWp,
+                String recommendedDetail,
+                double goWp,
+                int convProbPct,
+                Double fgWp,
+                int fgDistance,
+                int fgMakeProbPct,
+                Double puntWp,
+                String puntLabel,
+                int avgNetPuntYds,
+                Integer breakEvenPct) {
+            this.tierLabel = tierLabel;
+            this.recommendedAction = recommendedAction;
+            this.recommendedWp = recommendedWp;
+            this.recommendedDetail = recommendedDetail;
+            this.goWp = goWp;
+            this.convProbPct = convProbPct;
+            this.fgWp = fgWp;
+            this.fgDistance = fgDistance;
+            this.fgMakeProbPct = fgMakeProbPct;
+            this.puntWp = puntWp;
+            this.puntLabel = puntLabel;
+            this.avgNetPuntYds = avgNetPuntYds;
+            this.breakEvenPct = breakEvenPct;
+        }
+    }
+
+    private static double clampDouble(double v, double lo, double hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    private static int clampInt(int v, int lo, int hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    public static double estimateWinProbability(
+            int scoreDiff, int secondsRemaining, boolean hasBall, int yardsFromOppGoal) {
+        double timeFrac = clampDouble(secondsRemaining / 2880.0, 0.02, 1.0);
+        int clampedYfog = clampInt(yardsFromOppGoal, 1, 99);
+        double fieldEp = hasBall
+                ? (4.4 - (clampedYfog / 100.0) * 5.6)
+                : -(4.4 - (clampInt(100 - clampedYfog, 1, 99) / 100.0) * 5.6);
+        double effectiveLead = scoreDiff + fieldEp * 0.65;
+        double stdDev = Math.max(2.1, 13.4 * Math.sqrt(timeFrac));
+        double z = effectiveLead / stdDev;
+        double wp = 1.0 / (1.0 + Math.exp(-1.68 * z));
+        return clampDouble(wp, 0.01, 0.99);
+    }
+
+    public static FourthDownDecision evaluateFourthDownDecision(
+            String levelId,
+            int scoreDiff,
+            int secondsRemaining,
+            int yardsToGo,
+            int yardsFromOppGoal,
+            int windFgDeltaYds) {
+        String id = levelId == null ? "pro_nfl" : levelId.toLowerCase(java.util.Locale.US);
+        String tierLabel;
+        boolean canKickFg;
+        int walkOffPuntYds = 0;
+        int maxRealisticFgDist;
+        int avgNetPuntYds;
+
+        if (id.contains("flag") || id.contains("backyard") || id.contains("touch")) {
+            tierLabel = "Flag / Touch (No Kicking or Live Punt)";
+            canKickFg = false;
+            maxRealisticFgDist = 0;
+            avgNetPuntYds = 0;
+        } else if (BayflLeagueManager.hasTwentyYardWalkOffPunt(id)
+                || id.contains("8u")
+                || id.contains("9u")
+                || id.contains("10u")
+                || id.contains("peewee")) {
+            tierLabel = "BAYFL / Youth 8U-10U (20-Yd Walk-Off Punt)";
+            canKickFg = false;
+            walkOffPuntYds = 20;
+            maxRealisticFgDist = 0;
+            avgNetPuntYds = 20;
+        } else if (id.startsWith("bayfl_") || id.contains("youth") || id.contains("middle") || id.contains("ms")) {
+            tierLabel = "Youth Varsity / Middle School (~36y FG, ~27y Punt)";
+            canKickFg = true;
+            maxRealisticFgDist = 36;
+            avgNetPuntYds = 27;
+        } else if (id.contains("hs") || id.contains("nfhs") || id.contains("high") || id.contains("8man") || id.contains("6man")) {
+            tierLabel = "NFHS High School (~47y FG, ~33y Net Punt)";
+            canKickFg = true;
+            maxRealisticFgDist = 47;
+            avgNetPuntYds = 33;
+        } else if (id.contains("college") || id.contains("ncaa") || id.contains("juco") || id.contains("naia")) {
+            tierLabel = "NCAA College (~53y FG, ~40y Net Punt)";
+            canKickFg = true;
+            maxRealisticFgDist = 53;
+            avgNetPuntYds = 40;
+        } else {
+            tierLabel = "Pro NFL / UFL (~60y FG, ~43y Net Punt)";
+            canKickFg = true;
+            maxRealisticFgDist = 60;
+            avgNetPuntYds = 43;
+        }
+
+        int ytg = clampInt(yardsToGo, 1, 40);
+        int yfog = clampInt(yardsFromOppGoal, 1, 99);
+        int remSec = Math.max(15, secondsRemaining);
+
+        double convProb;
+        if (ytg <= 1) convProb = 0.71;
+        else if (ytg == 2) convProb = 0.62;
+        else if (ytg == 3) convProb = 0.55;
+        else if (ytg == 4) convProb = 0.49;
+        else if (ytg <= 6) convProb = 0.41;
+        else if (ytg <= 9) convProb = 0.31;
+        else if (ytg <= 14) convProb = 0.20;
+        else convProb = 0.11;
+
+        boolean tdOnConvert = yfog <= ytg;
+        int spotIfConvert = Math.max(1, yfog - ytg);
+        double wpConvert = tdOnConvert
+                ? estimateWinProbability(scoreDiff + 7, Math.max(0, remSec - 6), false, 75)
+                : estimateWinProbability(scoreDiff, Math.max(0, remSec - 6), true, spotIfConvert);
+        double wpFail = estimateWinProbability(scoreDiff, Math.max(0, remSec - 6), false, 100 - yfog);
+        double goWp = convProb * wpConvert + (1.0 - convProb) * wpFail;
+
+        Double puntWp = null;
+        String puntLabel = walkOffPuntYds > 0 ? ("WALK-OFF PUNT (+" + walkOffPuntYds + "Y)") : "PUNT";
+        if (avgNetPuntYds > 0) {
+            int oppYfogAfterPunt = clampInt(100 - Math.max(20, yfog - avgNetPuntYds), 20, 95);
+            puntWp = estimateWinProbability(scoreDiff, Math.max(0, remSec - 8), false, oppYfogAfterPunt);
+        }
+
+        int fgDistance = yfog + 17;
+        int effectiveMaxFg = Math.max(0, maxRealisticFgDist + windFgDeltaYds);
+        Double fgWp = null;
+        double fgMakeProb = 0.0;
+        if (canKickFg && fgDistance <= effectiveMaxFg + 5) {
+            double margin = effectiveMaxFg - fgDistance;
+            fgMakeProb = clampDouble(0.58 + margin * 0.022, 0.08, 0.97);
+            double wpMake = estimateWinProbability(scoreDiff + 3, Math.max(0, remSec - 5), false, 75);
+            int missSpotOpp = Math.max(20, 100 - Math.min(99, yfog + 7));
+            double wpMiss = estimateWinProbability(scoreDiff, Math.max(0, remSec - 5), false, 100 - missSpotOpp);
+            fgWp = fgMakeProb * wpMake + (1.0 - fgMakeProb) * wpMiss;
+        }
+
+        String recAction = "GO FOR IT";
+        double recWp = goWp;
+        String recDetail = Math.round(convProb * 100) + "% est. conversion";
+
+        if (fgWp != null && fgWp > recWp) {
+            recAction = "FIELD GOAL";
+            recWp = fgWp;
+            recDetail = fgDistance + "-yd FG (" + Math.round(fgMakeProb * 100) + "% est. make)";
+        }
+        if (puntWp != null && puntWp > recWp) {
+            recAction = puntLabel;
+            recWp = puntWp;
+            recDetail = "~" + avgNetPuntYds + "-yd net field flip";
+        }
+
+        double bestAlt = -1.0;
+        if (fgWp != null && fgWp > bestAlt) bestAlt = fgWp;
+        if (puntWp != null && puntWp > bestAlt) bestAlt = puntWp;
+        Integer breakEven = null;
+        if (bestAlt >= 0.0 && wpConvert > wpFail + 0.005) {
+            int be = (int) Math.round(clampDouble(((bestAlt - wpFail) / (wpConvert - wpFail)) * 100.0, 1.0, 99.0));
+            breakEven = be;
+        }
+
+        return new FourthDownDecision(
+                tierLabel,
+                recAction,
+                recWp,
+                recDetail,
+                goWp,
+                (int) Math.round(convProb * 100),
+                fgWp,
+                fgDistance,
+                (int) Math.round(fgMakeProb * 100),
+                puntWp,
+                puntLabel,
+                avgNetPuntYds,
+                breakEven);
+    }
 }

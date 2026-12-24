@@ -397,6 +397,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (Wave12FlagshipSuite.handleActivityResult(requestCode, resultCode, data)) {
+            return;
+        }
         if (requestCode == REQ_VOICE_PLAY && resultCode == RESULT_OK && data != null) {
             ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             if (results != null && !results.isEmpty()) {
@@ -2039,6 +2042,94 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         dlg.dismiss();
                         DreambeansBridgeSuite.openGoogleDreambeansApp(MainActivity.this);
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_FILM,
+                "Film Room",
+                "Slow-mo & telestrator",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave12FlagshipSuite.showFilmRoomTelestratorSheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_RADAR,
+                "2D Spray & Gaps",
+                "12 pass zones + O-Line",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave12FlagshipSuite.showNextGenSprayAndRunGapSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_BOLT,
+                "Division 4th Bot",
+                "19-league Go / FG / Punt",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave12FlagshipSuite.showDivisionFourthDownBotSheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_RULES,
+                "What's the Ruling?",
+                "19-division ref casebook",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave12FlagshipSuite.showRefereeCasebookSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_QR,
+                "Tourney Director",
+                "Multi-field & live QR",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        openWave12TournamentDirector();
+                    }
+                },
+                ProStudioUi.ICON_SPEAKER_ON,
+                "Car Audio Mode",
+                "Drive home ★ My Teams",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        openCarAudioMode();
                     }
                 });
         secLeague.addView(spaceV(9));
@@ -3701,7 +3792,27 @@ public class MainActivity extends Activity {
         heroChips.addView(btnDepth);
         heroChips.addView(spaceH(6));
 
-        heroChips.addView(makeTopChip("2027 Offseason Log", GOLD_BANNER_BG, GOLD_BANNER_FG,
+        heroChips.addView(makeTopChip("Film Room", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave12FlagshipSuite.showFilmRoomTelestratorSheet(
+                                MainActivity.this, theme, game);
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
+        heroChips.addView(makeTopChip("2D Spray & Gaps", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave12FlagshipSuite.showNextGenSprayAndRunGapSheet(
+                                MainActivity.this, theme, game);
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
+        heroChips.addView(makeTopChip("2027 Offseason Log", 0xD8111B27, Color.WHITE,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -3984,7 +4095,16 @@ public class MainActivity extends Activity {
                 }));
         heroChips.addView(spaceH(6));
 
-        heroChips.addView(makeTopChip("2027 Rollover", GOLD_BANNER_BG, GOLD_BANNER_FG,
+        heroChips.addView(makeTopChip("Tourney Director", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openWave12TournamentDirector();
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
+        heroChips.addView(makeTopChip("2027 Rollover", 0xD8111B27, Color.WHITE,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -4275,6 +4395,37 @@ public class MainActivity extends Activity {
                 });
     }
 
+    private void openWave12TournamentDirector() {
+        Wave12FlagshipSuite.showTournamentDirectorSheet(
+                this,
+                theme,
+                game,
+                new Wave12FlagshipSuite.TournamentMatchupCallback() {
+                    @Override
+                    public void onLoadTournamentMatchup(
+                            String title,
+                            String awayName,
+                            String homeName,
+                            int awayScore,
+                            int homeScore) {
+                        game.title = title;
+                        if (awayName != null && !awayName.isEmpty()) game.awayName = awayName;
+                        if (homeName != null && !homeName.isEmpty()) game.homeName = homeName;
+                        game.awayScore = Math.max(0, awayScore);
+                        game.homeScore = Math.max(0, homeScore);
+                        activeTab = "scoreboard";
+                        dbHelper.saveActiveDraft(game);
+                        renderAllChromeAndContent();
+                        toast("Loaded tournament matchup: " + game.awayName + " vs " + game.homeName);
+                    }
+                });
+    }
+
+    public void openCarAudioMode() {
+        Wave12FlagshipSuite.showCarAudioDriveHomeDialog(
+                this, theme, rosterClient, paAnnouncer);
+    }
+
     // =========================================================================
     // TAB 4: 19-DIVISION RULEBOOK ATLAS (PHOTOGRAPHIC BANNER + 4-METRIC SPEC CARDS)
     // =========================================================================
@@ -4283,17 +4434,46 @@ public class MainActivity extends Activity {
         rulesHeroScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout rulesHeroChips = new LinearLayout(this);
         rulesHeroChips.setOrientation(LinearLayout.HORIZONTAL);
-        TextView btnOverride = makeTopChip(
-                "2027 Bylaws Override Editor",
+
+        TextView btnCasebook = makeTopChip(
+                "What's the Ruling? Casebook",
                 GOLD_BANNER_BG,
                 GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave12FlagshipSuite.showRefereeCasebookSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        ProStudioUi.attachStartIcon(this, btnCasebook, ProStudioUi.ICON_RULES, GOLD_BANNER_FG, 14f, 5f);
+        rulesHeroChips.addView(btnCasebook);
+        rulesHeroChips.addView(spaceH(6));
+
+        rulesHeroChips.addView(makeTopChip(
+                "4th-Down Bot",
+                0xD8111B27,
+                GOLD_BANNER_BG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave12FlagshipSuite.showDivisionFourthDownBotSheet(
+                                MainActivity.this, theme, game);
+                    }
+                }));
+        rulesHeroChips.addView(spaceH(6));
+
+        TextView btnOverride = makeTopChip(
+                "2027 Bylaws Override Editor",
+                0xD8111B27,
+                Color.WHITE,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         openWave10RuleOverrideEditor();
                     }
                 });
-        ProStudioUi.attachStartIcon(this, btnOverride, ProStudioUi.ICON_RULES, GOLD_BANNER_FG, 14f, 5f);
+        ProStudioUi.attachStartIcon(this, btnOverride, ProStudioUi.ICON_RULES, GOLD_BANNER_BG, 14f, 5f);
         rulesHeroChips.addView(btnOverride);
         rulesHeroScroll.addView(rulesHeroChips);
 

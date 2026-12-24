@@ -783,6 +783,21 @@ public final class Wave7LiveHubSuite {
                 heroPills.addView(spaceH(6));
             }
 
+            TextView btnCarAudio = makeChip("Car Audio", GOLD_BG, GOLD_FG);
+            btnCarAudio.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (activity instanceof MainActivity) {
+                        ((MainActivity) activity).openCarAudioMode();
+                    } else {
+                        Wave12FlagshipSuite.showCarAudioDriveHomeDialog(
+                                activity, theme, rosterClient, new StadiumPaAnnouncer(activity));
+                    }
+                }
+            });
+            heroPills.addView(btnCarAudio);
+            heroPills.addView(spaceH(6));
+
             boolean alertsOn = Wave8ProEcosystemSuite.isMyTeamAlertsEnabled(activity);
             TextView btnAlerts = makeChip(
                     alertsOn ? "Alerts: ON" : "Alerts: OFF",

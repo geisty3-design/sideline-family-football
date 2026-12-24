@@ -1,13 +1,13 @@
 {
   "name": "sideline-family-football",
-  "version": "4.7.0",
-  "description": "Photographic Pro-Sports American Football Broadcast Scorekeeper & Live Gameday Ecosystem (Two-Way Google Dreambeans Share-Target Locker & Photos/Gmail Personal Intelligence Bridge, 2027 Season Rollover, Multi-Week/Bowl Scoreboard, Injury Wire & Watch 4 Wi-Fi OTA)",
+  "version": "4.8.0",
+  "description": "Photographic Pro-Sports American Football Broadcast Scorekeeper & Live Gameday Ecosystem (Hudl-Style Film Room & Telestrator, Next-Gen 2D Pass Spray & Run-Gap Heatmap, 19-Division 4th-Down Bot & Ref Casebook, Multi-Field Tournament QR Director, Car Audio Mode, Two-Way Google Dreambeans Bridge & Watch 4 Wi-Fi OTA)",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/wave6Suite.js && node --check src/wave7LiveHub.js && node --check src/wave8ProEcosystem.js && node --check src/wave9UtilitySuite.js && node --check src/wave10Season2027Suite.js && node --check src/dreambeansBridge.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
+    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/wave6Suite.js && node --check src/wave7LiveHub.js && node --check src/wave8ProEcosystem.js && node --check src/wave9UtilitySuite.js && node --check src/wave10Season2027Suite.js && node --check src/dreambeansBridge.js && node --check src/wave12FlagshipSuite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
     "start": "node server.js",
     "dev": "node server.js"
   }
