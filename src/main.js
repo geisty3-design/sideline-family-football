@@ -137,6 +137,13 @@ import {
   openSidelineInjuryAndEmergencyModal,
   openTeamSeasonScheduleModal,
 } from './wave9UtilitySuite.js';
+import {
+  openOffseasonProgressionModal,
+  openPracticeScriptTimerModal,
+  openRuleOverrideEditorModal,
+  openSeasonRolloverWizardModal,
+  openVolunteerDutySheetModal,
+} from './wave10Season2027Suite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -8685,6 +8692,106 @@ function initWave9UtilitySuite() {
   $('btn-games-export-csv')?.addEventListener('click', openCsv);
 }
 
+function initWave10Season2027Suite() {
+  const closeToolbox = () => $('modal-toolbox')?.classList.add('hidden');
+
+  const openRulesEditor = () => {
+    closeToolbox();
+    openRuleOverrideEditorModal(
+      game.levelId,
+      FOOTBALL_LEVELS,
+      openOverachieverModal,
+      (updatedLevelId) => {
+        if (game.levelId === updatedLevelId) {
+          const lvl = getLevelById(updatedLevelId);
+          if (!clockRunning && game.plays.length === 0) {
+            game.clockSeconds = (lvl.periodMinutes || 8) * 60;
+          }
+        }
+        saveLocalState();
+        renderAll();
+        showAlert('2027 division rule override saved & active.');
+      }
+    );
+  };
+  $('btn-toolbox-rule-overrides')?.addEventListener('click', openRulesEditor);
+  $('btn-rules-open-overrides')?.addEventListener('click', openRulesEditor);
+
+  const openRollover = () => {
+    closeToolbox();
+    openSeasonRolloverWizardModal(
+      savedGames,
+      familyRoster,
+      game.levelId,
+      openOverachieverModal,
+      {
+        onSeasonRollover: ({ targetYear, nextLevelId, ageUpRoster, resetScoreboard }) => {
+          if (ageUpRoster && Array.isArray(familyRoster)) {
+            for (const pl of familyRoster) {
+              if (pl && pl.levelId === game.levelId) {
+                pl.levelId = nextLevelId;
+              }
+            }
+          }
+          if (resetScoreboard) {
+            const keepAway = game.awayName;
+            const keepHome = game.homeName;
+            const keepAwayCol = game.awayColor;
+            const keepHomeCol = game.homeColor;
+            game = createFreshGameState(nextLevelId);
+            game.awayName = keepAway;
+            game.homeName = keepHome;
+            game.awayColor = keepAwayCol;
+            game.homeColor = keepHomeCol;
+          } else if (ageUpRoster) {
+            game.levelId = nextLevelId;
+          }
+          if (!currentUser) {
+            savedGames = [];
+            try {
+              localStorage.setItem('sideline_local_games_v1', '[]');
+            } catch {
+              // ignore
+            }
+          }
+          saveLocalState();
+          renderAll();
+          showAlert(`Archived season vault & rolled over to ${targetYear}!`);
+        },
+      }
+    );
+  };
+  $('btn-toolbox-season-rollover')?.addEventListener('click', openRollover);
+  $('btn-games-open-rollover')?.addEventListener('click', openRollover);
+
+  const openOffseason = () => {
+    closeToolbox();
+    openOffseasonProgressionModal(
+      familyRoster,
+      () => (typeof combineElapsedMs === 'number' && combineElapsedMs > 0 ? combineElapsedMs / 1000 : 0),
+      openOverachieverModal
+    );
+  };
+  $('btn-toolbox-offseason-log')?.addEventListener('click', openOffseason);
+  $('btn-roster-open-progression')?.addEventListener('click', openOffseason);
+
+  const openPractice = () => {
+    closeToolbox();
+    openPracticeScriptTimerModal(openOverachieverModal, {
+      playAirhorn: () => playToneSequence('horn'),
+    });
+  };
+  $('btn-toolbox-practice-horn')?.addEventListener('click', openPractice);
+  $('btn-roster-open-practice')?.addEventListener('click', openPractice);
+
+  const openVolunteers = () => {
+    closeToolbox();
+    openVolunteerDutySheetModal(game, openOverachieverModal, (msg) => showAlert(msg));
+  };
+  $('btn-toolbox-volunteer-sheet')?.addEventListener('click', openVolunteers);
+  $('btn-games-open-volunteers')?.addEventListener('click', openVolunteers);
+}
+
 initEventListeners();
 initAutomationAndLiveSync();
 initOverachieverSuite();
@@ -8694,6 +8801,7 @@ initWave5BroadcastSuite();
 initWave6ProSuite();
 initWave7GoToFootballHub();
 initWave9UtilitySuite();
+initWave10Season2027Suite();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();

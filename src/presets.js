@@ -1160,5 +1160,34 @@ export const FOOTBALL_LEVELS = [
 ];
 
 export function getLevelById(levelId) {
-  return FOOTBALL_LEVELS.find((lvl) => lvl.id === levelId) || FOOTBALL_LEVELS[0];
+  const base = FOOTBALL_LEVELS.find((lvl) => lvl.id === levelId) || FOOTBALL_LEVELS[0];
+  try {
+    if (typeof localStorage === 'undefined') return base;
+    const raw = localStorage.getItem('sideline_rule_overrides_2027_v1');
+    if (!raw) return base;
+    const map = JSON.parse(raw);
+    const ov = map?.[base.id];
+    if (!ov) return base;
+    const clone = { ...base };
+    if (Number(ov.periodMinutes) > 0) clone.periodMinutes = Number(ov.periodMinutes);
+    if (Number(ov.playClockSec) > 0 && Array.isArray(clone.playClockPresets) && clone.playClockPresets.length > 0) {
+      clone.playClockPresets = [
+        { label: `${Math.round(Number(ov.playClockSec))}s Play Clock`, seconds: Math.round(Number(ov.playClockSec)), tenths: false },
+        ...clone.playClockPresets.slice(1),
+      ];
+    }
+    if (Number(ov.mercyDiffPts) > 0) clone.mercyDiff = Math.round(Number(ov.mercyDiffPts));
+    if (Number(ov.minPlaysPerPlayer) >= 0 && ov.minPlaysPerPlayer !== '') {
+      clone.minPlaysOverride = Math.round(Number(ov.minPlaysPerPlayer));
+    }
+    if (ov.seasonTag) clone.subLabel = `${ov.seasonTag} • ${clone.subLabel || ''}`.replace(/\s+•\s+$/, '');
+    const extra = [];
+    if (ov.weightAndAgeNote) extra.push(`[${ov.seasonTag || '2027'}] ${ov.weightAndAgeNote}`);
+    if (ov.customRuleSummary) extra.push(`[${ov.seasonTag || '2027'} Override] ${ov.customRuleSummary}`);
+    if (extra.length > 0) clone.familyNotes = [...extra, ...(clone.familyNotes || [])];
+    return clone;
+  } catch {
+    return base;
+  }
 }
+

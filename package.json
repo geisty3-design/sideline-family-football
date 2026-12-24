@@ -1,13 +1,13 @@
 {
   "name": "sideline-family-football",
-  "version": "4.5.0",
-  "description": "Photographic Pro-Sports American Football Broadcast Scorekeeper & Live Gameday Ecosystem (NFL/NCAA Season Schedules & TV Guide, Live Athlete Stat Dossiers, .CSV Stat Exporter, Scouting Notebook, Sideline Safety Vault, Gear Manager, Kickoff Weather & Watch 4 Suite)",
+  "version": "4.6.0",
+  "description": "Photographic Pro-Sports American Football Broadcast Scorekeeper & Live Gameday Ecosystem (2027 Season Rollover, BAYFL Live Rule Overrides, Multi-Week & Bowl Scoreboard, Injury/Transactions Wire, 2027 Draft Order, Practice Horn & Watch 4 Wi-Fi OTA)",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/wave6Suite.js && node --check src/wave7LiveHub.js && node --check src/wave8ProEcosystem.js && node --check src/wave9UtilitySuite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
+    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/wave6Suite.js && node --check src/wave7LiveHub.js && node --check src/wave8ProEcosystem.js && node --check src/wave9UtilitySuite.js && node --check src/wave10Season2027Suite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
     "start": "node server.js",
     "dev": "node server.js"
   }

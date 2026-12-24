@@ -103,7 +103,20 @@ public final class WatchMainActivity extends Activity {
     private boolean applyingRemoteSync = false;
     private String syncStatusBadge = "";
     private String latestReleaseNote = "";
+    private boolean watchOtaDownloading = false;
+    private int watchOtaProgressPct = 0;
+    private java.io.File pendingWatchOtaApk = null;
     private float crownAccumulator = 0f;
+
+    // Wave 10: Wrist Practice Multi-Period Airhorn Chain
+    private static final String[] PRACTICE_BLOCK_NAMES = {
+        "WARMUP", "INDY DRILLS", "WATER BREAK", "INSIDE RUN", "7v7 SKELLY", "REDZONE"
+    };
+    private static final int[] PRACTICE_BLOCK_MINS = {10, 15, 5, 15, 20, 10};
+    private boolean watchPracticeRunning = false;
+    private int watchPracticeIdx = 0;
+    private int watchPracticeSeconds = 10 * 60;
+    private TextView tvLivePracticeChainPill;
 
     // Wave 5 Pillar 3: Wrist Sub-Rotation / Hydration Break Timer & 6-Play MPR Checkoff
     private boolean subTimerRunning = false;
@@ -130,6 +143,45 @@ public final class WatchMainActivity extends Activity {
     private TextView tvLiveGameClock;
     private TextView tvLivePlayClock;
     private GestureDetector swipeDetector;
+
+    private final Runnable watchPracticeChainTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!watchPracticeRunning || isFinishing()) return;
+            if (watchPracticeSeconds > 1) {
+                watchPracticeSeconds--;
+                if (tvLivePracticeChainPill != null && activePage == PAGE_SUBS_MPR) {
+                    tvLivePracticeChainPill.setText(
+                            "⏸ " + PRACTICE_BLOCK_NAMES[watchPracticeIdx] + " "
+                                    + GameState.formatClock(watchPracticeSeconds));
+                }
+                clockHandler.postDelayed(this, 1000L);
+            } else {
+                if (ambientAodActive) {
+                    wakeFromWireframeAmbientAod();
+                }
+                haptics.expiredHorn();
+                if (watchPracticeIdx + 1 < PRACTICE_BLOCK_NAMES.length) {
+                    watchPracticeIdx++;
+                    watchPracticeSeconds = PRACTICE_BLOCK_MINS[watchPracticeIdx] * 60;
+                    toast("HORN • " + PRACTICE_BLOCK_NAMES[watchPracticeIdx] + " ("
+                            + PRACTICE_BLOCK_MINS[watchPracticeIdx] + "m)");
+                    if (activePage == PAGE_SUBS_MPR) {
+                        renderCurrentFace();
+                    }
+                    clockHandler.postDelayed(this, 1000L);
+                } else {
+                    watchPracticeRunning = false;
+                    watchPracticeIdx = 0;
+                    watchPracticeSeconds = PRACTICE_BLOCK_MINS[0] * 60;
+                    toast("PRACTICE COMPLETE!");
+                    if (activePage == PAGE_SUBS_MPR) {
+                        renderCurrentFace();
+                    }
+                }
+            }
+        }
+    };
 
     private final Runnable subTimerTick = new Runnable() {
         @Override
@@ -383,6 +435,34 @@ public final class WatchMainActivity extends Activity {
             clockHandler.postDelayed(remotePollTick, 1200L);
         }
         clockHandler.postDelayed(watchLiveAlertTick, 4500L);
+
+        // Silent background OTA check on Watch launch so new releases light up automatically
+        store.checkLatestWatchReleaseAsync(
+                getWatchVersionName(),
+                new WatchSyncAndStorage.ReleaseCheckListener() {
+                    @Override
+                    public void onReleaseResult(String latestTag, boolean isNewer, String message) {
+                        if (isNewer) {
+                            latestReleaseNote = message;
+                            if (!isFinishing() && activePage == PAGE_SYNC) {
+                                renderCurrentFace();
+                            }
+                        }
+                    }
+                });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingWatchOtaApk != null
+                && pendingWatchOtaApk.isFile()
+                && Build.VERSION.SDK_INT >= 26
+                && getPackageManager().canRequestPackageInstalls()) {
+            java.io.File toInstall = pendingWatchOtaApk;
+            pendingWatchOtaApk = null;
+            WatchSyncAndStorage.promptInstallWatchApk(this, toInstall);
+        }
     }
 
     @Override
@@ -1520,31 +1600,105 @@ public final class WatchMainActivity extends Activity {
         col.addView(resetRow);
         col.addView(spaceV(5));
 
-        String verTxt = latestReleaseNote.isEmpty()
-                ? ("v" + getWatchVersionName() + " • Tap to check update")
-                : latestReleaseNote;
-        TextView verChip = makeWatchText(verTxt, 9.5f, 0xFFAAB6C2, false);
-        verChip.setGravity(Gravity.CENTER);
-        verChip.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                latestReleaseNote = "Checking GitHub Releases...";
-                renderCurrentFace();
-                store.checkLatestWatchReleaseAsync(
-                        getWatchVersionName(),
-                        new WatchSyncAndStorage.ReleaseCheckListener() {
-                            @Override
-                            public void onReleaseResult(
-                                    String latestTag, boolean isNewer, String message) {
-                                latestReleaseNote = message;
-                                if (!isFinishing() && activePage == PAGE_SYNC) {
-                                    renderCurrentFace();
-                                }
+        final String watchApkUrl = store.getLatestWatchApkUrl();
+        final boolean hasReadyUpdate = watchApkUrl != null && !watchApkUrl.isEmpty();
+        String verTxt;
+        if (watchOtaDownloading) {
+            verTxt = "Downloading OTA... " + watchOtaProgressPct + "%";
+        } else if (pendingWatchOtaApk != null && pendingWatchOtaApk.isFile()) {
+            verTxt = "⬇ Tap to Finish Watch OTA Install";
+        } else if (!latestReleaseNote.isEmpty()) {
+            verTxt = latestReleaseNote;
+        } else {
+            verTxt = "v" + getWatchVersionName() + " • Check Wi-Fi OTA Update";
+        }
+
+        TextView verPill = makeWatchPill(
+                verTxt,
+                (hasReadyUpdate || pendingWatchOtaApk != null) ? GOLD_BG : 0xCC1A222A,
+                (hasReadyUpdate || pendingWatchOtaApk != null) ? GOLD_FG : 0xFFD6E0E8,
+                10f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (watchOtaDownloading) return;
+                        haptics.buttonClick();
+
+                        if (pendingWatchOtaApk != null && pendingWatchOtaApk.isFile()) {
+                            boolean started = WatchSyncAndStorage.promptInstallWatchApk(
+                                    WatchMainActivity.this, pendingWatchOtaApk);
+                            if (started) {
+                                pendingWatchOtaApk = null;
+                            } else {
+                                toast("Allow Install Unknown Apps, then return");
                             }
-                        });
-            }
-        });
-        col.addView(verChip);
+                            renderCurrentFace();
+                            return;
+                        }
+
+                        if (hasReadyUpdate) {
+                            watchOtaDownloading = true;
+                            watchOtaProgressPct = 0;
+                            renderCurrentFace();
+                            store.downloadWatchApkAsync(
+                                    WatchMainActivity.this,
+                                    watchApkUrl,
+                                    new WatchSyncAndStorage.WatchOtaDownloadListener() {
+                                        @Override
+                                        public void onProgress(int percent) {
+                                            watchOtaProgressPct = percent;
+                                            if (!isFinishing() && activePage == PAGE_SYNC) {
+                                                renderCurrentFace();
+                                            }
+                                        }
+
+                                        @Override
+                                        public void onDownloaded(java.io.File apkFile) {
+                                            watchOtaDownloading = false;
+                                            watchOtaProgressPct = 100;
+                                            boolean started = WatchSyncAndStorage.promptInstallWatchApk(
+                                                    WatchMainActivity.this, apkFile);
+                                            if (!started) {
+                                                pendingWatchOtaApk = apkFile;
+                                                latestReleaseNote = "Allow Install Unknown Apps, then tap";
+                                                toast("Enable Install Unknown Apps");
+                                            } else {
+                                                latestReleaseNote = "Launching Wear OS Installer...";
+                                            }
+                                            if (!isFinishing() && activePage == PAGE_SYNC) {
+                                                renderCurrentFace();
+                                            }
+                                        }
+
+                                        @Override
+                                        public void onError(String message) {
+                                            watchOtaDownloading = false;
+                                            latestReleaseNote = message;
+                                            if (!isFinishing() && activePage == PAGE_SYNC) {
+                                                renderCurrentFace();
+                                            }
+                                        }
+                                    });
+                            return;
+                        }
+
+                        latestReleaseNote = "Checking GitHub Releases...";
+                        renderCurrentFace();
+                        store.checkLatestWatchReleaseAsync(
+                                getWatchVersionName(),
+                                new WatchSyncAndStorage.ReleaseCheckListener() {
+                                    @Override
+                                    public void onReleaseResult(
+                                            String latestTag, boolean isNewer, String message) {
+                                        latestReleaseNote = message;
+                                        if (!isFinishing() && activePage == PAGE_SYNC) {
+                                            renderCurrentFace();
+                                        }
+                                    }
+                                });
+                    }
+                });
+        col.addView(verPill);
 
         return wrapInCircularScroll(col);
     }
@@ -2404,6 +2558,54 @@ public final class WatchMainActivity extends Activity {
         ProStudioUi.applyTabularDisplay(tvWatchCombine, 0.02f);
         tvLiveCombinePill = tvWatchCombine;
         col.addView(tvWatchCombine);
+        col.addView(spaceV(5));
+
+        // 2b. Wave 10: Wrist Practice Multi-Period Airhorn Chain (Warmup -> Indy -> Water -> Run -> 7v7 -> RedZone)
+        LinearLayout pracRow = new LinearLayout(this);
+        pracRow.setOrientation(LinearLayout.HORIZONTAL);
+        String pracTxt = (watchPracticeRunning ? "⏸ " : "▶ ")
+                + PRACTICE_BLOCK_NAMES[watchPracticeIdx] + " "
+                + GameState.formatClock(watchPracticeSeconds);
+        TextView tvPrac = makeWatchPill(
+                pracTxt,
+                watchPracticeRunning ? 0xFF1F6E43 : 0xCC1D2630,
+                watchPracticeRunning ? Color.WHITE : GOLD_BG,
+                10f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        watchPracticeRunning = !watchPracticeRunning;
+                        clockHandler.removeCallbacks(watchPracticeChainTick);
+                        if (watchPracticeRunning) {
+                            haptics.refereeWhistle();
+                            clockHandler.postDelayed(watchPracticeChainTick, 1000L);
+                        } else {
+                            haptics.buttonClick();
+                        }
+                        renderCurrentFace();
+                    }
+                });
+        ProStudioUi.applyTabularDisplay(tvPrac, 0.02f);
+        tvLivePracticeChainPill = tvPrac;
+        pracRow.addView(tvPrac, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        pracRow.addView(spaceH(4));
+        pracRow.addView(makeWatchPill(
+                "Next ▶",
+                0xCC1A222A,
+                Color.WHITE,
+                9.8f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        watchPracticeIdx = (watchPracticeIdx + 1) % PRACTICE_BLOCK_NAMES.length;
+                        watchPracticeSeconds = PRACTICE_BLOCK_MINS[watchPracticeIdx] * 60;
+                        haptics.expiredHorn();
+                        toast(PRACTICE_BLOCK_NAMES[watchPracticeIdx] + " ("
+                                + PRACTICE_BLOCK_MINS[watchPracticeIdx] + "m)");
+                        renderCurrentFace();
+                    }
+                }));
+        col.addView(pracRow);
         col.addView(spaceV(6));
 
         // 3. BAYFL 6-Play Minimum-Play (MPR) Wrist Snap Checkoff

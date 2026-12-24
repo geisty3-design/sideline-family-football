@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sideline-family-pixel-v4.5.0';
+const CACHE_NAME = 'sideline-family-pixel-v4.6.0';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -23,6 +23,7 @@ const APP_SHELL = [
   '/src/wave7LiveHub.js',
   '/src/wave8ProEcosystem.js',
   '/src/wave9UtilitySuite.js',
+  '/src/wave10Season2027Suite.js',
   '/src/firebase.js',
   '/src/rostersApi.js',
   '/src/d2Schools.js',

@@ -165,13 +165,45 @@ public final class FootballRulesEngine {
     }
 
     private static final List<LevelSpec> LEVELS = buildAllLevels();
+    private static final java.util.Map<String, LevelSpec> OVERRIDDEN_SPECS =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     public static List<LevelSpec> getAllLevels() {
         return LEVELS;
     }
 
+    public static LevelSpec getBaseLevelById(String id) {
+        if (id != null) {
+            for (LevelSpec spec : LEVELS) {
+                if (spec.id.equals(id)) {
+                    return spec;
+                }
+            }
+        }
+        return LEVELS.get(0);
+    }
+
+    public static void setOverriddenSpec(String id, LevelSpec customSpec) {
+        if (id == null) return;
+        if (customSpec == null) {
+            OVERRIDDEN_SPECS.remove(id);
+        } else {
+            OVERRIDDEN_SPECS.put(id, customSpec);
+        }
+    }
+
+    public static void clearAllOverriddenSpecs() {
+        OVERRIDDEN_SPECS.clear();
+    }
+
+    public static boolean hasOverride(String id) {
+        return id != null && OVERRIDDEN_SPECS.containsKey(id);
+    }
+
     public static LevelSpec getLevelById(String id) {
         if (id != null) {
+            LevelSpec ov = OVERRIDDEN_SPECS.get(id);
+            if (ov != null) return ov;
             for (LevelSpec spec : LEVELS) {
                 if (spec.id.equals(id)) {
                     return spec;

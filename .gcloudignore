@@ -4,6 +4,7 @@
 .env.*
 *.log
 android-pixel/build/
+android-watch/build/
 android-pixel/keystore/
 geisty3-design/
 upload/

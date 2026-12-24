@@ -262,4 +262,21 @@ public final class SidelineDatabaseHelper extends SQLiteOpenHelper {
         } catch (Exception ignored) {
         }
     }
+
+    public void updateFamilyPlayerLevelId(long id, String nextLevelId) {
+        if (nextLevelId == null || nextLevelId.trim().isEmpty()) return;
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("level_id", nextLevelId.trim());
+            getWritableDatabase().update("family_players", cv, "id = ?", new String[] {String.valueOf(id)});
+        } catch (Exception ignored) {
+        }
+    }
+
+    public void clearAllSavedGames() {
+        try {
+            getWritableDatabase().delete("saved_games", null, null);
+        } catch (Exception ignored) {
+        }
+    }
 }

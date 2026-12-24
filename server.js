@@ -616,12 +616,20 @@ function parseEspnScoreboardEvents(root, league, ruleLevelId) {
     const venueCity = String(comp?.venue?.address?.city || '').trim();
     const venueState = String(comp?.venue?.address?.state || '').trim();
     const venueIndoor = Boolean(comp?.venue?.indoor);
+    const eventHeadline = String(
+      comp?.notes?.[0]?.headline || ev?.notes?.[0]?.headline || ''
+    ).trim();
+    const seasonType = Number(ev?.season?.type || root?.season?.type || 2);
+    const weekNumber = Number(ev?.week?.number || root?.week?.number || 0);
 
     out.push({
       eventId: String(ev.id),
       league,
       ruleLevelId,
       shortTitle: ev.shortName || `${awayAbbr} @ ${homeAbbr}`,
+      eventHeadline,
+      seasonType,
+      weekNumber,
       kickoffIso: String(ev.date || ''),
       state,
       statusDetail,
@@ -708,10 +716,21 @@ async function fetchNflStandingsHub() {
       const pf = Math.round(Number(statMap.pointsFor_num || 0));
       const pa = Math.round(Number(statMap.pointsAgainst_num || 0));
       const diff = pf - pa;
+      const totalGames = wins + losses + ties;
+      const winPctNum =
+        Number.isFinite(statMap.winPercent_num) && totalGames > 0 && statMap.winPercent_num > 0
+          ? Number(statMap.winPercent_num)
+          : totalGames > 0
+            ? (wins + 0.5 * ties) / totalGames
+            : 0;
+      const clincher = String(statMap.clincher || e?.note?.description || t?.clincher || '')
+        .trim()
+        .toLowerCase();
       list.push({
         conference: confName,
         division: divName,
         seed,
+        clincher,
         teamId: String(t.id || ''),
         name: t.displayName || t.shortDisplayName || t.name || 'Team',
         shortName: t.shortDisplayName || t.name || 'Team',
@@ -724,9 +743,11 @@ async function fetchNflStandingsHub() {
         record:
           statMap.overall ||
           (ties > 0 ? `${wins}-${losses}-${ties}` : `${wins}-${losses}`),
-        winPct: String(statMap.winPercent || '.000'),
+        winPct: String(statMap.winPercent || (totalGames > 0 ? winPctNum.toFixed(3).replace(/^0/, '') : '.000')),
+        winPctNum,
         pf,
         pa,
+        diffNum: diff,
         diff: (diff >= 0 ? `+${diff}` : String(diff)),
         streak: String(statMap.streak || ''),
       });
@@ -2621,15 +2642,341 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Live ESPN NFL & NCAA Scoreboard Auto-Sync feed
+  // Wave 10: Live Pre-Kickoff Injury Wire & Transactions Feed (My Teams + League Wire)
+  if (pathname === '/api/football-hub/team-wire') {
+    try {
+      const leagueParam = (parsedUrl.searchParams.get('league') || 'all').trim();
+      const rawTeams = (parsedUrl.searchParams.get('teams') || '').trim();
+      const cacheKey = `team_wire:${leagueParam}:${rawTeams.toUpperCase()}`;
+      const hitCache = hubCache.get(cacheKey);
+      if (hitCache && Date.now() < hitCache.expiresAt) {
+        sendJson(res, 200, hitCache.payload);
+        return;
+      }
+
+      const [allDirectory, nflTxJson, cfbTxJson] = await Promise.all([
+        loadAllProAndCollegeTeams().catch(() => []),
+        leagueParam === 'college-football'
+          ? Promise.resolve({})
+          : fetchJsonWithTimeout(
+              'https://site.api.espn.com/apis/site/v2/sports/football/nfl/transactions?limit=45',
+              8000
+            ).catch(() => ({})),
+        leagueParam === 'nfl'
+          ? Promise.resolve({})
+          : fetchJsonWithTimeout(
+              'https://site.api.espn.com/apis/site/v2/sports/football/college-football/transactions?limit=30',
+              8000
+            ).catch(() => ({})),
+      ]);
+
+      // Parse requested favorite team keys (format: "nfl:PHI,college-football:PSU" or "PHI,KC")
+      const requestedSpecs = rawTeams
+        ? rawTeams
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 8)
+        : [];
+      const resolvedTeams = [];
+      for (const spec of requestedSpecs) {
+        const parts = spec.includes(':') ? spec.split(':') : ['', spec];
+        const lgHint = parts[0].toLowerCase();
+        const code = (parts[1] || '').toUpperCase();
+        if (!code) continue;
+        const match = allDirectory.find(
+          (t) =>
+            (!lgHint || t.league === lgHint) &&
+            (String(t.abbreviation || '').toUpperCase() === code || String(t.id) === code)
+        );
+        if (match && !resolvedTeams.some((x) => x.league === match.league && x.id === match.id)) {
+          resolvedTeams.push(match);
+        }
+      }
+
+      const favAbbrevSet = new Set(resolvedTeams.map((t) => String(t.abbreviation || '').toUpperCase()));
+
+      // 1. Parse live ESPN Transactions feed
+      const parseTxList = (txJson, lgTag) => {
+        const items = Array.isArray(txJson?.transactions) ? txJson.transactions : [];
+        const out = [];
+        for (const tx of items) {
+          const desc = String(tx?.description || tx?.text || '').trim();
+          if (!desc) continue;
+          const tm = tx?.team || {};
+          const abbr = String(tm.abbreviation || '').toUpperCase();
+          out.push({
+            league: lgTag,
+            dateIso: String(tx?.date || ''),
+            teamAbbrev: abbr,
+            teamName: String(tm.displayName || tm.shortDisplayName || abbr || lgTag.toUpperCase()),
+            teamLogo: resolveEspnTeamLogo(tm, lgTag === 'NCAA' ? 'college-football' : 'nfl'),
+            description: desc,
+            isFavorite: favAbbrevSet.has(abbr),
+          });
+        }
+        return out;
+      };
+
+      const transactions = [
+        ...parseTxList(nflTxJson, 'NFL'),
+        ...parseTxList(cfbTxJson, 'NCAA'),
+      ].sort((a, b) => {
+        if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1;
+        return String(b.dateIso).localeCompare(String(a.dateIso));
+      });
+
+      // 2. Live Pre-Kickoff Team Injury Designations (from live ESPN team roster injuries or active scoreboard games)
+      const injuries = [];
+      const seenInj = new Set();
+
+      if (resolvedTeams.length > 0) {
+        const rosterResults = await Promise.all(
+          resolvedTeams.slice(0, 6).map(async (tm) => {
+            try {
+              const rJson = await fetchJsonWithTimeout(
+                `https://site.api.espn.com/apis/site/v2/sports/football/${tm.league}/teams/${tm.id}/roster?limit=250`,
+                7500
+              );
+              return { tm, rJson };
+            } catch {
+              return { tm, rJson: null };
+            }
+          })
+        );
+
+        for (const { tm, rJson } of rosterResults) {
+          if (!rJson) continue;
+          const groups = Array.isArray(rJson.athletes) ? rJson.athletes : [];
+          for (const grp of groups) {
+            const list = Array.isArray(grp?.items) ? grp.items : [grp];
+            for (const ath of list) {
+              if (!ath || typeof ath !== 'object') continue;
+              const inj0 = Array.isArray(ath.injuries) && ath.injuries.length > 0 ? ath.injuries[0] : null;
+              const stType = String(ath?.status?.type || 'active').toLowerCase();
+              const stName = String(ath?.status?.name || ath?.status?.abbreviation || '').trim();
+              if (!inj0 && (stType === 'active' || !stName)) continue;
+
+              const name = String(ath.displayName || ath.fullName || '').trim();
+              if (!name) continue;
+              const key = `${tm.league}:${ath.id || name}`;
+              if (seenInj.has(key)) continue;
+              seenInj.add(key);
+
+              const rawStatus = inj0?.status || stName || 'Note';
+              const detail = inj0
+                ? String(
+                    [inj0?.details?.type, inj0?.shortComment || inj0?.longComment]
+                      .filter(Boolean)
+                      .join(' — ')
+                  )
+                    .trim()
+                    .slice(0, 140)
+                : stName;
+
+              injuries.push({
+                athleteId: String(ath.id || ''),
+                league: tm.league,
+                teamAbbrev: String(tm.abbreviation || '').toUpperCase(),
+                teamName: String(tm.displayName || tm.shortName || ''),
+                teamLogo: tm.logo || '',
+                isFavorite: true,
+                name,
+                jersey: ath.jersey != null ? String(ath.jersey) : '',
+                position: String(ath?.position?.abbreviation || ''),
+                headshot: resolveEspnHeadshot(ath, tm.league),
+                status: normalizeInjuryTag(rawStatus),
+                rawStatus: String(rawStatus),
+                detail,
+              });
+            }
+          }
+        }
+      }
+
+      // Fallback / supplement from upcoming live NFL scoreboard game summaries when no starred teams had injuries
+      if (injuries.length === 0 && leagueParam !== 'college-football') {
+        try {
+          const sb = await fetchJsonWithTimeout(
+            'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=16',
+            7000
+          );
+          const evIds = (Array.isArray(sb?.events) ? sb.events : [])
+            .filter((e) => e?.competitions?.[0]?.status?.type?.state !== 'post')
+            .slice(0, 3)
+            .map((e) => String(e.id));
+          const sums = await Promise.all(
+            evIds.map((eid) => fetchGameCenterSummary('nfl', eid).catch(() => null))
+          );
+          for (const s of sums) {
+            for (const block of s?.injuries || []) {
+              for (const it of (block.items || []).slice(0, 8)) {
+                const key = `nfl:${it.athleteId || it.name}`;
+                if (seenInj.has(key)) continue;
+                seenInj.add(key);
+                injuries.push({
+                  athleteId: String(it.athleteId || ''),
+                  league: 'nfl',
+                  teamAbbrev: String(block.teamAbbrev || ''),
+                  teamName: String(block.teamAbbrev || ''),
+                  teamLogo: String(block.teamLogo || ''),
+                  isFavorite: favAbbrevSet.has(String(block.teamAbbrev || '').toUpperCase()),
+                  name: it.name,
+                  jersey: it.jersey || '',
+                  position: it.position || '',
+                  headshot: it.headshot || '',
+                  status: it.status || 'NOTE',
+                  rawStatus: it.rawStatus || it.status || '',
+                  detail: it.detail || '',
+                });
+              }
+            }
+          }
+        } catch {
+          // optional supplement
+        }
+      }
+
+      const rankInj = (tag) => {
+        if (tag === 'OUT') return 0;
+        if (tag === 'DOUBT') return 1;
+        if (tag === 'QUEST') return 2;
+        if (tag === 'IR') return 3;
+        return 4;
+      };
+      injuries.sort((a, b) => {
+        if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1;
+        return rankInj(a.status) - rankInj(b.status);
+      });
+
+      const payload = {
+        ok: true,
+        updatedAt: new Date().toISOString(),
+        teamCount: resolvedTeams.length,
+        injuries: injuries.slice(0, 60),
+        transactions: transactions.slice(0, 45),
+      };
+      hubCache.set(cacheKey, { expiresAt: Date.now() + 2 * 60 * 1000, payload });
+      sendJson(res, 200, payload);
+    } catch (err) {
+      sendJson(res, 502, {
+        error: 'Live Injury & Transactions Wire temporarily unavailable',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
+  // Wave 10: Live 2027 NFL Draft Order (1-32) & Playoff Clinching / Bubble Tracker (100% Real Standings)
+  if (pathname === '/api/football-hub/draft-order') {
+    try {
+      const conferences = await fetchNflStandingsHub();
+      const allTeams = [];
+      for (const c of conferences || []) {
+        for (const t of c?.teams || []) {
+          allTeams.push(t);
+        }
+      }
+
+      const classifyBubble = (tm, confTeams) => {
+        const cl = String(tm.clincher || '').toLowerCase();
+        if (cl === 'z' || cl === '*') return { code: 'CLINCHED_1', label: 'CLINCHED #1 SEED' };
+        if (cl === 'y') return { code: 'CLINCHED_DIV', label: 'CLINCHED DIVISION' };
+        if (cl === 'x') return { code: 'CLINCHED_WC', label: 'CLINCHED PLAYOFFS' };
+        if (cl === 'e') return { code: 'ELIMINATED', label: 'ELIMINATED' };
+        if (tm.seed >= 1 && tm.seed <= 4) return { code: 'DIV_LEADER', label: `DIV LEADER (#${tm.seed})` };
+        if (tm.seed >= 5 && tm.seed <= 7) return { code: 'WILDCARD', label: `WILD CARD (#${tm.seed})` };
+        const seed7 = confTeams.find((x) => x.seed === 7);
+        if (seed7) {
+          const gamesBack = ((seed7.wins - tm.wins) + (tm.losses - seed7.losses)) / 2;
+          if (gamesBack <= 2.5) {
+            return {
+              code: 'BUBBLE',
+              label: gamesBack <= 0 ? 'ON BUBBLE (TIEBREAKER)' : `IN THE HUNT (${gamesBack.toFixed(1)} GB)`,
+            };
+          }
+        }
+        return { code: 'OUTSIDE', label: 'OUTSIDE PICTURE' };
+      };
+
+      const confMap = new Map();
+      for (const c of conferences || []) {
+        confMap.set(c.conference, c.teams || []);
+      }
+
+      const enriched = allTeams.map((tm) => {
+        const bubble = classifyBubble(tm, confMap.get(tm.conference) || []);
+        return { ...tm, clinchCode: bubble.code, clinchLabel: bubble.label };
+      });
+
+      const nonPlayoff = enriched
+        .filter((t) => !(t.seed >= 1 && t.seed <= 7))
+        .sort((a, b) => {
+          if (a.winPctNum !== b.winPctNum) return a.winPctNum - b.winPctNum;
+          if (a.diffNum !== b.diffNum) return a.diffNum - b.diffNum;
+          return a.pf - b.pf;
+        });
+
+      const playoffBound = enriched
+        .filter((t) => t.seed >= 1 && t.seed <= 7)
+        .sort((a, b) => {
+          if (b.seed !== a.seed) return b.seed - a.seed;
+          if (a.winPctNum !== b.winPctNum) return a.winPctNum - b.winPctNum;
+          return a.diffNum - b.diffNum;
+        });
+
+      const draftOrder = [...nonPlayoff, ...playoffBound].map((tm, idx) => ({
+        pick: idx + 1,
+        isPlayoffSlot: tm.seed >= 1 && tm.seed <= 7,
+        ...tm,
+      }));
+
+      sendJson(res, 200, {
+        ok: true,
+        updatedAt: new Date().toISOString(),
+        count: draftOrder.length,
+        draftOrder,
+      });
+    } catch (err) {
+      sendJson(res, 502, {
+        error: 'Live NFL Draft Order & Bubble feed temporarily unavailable',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
+  // Live ESPN NFL & NCAA Scoreboard Auto-Sync feed (Wave 10: Multi-Week, Date & Postseason/Bowl Picker)
   if (pathname === '/api/live-scoreboard') {
     try {
       const leagueFilter = (parsedUrl.searchParams.get('league') || 'all').trim();
+      const rawDates = (parsedUrl.searchParams.get('dates') || '').trim();
+      const rawSeasonType = (parsedUrl.searchParams.get('seasontype') || '').trim();
+      const rawWeek = (parsedUrl.searchParams.get('week') || '').trim();
+      const rawMode = (parsedUrl.searchParams.get('mode') || '').trim();
+
+      const datesParam = /^[0-9]{8}(-[0-9]{8})?$/.test(rawDates) ? rawDates : '';
+      const seasonTypeParam = /^[1-4]$/.test(rawSeasonType) ? rawSeasonType : '';
+      const weekParam = /^[0-9]{1,2}$/.test(rawWeek) ? rawWeek : '';
+
+      const buildExtraQs = (forLeague) => {
+        const parts = [];
+        if (rawMode === 'bowls' && forLeague === 'college-football') {
+          parts.push('seasontype=3');
+          parts.push('groups=80');
+        } else {
+          if (datesParam) parts.push(`dates=${datesParam}`);
+          if (seasonTypeParam) parts.push(`seasontype=${seasonTypeParam}`);
+          if (weekParam) parts.push(`week=${weekParam}`);
+        }
+        return parts.length > 0 ? `&${parts.join('&')}` : '';
+      };
+
       const tasks = [];
-      if (leagueFilter !== 'college-football') {
+      if (leagueFilter !== 'college-football' && rawMode !== 'bowls') {
         tasks.push(
           fetchJsonWithTimeout(
-            'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=50'
+            `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=60${buildExtraQs('nfl')}`
           )
             .then((j) => parseEspnScoreboardEvents(j, 'nfl', 'pro_nfl'))
             .catch(() => [])
@@ -2638,7 +2985,7 @@ const server = http.createServer(async (req, res) => {
       if (leagueFilter !== 'nfl') {
         tasks.push(
           fetchJsonWithTimeout(
-            'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=120'
+            `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=150${buildExtraQs('college-football')}`
           )
             .then((j) => parseEspnScoreboardEvents(j, 'college-football', 'college'))
             .catch(() => [])
@@ -2650,14 +2997,26 @@ const server = http.createServer(async (req, res) => {
         const rDiff = rank(a.state) - rank(b.state);
         if (rDiff !== 0) return rDiff;
         if (a.isRedZone !== b.isRedZone) return a.isRedZone ? -1 : 1;
-        return 0;
+        return String(a.kickoffIso || '').localeCompare(String(b.kickoffIso || ''));
       });
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
       });
-      res.end(JSON.stringify({ count: games.length, games }));
+      res.end(
+        JSON.stringify({
+          count: games.length,
+          query: {
+            league: leagueFilter,
+            dates: datesParam,
+            seasontype: seasonTypeParam,
+            week: weekParam,
+            mode: rawMode,
+          },
+          games,
+        })
+      );
     } catch (err) {
       sendJson(res, 502, {
         error: 'Live ESPN scoreboard unavailable',

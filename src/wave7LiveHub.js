@@ -32,6 +32,10 @@ import {
   openLiveAthleteDossierModal,
   openTeamSeasonScheduleModal,
 } from './wave9UtilitySuite.js';
+import {
+  openLiveInjuryAndTransactionsModal,
+  renderDraftOrderAndClinchingHtml,
+} from './wave10Season2027Suite.js';
 
 const FAV_TEAMS_KEY = 'sideline_fav_teams_v43';
 const YOUTH_PORTRAITS_KEY = 'sideline_youth_portraits_v43';
@@ -44,9 +48,16 @@ let footballNewsData = [];
 
 let activeHubSection = 'scores'; // 'scores' | 'quadbox' | 'fantasy' | 'playoffs' | 'standings' | 'news'
 let activeScoreFilter = 'all'; // 'all' | 'favs' | 'redzone' | 'nfl' | 'top25' | 'ncaa'
-let activeStandingsFilter = 'AFC'; // 'AFC' | 'NFC' | 'TOP25'
+let activeStandingsFilter = 'AFC'; // 'AFC' | 'NFC' | 'DRAFT' | 'TOP25'
 let scoreSearchQuery = '';
 let fantasySearchQuery = '';
+let scoreboardSlateState = {
+  preset: 'live', // 'live' | 'date' | 'bowls' | 'nfl_reg' | 'nfl_post'
+  dateOffsetDays: 0,
+  nflWeek: 17,
+  nflPostWeek: 1,
+};
+let scoreboardLoading = false;
 let hubRefreshTimer = null;
 let lastHubFetchAt = 0;
 
@@ -341,10 +352,76 @@ export function renderTopPerformersStripHtml(game, activeRosters = {}) {
   `;
 }
 
+function formatYyyyMmDdOffset(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + Number(offsetDays || 0));
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
+}
+
+function formatReadableDateOffset(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + Number(offsetDays || 0));
+  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function buildScoreboardQuerySpec() {
+  const st = scoreboardSlateState;
+  if (st.preset === 'date') {
+    const dt = formatYyyyMmDdOffset(st.dateOffsetDays);
+    return {
+      serverQs: `league=all&dates=${dt}`,
+      nflExtra: `&dates=${dt}`,
+      cfbExtra: `&dates=${dt}`,
+      includeNfl: true,
+      includeCfb: true,
+    };
+  }
+  if (st.preset === 'bowls') {
+    return {
+      serverQs: 'league=college-football&mode=bowls',
+      nflExtra: '',
+      cfbExtra: '&seasontype=3&groups=80',
+      includeNfl: false,
+      includeCfb: true,
+    };
+  }
+  if (st.preset === 'nfl_reg') {
+    const wk = Math.max(1, Math.min(18, Number(st.nflWeek || 17)));
+    return {
+      serverQs: `league=nfl&seasontype=2&week=${wk}`,
+      nflExtra: `&seasontype=2&week=${wk}`,
+      cfbExtra: '',
+      includeNfl: true,
+      includeCfb: false,
+    };
+  }
+  if (st.preset === 'nfl_post') {
+    const wk = Math.max(1, Math.min(5, Number(st.nflPostWeek || 1)));
+    return {
+      serverQs: `league=nfl&seasontype=3&week=${wk}`,
+      nflExtra: `&seasontype=3&week=${wk}`,
+      cfbExtra: '',
+      includeNfl: true,
+      includeCfb: false,
+    };
+  }
+  return {
+    serverQs: 'league=all',
+    nflExtra: '',
+    cfbExtra: '',
+    includeNfl: true,
+    includeCfb: true,
+  };
+}
+
 // --- Live Data Fetchers (Cloud Run Primary + Direct Browser ESPN Fallback) ---
 async function fetchLiveGamesDual() {
+  const spec = buildScoreboardQuerySpec();
   try {
-    const r = await fetch('/api/live-scoreboard?league=all');
+    const r = await fetch(`/api/live-scoreboard?${spec.serverQs}`);
     if (r.ok) {
       const j = await r.json();
       if (Array.isArray(j.games)) return j.games;
@@ -354,12 +431,16 @@ async function fetchLiveGamesDual() {
   }
 
   const [nfl, cfb] = await Promise.all([
-    fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=50')
-      .then((r) => r.json())
-      .catch(() => ({ events: [] })),
-    fetch('https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=120')
-      .then((r) => r.json())
-      .catch(() => ({ events: [] })),
+    spec.includeNfl
+      ? fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=60${spec.nflExtra}`)
+          .then((r) => r.json())
+          .catch(() => ({ events: [] }))
+      : Promise.resolve({ events: [] }),
+    spec.includeCfb
+      ? fetch(`https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=150${spec.cfbExtra}`)
+          .then((r) => r.json())
+          .catch(() => ({ events: [] }))
+      : Promise.resolve({ events: [] }),
   ]);
 
   const mapEv = (ev, league, ruleLevelId) => {
@@ -380,6 +461,7 @@ async function fetchLiveGamesDual() {
       league,
       ruleLevelId,
       shortTitle: ev.shortName || `${at.abbreviation} @ ${ht.abbreviation}`,
+      eventHeadline: String(comp?.notes?.[0]?.headline || ev?.notes?.[0]?.headline || '').trim(),
       state,
       statusDetail: st?.type?.shortDetail || st?.type?.detail || '',
       isRedZone: Boolean(sit?.isRedZone),
@@ -726,7 +808,50 @@ export function renderLiveFootballHubView(callbacks = {}) {
     ['ncaa', 'All NCAA'],
   ];
 
+  const nflPostLabels = [
+    [1, 'Wild Card'],
+    [2, 'Divisional'],
+    [3, 'Conf Champ'],
+    [5, 'Super Bowl'],
+  ];
+
+  const dateBadgeLabel =
+    scoreboardSlateState.preset === 'date'
+      ? formatReadableDateOffset(scoreboardSlateState.dateOffsetDays)
+      : 'Today';
+
   container.innerHTML = `
+    <div class="panel-card" style="padding:10px 12px;margin-bottom:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+        <button type="button" class="live-filter-chip ${scoreboardSlateState.preset === 'live' ? 'active' : ''}" data-slate-preset="live">Live / Current</button>
+        <button type="button" class="live-filter-chip" data-slate-day-delta="-1" title="Previous Day">&larr; -1d</button>
+        <button type="button" class="live-filter-chip ${scoreboardSlateState.preset === 'date' ? 'active' : ''}" data-slate-preset="date">${esc(dateBadgeLabel)}</button>
+        <button type="button" class="live-filter-chip" data-slate-day-delta="1" title="Next Day">+1d &rarr;</button>
+        <button type="button" class="live-filter-chip ${scoreboardSlateState.preset === 'bowls' ? 'active' : ''}" data-slate-preset="bowls">College Bowls &amp; CFP</button>
+        <select id="sel-slate-nfl-week" class="text-input" style="width:auto;padding:4px 8px;height:32px;font-size:0.78rem;">
+          <option value="">NFL Reg Week...</option>
+          ${Array.from({ length: 18 }, (_, i) => i + 1)
+            .map(
+              (w) =>
+                `<option value="${w}" ${scoreboardSlateState.preset === 'nfl_reg' && scoreboardSlateState.nflWeek === w ? 'selected' : ''}>NFL Week ${w}</option>`
+            )
+            .join('')}
+        </select>
+        <select id="sel-slate-nfl-post" class="text-input" style="width:auto;padding:4px 8px;height:32px;font-size:0.78rem;">
+          <option value="">NFL Playoffs...</option>
+          ${nflPostLabels
+            .map(
+              ([wk, lbl]) =>
+                `<option value="${wk}" ${scoreboardSlateState.preset === 'nfl_post' && scoreboardSlateState.nflPostWeek === wk ? 'selected' : ''}>NFL ${esc(lbl)}</option>`
+            )
+            .join('')}
+        </select>
+      </div>
+      <button type="button" id="btn-open-injury-tx-wire" class="photo-glass-btn photo-glass-btn--gold">
+        Injury &amp; Transactions Wire
+      </button>
+    </div>
+
     <div class="live-hub-filter-bar">
       <div class="live-hub-chips">
         ${filters
@@ -748,13 +873,76 @@ export function renderLiveFootballHubView(callbacks = {}) {
     </div>
 
     ${
-      filtered.length === 0
-        ? `<div class="panel-card"><div class="empty-state">No matchups match this filter right now. Try <strong>All</strong> or <strong>NFL</strong>.</div></div>`
-        : `<div class="live-scorecards-grid">
-            ${filtered.slice(0, 60).map((g) => renderAppleSportsGameCardHtml(g)).join('')}
-          </div>`
+      scoreboardLoading
+        ? `<div class="panel-card"><div class="empty-state">Loading selected ESPN slate...</div></div>`
+        : filtered.length === 0
+          ? `<div class="panel-card"><div class="empty-state">No matchups scheduled on this slate/filter. Try <strong>Live / Current</strong>, <strong>College Bowls &amp; CFP</strong>, or another week.</div></div>`
+          : `<div class="live-scorecards-grid">
+              ${filtered.slice(0, 75).map((g) => renderAppleSportsGameCardHtml(g)).join('')}
+            </div>`
     }
   `;
+
+  const reloadSlate = async () => {
+    scoreboardLoading = true;
+    renderLiveFootballHubView(callbacks);
+    try {
+      const nextGames = await fetchLiveGamesDual();
+      if (Array.isArray(nextGames)) liveHubGames = nextGames;
+    } finally {
+      scoreboardLoading = false;
+      renderLiveFootballHubView(callbacks);
+    }
+  };
+
+  container.querySelectorAll('[data-slate-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = btn.getAttribute('data-slate-preset') || 'live';
+      scoreboardSlateState.preset = p;
+      if (p === 'live') scoreboardSlateState.dateOffsetDays = 0;
+      if (p === 'bowls') activeScoreFilter = 'all';
+      reloadSlate();
+    });
+  });
+
+  container.querySelectorAll('[data-slate-day-delta]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const delta = Number(btn.getAttribute('data-slate-day-delta') || 0);
+      if (scoreboardSlateState.preset !== 'date') {
+        scoreboardSlateState.preset = 'date';
+        scoreboardSlateState.dateOffsetDays = delta;
+      } else {
+        scoreboardSlateState.dateOffsetDays += delta;
+      }
+      reloadSlate();
+    });
+  });
+
+  container.querySelector('#sel-slate-nfl-week')?.addEventListener('change', (e) => {
+    const wk = Number(e.target.value || 0);
+    if (wk >= 1 && wk <= 18) {
+      scoreboardSlateState.preset = 'nfl_reg';
+      scoreboardSlateState.nflWeek = wk;
+      activeScoreFilter = 'all';
+      reloadSlate();
+    }
+  });
+
+  container.querySelector('#sel-slate-nfl-post')?.addEventListener('change', (e) => {
+    const wk = Number(e.target.value || 0);
+    if (wk >= 1 && wk <= 5) {
+      scoreboardSlateState.preset = 'nfl_post';
+      scoreboardSlateState.nflPostWeek = wk;
+      activeScoreFilter = 'all';
+      reloadSlate();
+    }
+  });
+
+  container.querySelector('#btn-open-injury-tx-wire')?.addEventListener('click', () => {
+    openLiveInjuryAndTransactionsModal(loadFavoriteTeamKeys(), callbacks.openModal, (athInfo) => {
+      openLiveAthleteDossierModal(athInfo, callbacks.openModal);
+    });
+  });
 
   container.querySelectorAll('[data-score-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -867,6 +1055,11 @@ function renderAppleSportsGameCardHtml(g) {
 
   return `
     <article class="apple-game-card ${g.isRedZone ? 'is-redzone' : ''} ${isLive ? 'is-live' : ''}" style="--away-c:${esc(g.awayColorHex)};--home-c:${esc(g.homeColorHex)};">
+      ${
+        g.eventHeadline
+          ? `<div style="font-size:0.68rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#fcc934;margin-bottom:4px;">${esc(g.eventHeadline)}</div>`
+          : ''
+      }
       <div class="apple-game-top">
         <div style="display:flex;align-items:center;gap:6px;">
           <span class="apple-league-pill">${g.league === 'nfl' ? 'NFL' : 'NCAA'}</span>
@@ -944,16 +1137,19 @@ function renderAppleSportsGameCardHtml(g) {
   `;
 }
 
-// --- Standings (NFL AFC / NFC Playoff Picture) & NCAA Top 25 Rankings ---
+// --- Standings (NFL AFC / NFC Playoff Picture / 2027 Draft Order & Bubble) & NCAA Top 25 Rankings ---
 function renderStandingsAndRankingsHtml() {
   const tabs = [
     ['AFC', 'NFL • AFC'],
     ['NFC', 'NFL • NFC'],
+    ['DRAFT', '2027 Draft & Bubble'],
     ['TOP25', cfbRankingsData?.shortPollName || 'NCAA Top 25'],
   ];
 
   let bodyHtml = '';
-  if (activeStandingsFilter === 'TOP25') {
+  if (activeStandingsFilter === 'DRAFT') {
+    bodyHtml = renderDraftOrderAndClinchingHtml(nflStandingsData, loadFavoriteTeamKeys());
+  } else if (activeStandingsFilter === 'TOP25') {
     const ranks = cfbRankingsData?.ranks || [];
     bodyHtml =
       ranks.length === 0
@@ -1003,6 +1199,18 @@ function renderStandingsAndRankingsHtml() {
                 const seed = t.seed > 0 ? t.seed : idx + 1;
                 const inPlayoffs = seed <= 7;
                 const fav = isFavoriteTeam('nfl', t.abbrev);
+                const clTag =
+                  t.clincher === 'z' || t.clincher === '*'
+                    ? 'CLINCHED #1 SEED'
+                    : t.clincher === 'y'
+                      ? 'CLINCHED DIVISION'
+                      : t.clincher === 'x'
+                        ? 'CLINCHED PLAYOFFS'
+                        : t.clincher === 'e'
+                          ? 'ELIMINATED'
+                          : inPlayoffs
+                            ? 'PLAYOFF PICTURE'
+                            : 'IN THE HUNT';
                 return `
                   <div class="standings-row ${inPlayoffs ? 'is-playoff-cut' : ''}">
                     <span class="standings-seed">${seed}</span>
@@ -1017,7 +1225,7 @@ function renderStandingsAndRankingsHtml() {
                       })
                     )}' title="View Full Season Schedule &amp; TV Networks">
                       <strong>${esc(t.name)}</strong>
-                      <span>${inPlayoffs ? 'PLAYOFF PICTURE' : 'IN THE HUNT'}${t.streak ? ` • ${esc(t.streak)}` : ''} • Schedule &amp; TV</span>
+                      <span>${clTag}${t.streak ? ` • ${esc(t.streak)}` : ''} • Schedule &amp; TV</span>
                     </div>
                     <div class="standings-nums">
                       <strong>${esc(t.record)}</strong>
@@ -1054,23 +1262,35 @@ function wireStandingsEvents(container, callbacks) {
       renderLiveFootballHubView(callbacks);
     });
   });
-  container.querySelectorAll('[data-st-fav]').forEach((btn) => {
+  container.querySelectorAll('[data-st-fav], [data-fav-ab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       toggleFavoriteTeam(
-        btn.getAttribute('data-st-fav-lg') || 'nfl',
-        btn.getAttribute('data-st-fav') || ''
+        btn.getAttribute('data-st-fav-lg') || btn.getAttribute('data-fav-lg') || 'nfl',
+        btn.getAttribute('data-st-fav') || btn.getAttribute('data-fav-ab') || ''
       );
       renderRedZoneScoreboardTicker(callbacks);
       renderLiveFootballHubView(callbacks);
     });
   });
-  container.querySelectorAll('[data-st-sched]').forEach((el) => {
+  container.querySelectorAll('[data-st-sched], [data-open-sched-ab]').forEach((el) => {
     el.addEventListener('click', () => {
       try {
-        openTeamSeasonScheduleModal(
-          JSON.parse(el.getAttribute('data-st-sched') || '{}'),
-          callbacks.openModal
-        );
+        if (el.hasAttribute('data-st-sched')) {
+          openTeamSeasonScheduleModal(
+            JSON.parse(el.getAttribute('data-st-sched') || '{}'),
+            callbacks.openModal
+          );
+        } else {
+          openTeamSeasonScheduleModal(
+            {
+              league: el.getAttribute('data-open-sched-lg') || 'nfl',
+              teamId: el.getAttribute('data-open-sched-id') || '',
+              abbrev: el.getAttribute('data-open-sched-ab') || '',
+              teamName: el.getAttribute('data-open-sched-nm') || '',
+            },
+            callbacks.openModal
+          );
+        }
       } catch {
         // ignore
       }

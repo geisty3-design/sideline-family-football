@@ -1,0 +1,133 @@
+package com.sidelinefamily.football.watch;
+
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.MatrixCursor;
+import android.net.Uri;
+import android.os.ParcelFileDescriptor;
+import android.provider.OpenableColumns;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+
+/**
+ * Pure Wear OS / Android SDK ContentProvider serving downloaded Watch 4 OTA update APKs
+ * from getCacheDir()/updates to the on-watch system PackageInstaller via
+ * content://com.sidelinefamily.football.watch.fileprovider/updates/...
+ */
+public final class WatchApkFileProvider extends ContentProvider {
+
+    private static final String MIME_APK = "application/vnd.android.package-archive";
+    private static final String[] DEFAULT_COLUMNS = {
+        OpenableColumns.DISPLAY_NAME,
+        OpenableColumns.SIZE
+    };
+
+    public static String authority(Context context) {
+        return context.getPackageName() + ".fileprovider";
+    }
+
+    public static Uri getUriForApk(Context context, File apkFile) {
+        return new Uri.Builder()
+                .scheme("content")
+                .authority(authority(context))
+                .appendPath("updates")
+                .appendPath(apkFile.getName())
+                .build();
+    }
+
+    @Override
+    public boolean onCreate() {
+        return true;
+    }
+
+    private File resolveSafeFile(Uri uri) throws FileNotFoundException {
+        Context ctx = getContext();
+        if (ctx == null || uri == null) {
+            throw new FileNotFoundException("Invalid context or URI");
+        }
+        String fileName = uri.getLastPathSegment();
+        if (fileName == null || fileName.trim().isEmpty()
+                || fileName.contains("/") || fileName.contains("..")) {
+            throw new FileNotFoundException("Invalid filename: " + uri);
+        }
+        try {
+            File baseDir = new File(ctx.getCacheDir(), "updates").getCanonicalFile();
+            File target = new File(baseDir, fileName).getCanonicalFile();
+            String prefix = baseDir.getPath().endsWith(File.separator)
+                    ? baseDir.getPath()
+                    : baseDir.getPath() + File.separator;
+            if (!target.getPath().startsWith(prefix) || !target.isFile()) {
+                throw new FileNotFoundException("Watch OTA file not found: " + fileName);
+            }
+            return target;
+        } catch (IOException e) {
+            throw new FileNotFoundException("Unable to resolve path: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public Cursor query(
+            Uri uri,
+            String[] projection,
+            String selection,
+            String[] selectionArgs,
+            String sortOrder) {
+        File file;
+        try {
+            file = resolveSafeFile(uri);
+        } catch (FileNotFoundException e) {
+            return null;
+        }
+        String[] cols = (projection != null && projection.length > 0) ? projection : DEFAULT_COLUMNS;
+        String[] outCols = new String[cols.length];
+        Object[] outVals = new Object[cols.length];
+        int count = 0;
+        for (String col : cols) {
+            if (OpenableColumns.DISPLAY_NAME.equals(col)) {
+                outCols[count] = OpenableColumns.DISPLAY_NAME;
+                outVals[count] = file.getName();
+                count++;
+            } else if (OpenableColumns.SIZE.equals(col)) {
+                outCols[count] = OpenableColumns.SIZE;
+                outVals[count] = Long.valueOf(file.length());
+                count++;
+            }
+        }
+        String[] trimmedCols = new String[count];
+        Object[] trimmedVals = new Object[count];
+        System.arraycopy(outCols, 0, trimmedCols, 0, count);
+        System.arraycopy(outVals, 0, trimmedVals, 0, count);
+        MatrixCursor cursor = new MatrixCursor(trimmedCols, 1);
+        cursor.addRow(trimmedVals);
+        return cursor;
+    }
+
+    @Override
+    public String getType(Uri uri) {
+        return MIME_APK;
+    }
+
+    @Override
+    public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+        File file = resolveSafeFile(uri);
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
+    }
+
+    @Override
+    public Uri insert(Uri uri, ContentValues values) {
+        throw new UnsupportedOperationException("Read-only WatchApkFileProvider");
+    }
+
+    @Override
+    public int delete(Uri uri, String selection, String[] selectionArgs) {
+        throw new UnsupportedOperationException("Read-only WatchApkFileProvider");
+    }
+
+    @Override
+    public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
+        throw new UnsupportedOperationException("Read-only WatchApkFileProvider");
+    }
+}

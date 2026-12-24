@@ -81,6 +81,10 @@ public final class Wave7LiveHubSuite {
         public final int colorInt;
         public final int wins;
         public final int losses;
+        public final int ties;
+        public final int diffNum;
+        public final double winPctNum;
+        public final String clincher;
         public final String record;
         public final String diff;
         public final String streak;
@@ -95,6 +99,10 @@ public final class Wave7LiveHubSuite {
                 int colorInt,
                 int wins,
                 int losses,
+                int ties,
+                int diffNum,
+                double winPctNum,
+                String clincher,
                 String record,
                 String diff,
                 String streak) {
@@ -107,6 +115,10 @@ public final class Wave7LiveHubSuite {
             this.colorInt = colorInt;
             this.wins = wins;
             this.losses = losses;
+            this.ties = ties;
+            this.diffNum = diffNum;
+            this.winPctNum = winPctNum;
+            this.clincher = clincher == null ? "" : clincher;
             this.record = record;
             this.diff = diff;
             this.streak = streak;
@@ -523,7 +535,11 @@ public final class Wave7LiveHubSuite {
 
         private String activeSection = "scores"; // "scores" | "standings" | "news"
         private String activeScoreFilter = "all"; // "all" | "favs" | "redzone" | "nfl" | "top25" | "ncaa"
-        private String activeStandingsTab = "AFC"; // "AFC" | "NFC" | "TOP25"
+        private String activeStandingsTab = "AFC"; // "AFC" | "NFC" | "DRAFT" | "TOP25"
+        private String slatePreset = "live"; // "live" | "date" | "bowls" | "nfl_reg" | "nfl_post"
+        private int dateOffsetDays = 0;
+        private int nflWeek = 17;
+        private int nflPostWeek = 1;
         private String searchQuery = "";
         private long lastExtrasLoadedAt = 0L;
         private boolean loadingScores = false;
@@ -551,23 +567,55 @@ public final class Wave7LiveHubSuite {
             return n;
         }
 
+        private String formatDateYmd(int offsetDays) {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.add(java.util.Calendar.DAY_OF_YEAR, offsetDays);
+            return new java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(cal.getTime());
+        }
+
+        private String formatDateReadable(int offsetDays) {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.add(java.util.Calendar.DAY_OF_YEAR, offsetDays);
+            return new java.text.SimpleDateFormat("EEE MMM d", Locale.US).format(cal.getTime());
+        }
+
         public void refreshAllAsync(final boolean forceExtras) {
             if (!loadingScores) {
                 loadingScores = true;
-                rosterClient.fetchLiveScoreboard("all", new EspnRosterClient.LiveScoreboardCallback() {
-                    @Override
-                    public void onSuccess(List<EspnRosterClient.LiveScoreboardGame> games) {
-                        loadingScores = false;
-                        liveGames = games != null ? games : new ArrayList<EspnRosterClient.LiveScoreboardGame>();
-                        Wave8ProEcosystemSuite.evaluateMyTeamsLiveAlerts(activity, liveGames);
-                        callbacks.onRequestReRender();
-                    }
+                String lg = "all";
+                String extraQs = "";
+                if ("date".equals(slatePreset)) {
+                    extraQs = "&dates=" + formatDateYmd(dateOffsetDays);
+                } else if ("bowls".equals(slatePreset)) {
+                    lg = "college-football";
+                    extraQs = "&seasontype=3&groups=80";
+                } else if ("nfl_reg".equals(slatePreset)) {
+                    lg = "nfl";
+                    extraQs = "&seasontype=2&week=" + Math.max(1, Math.min(18, nflWeek));
+                } else if ("nfl_post".equals(slatePreset)) {
+                    lg = "nfl";
+                    extraQs = "&seasontype=3&week=" + Math.max(1, Math.min(5, nflPostWeek));
+                }
+                rosterClient.fetchLiveScoreboardWithQuery(
+                        lg,
+                        extraQs,
+                        new EspnRosterClient.LiveScoreboardCallback() {
+                            @Override
+                            public void onSuccess(List<EspnRosterClient.LiveScoreboardGame> games) {
+                                loadingScores = false;
+                                liveGames = games != null
+                                        ? games
+                                        : new ArrayList<EspnRosterClient.LiveScoreboardGame>();
+                                Wave8ProEcosystemSuite.evaluateMyTeamsLiveAlerts(activity, liveGames);
+                                callbacks.onRequestReRender();
+                            }
 
-                    @Override
-                    public void onError(String message) {
-                        loadingScores = false;
-                    }
-                });
+                            @Override
+                            public void onError(String message) {
+                                loadingScores = false;
+                                callbacks.onRequestReRender();
+                            }
+                        });
             }
 
             long now = System.currentTimeMillis();
@@ -795,6 +843,158 @@ public final class Wave7LiveHubSuite {
         private void buildLiveScoresSection(final UiTheme theme, LinearLayout contentColumn) {
             Set<String> favs = loadFavorites(activity);
 
+            // Wave 10: Multi-Week, Date, College Bowls & CFP, NFL Playoffs Picker + Injury/Tx Wire Pill
+            HorizontalScrollView slateScroll = new HorizontalScrollView(activity);
+            slateScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout slateRow = new LinearLayout(activity);
+            slateRow.setOrientation(LinearLayout.HORIZONTAL);
+            slateRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView wireBtn = makeChip("Injury & Tx Wire", GOLD_BG, GOLD_FG);
+            wireBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave10Season2027Suite.showLiveInjuryAndTransactionsSheet(activity, theme);
+                }
+            });
+            slateRow.addView(wireBtn);
+            slateRow.addView(spaceH(6));
+
+            boolean isLivePreset = "live".equals(slatePreset);
+            TextView liveBtn = makeChip(
+                    "Live / Current",
+                    isLivePreset ? theme.primary : theme.glassCardBg,
+                    isLivePreset ? theme.onPrimary : theme.textSecondary);
+            liveBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    slatePreset = "live";
+                    dateOffsetDays = 0;
+                    refreshAllAsync(false);
+                    callbacks.onRequestReRender();
+                }
+            });
+            slateRow.addView(liveBtn);
+            slateRow.addView(spaceH(5));
+
+            TextView prevDay = makeChip("◀ -1d", theme.glassCardBg, theme.textSecondary);
+            prevDay.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (!"date".equals(slatePreset)) {
+                        slatePreset = "date";
+                        dateOffsetDays = -1;
+                    } else {
+                        dateOffsetDays -= 1;
+                    }
+                    refreshAllAsync(false);
+                    callbacks.onRequestReRender();
+                }
+            });
+            slateRow.addView(prevDay);
+            slateRow.addView(spaceH(4));
+
+            boolean isDatePreset = "date".equals(slatePreset);
+            TextView dateChip = makeChip(
+                    isDatePreset ? formatDateReadable(dateOffsetDays) : "Today",
+                    isDatePreset ? theme.primary : theme.glassCardBg,
+                    isDatePreset ? theme.onPrimary : theme.textSecondary);
+            dateChip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    slatePreset = "date";
+                    refreshAllAsync(false);
+                    callbacks.onRequestReRender();
+                }
+            });
+            slateRow.addView(dateChip);
+            slateRow.addView(spaceH(4));
+
+            TextView nextDay = makeChip("+1d ▶", theme.glassCardBg, theme.textSecondary);
+            nextDay.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (!"date".equals(slatePreset)) {
+                        slatePreset = "date";
+                        dateOffsetDays = 1;
+                    } else {
+                        dateOffsetDays += 1;
+                    }
+                    refreshAllAsync(false);
+                    callbacks.onRequestReRender();
+                }
+            });
+            slateRow.addView(nextDay);
+            slateRow.addView(spaceH(6));
+
+            boolean isBowls = "bowls".equals(slatePreset);
+            TextView bowlsBtn = makeChip(
+                    "Bowls & CFP",
+                    isBowls ? theme.primary : theme.glassCardBg,
+                    isBowls ? theme.onPrimary : theme.textSecondary);
+            bowlsBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    slatePreset = "bowls";
+                    activeScoreFilter = "all";
+                    refreshAllAsync(false);
+                    callbacks.onRequestReRender();
+                }
+            });
+            slateRow.addView(bowlsBtn);
+            slateRow.addView(spaceH(6));
+
+            for (final int wk : new int[] {15, 16, 17, 18}) {
+                boolean selWk = "nfl_reg".equals(slatePreset) && nflWeek == wk;
+                TextView wkChip = makeChip(
+                        "NFL Wk " + wk,
+                        selWk ? theme.primary : theme.glassCardBg,
+                        selWk ? theme.onPrimary : theme.textSecondary);
+                wkChip.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        slatePreset = "nfl_reg";
+                        nflWeek = wk;
+                        activeScoreFilter = "all";
+                        refreshAllAsync(false);
+                        callbacks.onRequestReRender();
+                    }
+                });
+                slateRow.addView(wkChip);
+                slateRow.addView(spaceH(5));
+            }
+
+            String[][] postRounds = {
+                {"1", "Wild Card"},
+                {"2", "Divisional"},
+                {"3", "Conf Champ"},
+                {"5", "Super Bowl"}
+            };
+            for (final String[] pr : postRounds) {
+                final int rNum = Integer.parseInt(pr[0]);
+                boolean selPr = "nfl_post".equals(slatePreset) && nflPostWeek == rNum;
+                TextView prChip = makeChip(
+                        pr[1],
+                        selPr ? theme.primary : theme.glassCardBg,
+                        selPr ? theme.onPrimary : theme.textSecondary);
+                prChip.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        slatePreset = "nfl_post";
+                        nflPostWeek = rNum;
+                        activeScoreFilter = "all";
+                        refreshAllAsync(false);
+                        callbacks.onRequestReRender();
+                    }
+                });
+                slateRow.addView(prChip);
+                slateRow.addView(spaceH(5));
+            }
+
+            slateScroll.addView(slateRow);
+            contentColumn.addView(slateScroll);
+            contentColumn.addView(spaceV(8));
+
             HorizontalScrollView fScroll = new HorizontalScrollView(activity);
             fScroll.setHorizontalScrollBarEnabled(false);
             LinearLayout fRow = new LinearLayout(activity);
@@ -886,15 +1086,15 @@ public final class Wave7LiveHubSuite {
                 LinearLayout empty = makeCard(theme, theme.glassCardBg);
                 TextView tv = makeLabel(
                         loadingScores
-                                ? "Loading live NFL & NCAA scoreboards..."
-                                : "No matchups match this filter right now. Tap All or NFL above.",
+                                ? "Loading selected NFL & NCAA slate..."
+                                : "No matchups scheduled on this slate/filter. Tap Live / Current, Bowls & CFP, or another week above.",
                         13f, theme.textSecondary, false);
                 empty.addView(tv);
                 contentColumn.addView(empty);
                 return;
             }
 
-            int limit = Math.min(50, filtered.size());
+            int limit = Math.min(65, filtered.size());
             for (int i = 0; i < limit; i++) {
                 contentColumn.addView(buildAppleSportsMatchupCard(filtered.get(i), theme));
                 contentColumn.addView(spaceV(10));
@@ -913,6 +1113,13 @@ public final class Wave7LiveHubSuite {
                     22f,
                     g.isRedZone ? REDZONE_CRIMSON : theme.glassRimStroke,
                     g.isRedZone ? 1.8f : 1f));
+
+            if (g.eventHeadline != null && !g.eventHeadline.isEmpty()) {
+                TextView hl = makeLabel(g.eventHeadline.toUpperCase(Locale.US), 10f, GOLD_BG, true);
+                ProStudioUi.applyMicroLabel(hl);
+                card.addView(hl);
+                card.addView(spaceV(5));
+            }
 
             // Top status & TV network bar
             LinearLayout top = new LinearLayout(activity);
@@ -1135,15 +1342,16 @@ public final class Wave7LiveHubSuite {
                     activity, theme.glassTileBg, 999f, theme.glassRimStroke, 1f));
 
             String[][] tabs = {
-                {"AFC", "NFL • AFC"},
-                {"NFC", "NFL • NFC"},
-                {"TOP25", "NCAA TOP 25"}
+                {"AFC", "AFC"},
+                {"NFC", "NFC"},
+                {"DRAFT", "DRAFT 1-32"},
+                {"TOP25", "TOP 25"}
             };
             for (int i = 0; i < tabs.length; i++) {
                 final String key = tabs[i][0];
                 boolean sel = key.equals(activeStandingsTab);
                 TextView btn = makeLabel(
-                        tabs[i][1], 11.5f, sel ? theme.onPrimary : theme.textSecondary, true);
+                        tabs[i][1], 11f, sel ? theme.onPrimary : theme.textSecondary, true);
                 ProStudioUi.applyMicroLabel(btn);
                 btn.setGravity(Gravity.CENTER);
                 btn.setMinimumHeight(dp(36));
@@ -1163,7 +1371,9 @@ public final class Wave7LiveHubSuite {
             card.addView(tabRow);
             card.addView(spaceV(12));
 
-            if ("TOP25".equals(activeStandingsTab)) {
+            if ("DRAFT".equals(activeStandingsTab)) {
+                Wave10Season2027Suite.appendDraftOrderAndBubbleRows(activity, theme, card, nflStandings);
+            } else if ("TOP25".equals(activeStandingsTab)) {
                 TextView pollHdr = makeLabel(cfbPollTitle.toUpperCase(Locale.US), 10.5f, GOLD_BG, true);
                 ProStudioUi.applyMicroLabel(pollHdr);
                 card.addView(pollHdr);
@@ -1784,6 +1994,8 @@ public final class Wave7LiveHubSuite {
                 int seed = 0;
                 int pf = 0;
                 int pa = 0;
+                double rawWinPct = -1.0;
+                String clincher = "";
                 String streak = "";
                 String overall = "";
                 JSONArray stats = e.optJSONArray("stats");
@@ -1798,11 +2010,17 @@ public final class Wave7LiveHubSuite {
                         else if ("playoffSeed".equals(nm)) seed = (int) Math.round(st.optDouble("value", 0));
                         else if ("pointsFor".equals(nm)) pf = (int) Math.round(st.optDouble("value", 0));
                         else if ("pointsAgainst".equals(nm)) pa = (int) Math.round(st.optDouble("value", 0));
+                        else if ("winPercent".equals(nm)) rawWinPct = st.optDouble("value", -1.0);
+                        else if ("clincher".equals(nm)) clincher = st.optString("displayValue", st.optString("value", "")).trim();
                         else if ("streak".equals(nm)) streak = st.optString("displayValue", "");
                         else if ("overall".equals(nm)) overall = st.optString("displayValue", "");
                     }
                 }
                 int diffNum = pf - pa;
+                int totalG = wins + losses + ties;
+                double winPctNum = (rawWinPct >= 0.0 && totalG > 0)
+                        ? rawWinPct
+                        : (totalG > 0 ? ((wins + 0.5 * ties) / totalG) : 0.0);
                 String diffStr = (diffNum >= 0 ? "+" : "") + diffNum;
                 String rec = !overall.isEmpty()
                         ? overall
@@ -1821,6 +2039,10 @@ public final class Wave7LiveHubSuite {
                         col,
                         wins,
                         losses,
+                        ties,
+                        diffNum,
+                        winPctNum,
+                        clincher,
                         rec,
                         diffStr,
                         streak));

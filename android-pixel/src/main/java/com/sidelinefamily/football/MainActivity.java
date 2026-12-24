@@ -279,6 +279,7 @@ public class MainActivity extends Activity {
 
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         sidelineAutopilotEnabled = prefs.getBoolean(KEY_AUTOPILOT, true);
+        Wave10Season2027Suite.syncSavedRuleOverridesIntoEngine(this);
         dbHelper = new SidelineDatabaseHelper(this);
         soundEngine = new SoundHapticsEngine(this);
         rosterClient = new EspnRosterClient();
@@ -1874,6 +1875,94 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         dlg.dismiss();
                         showBayflYouthHubSheet();
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_RULES,
+                "2027 Rule Editor",
+                "BAYFL & bylaw overrides",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        openWave10RuleOverrideEditor();
+                    }
+                },
+                ProStudioUi.ICON_SYNC,
+                "2027 Rollover",
+                "Season Vault & age-up",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        openWave10SeasonRolloverWizard();
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_STOPWATCH,
+                "Offseason Log",
+                "Real camp progression",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave10Season2027Suite.showOffseasonProgressionSheet(
+                                MainActivity.this, theme, dbHelper.listFamilyPlayers(), 0.0);
+                    }
+                },
+                ProStudioUi.ICON_CLOCK,
+                "Practice Horn",
+                "Multi-period PA timer",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave10Season2027Suite.showPracticeScriptTimerSheet(
+                                MainActivity.this, theme, soundEngine);
+                    }
+                });
+        secLeague.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secLeague,
+                ProStudioUi.ICON_PLAYERS,
+                "Volunteer Crew",
+                "Chain gang & SMS sheet",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave10Season2027Suite.showVolunteerDutySheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_BOLT,
+                "Injury & Tx Wire",
+                "Live NFL & NCAA wire",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave10Season2027Suite.showLiveInjuryAndTransactionsSheet(
+                                MainActivity.this, theme);
                     }
                 });
         secLeague.addView(spaceV(9));
@@ -3536,6 +3625,26 @@ public class MainActivity extends Activity {
         heroChips.addView(btnDepth);
         heroChips.addView(spaceH(6));
 
+        heroChips.addView(makeTopChip("2027 Offseason Log", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave10Season2027Suite.showOffseasonProgressionSheet(
+                                MainActivity.this, theme, dbHelper.listFamilyPlayers(), 0.0);
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
+        heroChips.addView(makeTopChip("Practice Horn", 0xD8111B27, Color.WHITE,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave10Season2027Suite.showPracticeScriptTimerSheet(
+                                MainActivity.this, theme, soundEngine);
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
         heroChips.addView(makeTopChip("Gear & Forms", 0xD8111B27, Color.WHITE,
                 new View.OnClickListener() {
                     @Override
@@ -3790,6 +3899,25 @@ public class MainActivity extends Activity {
         heroChips.addView(btnVault);
         heroChips.addView(spaceH(6));
 
+        heroChips.addView(makeTopChip("2027 Rollover", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openWave10SeasonRolloverWizard();
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
+        heroChips.addView(makeTopChip("Volunteer Crew", 0xD8111B27, Color.WHITE,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave10Season2027Suite.showVolunteerDutySheet(
+                                MainActivity.this, theme, game);
+                    }
+                }));
+        heroChips.addView(spaceH(6));
+
         heroChips.addView(makeTopChip("Export .CSV", 0xD8111B27, GOLD_BANNER_BG,
                 new View.OnClickListener() {
                     @Override
@@ -4010,20 +4138,91 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void openWave10RuleOverrideEditor() {
+        Wave10Season2027Suite.showRuleOverrideEditorSheet(
+                this,
+                theme,
+                game.levelId,
+                new Wave10Season2027Suite.RuleOverrideListener() {
+                    @Override
+                    public void onOverrideUpdated(String updatedLevelId) {
+                        if (game.levelId.equals(updatedLevelId) && !gameClockRunning && game.plays.isEmpty()) {
+                            FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(updatedLevelId);
+                            game.periodMinutes = lvl.periodMinutes;
+                            game.clockSeconds = lvl.periodMinutes * 60;
+                            resetPlayClockToLevelDefault(lvl);
+                        }
+                        dbHelper.saveActiveDraft(game);
+                        renderAllChromeAndContent();
+                    }
+                });
+    }
+
+    private void openWave10SeasonRolloverWizard() {
+        Wave10Season2027Suite.showSeasonRolloverWizardSheet(
+                this,
+                theme,
+                dbHelper,
+                game.levelId,
+                new Wave10Season2027Suite.SeasonRolloverListener() {
+                    @Override
+                    public void onRolloverApplied(
+                            String newYear, String nextLevelId, boolean resetScoreboard) {
+                        if (resetScoreboard) {
+                            String keepAway = game.awayName;
+                            String keepHome = game.homeName;
+                            String keepAwayCol = game.awayColorHex;
+                            String keepHomeCol = game.homeColorHex;
+                            gameClockRunning = false;
+                            playClockRunning = false;
+                            game = GameState.createFresh(nextLevelId);
+                            game.awayName = keepAway;
+                            game.homeName = keepHome;
+                            game.awayColorHex = keepAwayCol;
+                            game.homeColorHex = keepHomeCol;
+                            resetPlayClockToLevelDefault(FootballRulesEngine.getLevelById(nextLevelId));
+                        } else {
+                            game.levelId = nextLevelId;
+                        }
+                        dbHelper.saveActiveDraft(game);
+                        renderAllChromeAndContent();
+                    }
+                });
+    }
+
     // =========================================================================
     // TAB 4: 19-DIVISION RULEBOOK ATLAS (PHOTOGRAPHIC BANNER + 4-METRIC SPEC CARDS)
     // =========================================================================
     private void buildRulesGuideTab() {
+        HorizontalScrollView rulesHeroScroll = new HorizontalScrollView(this);
+        rulesHeroScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout rulesHeroChips = new LinearLayout(this);
+        rulesHeroChips.setOrientation(LinearLayout.HORIZONTAL);
+        TextView btnOverride = makeTopChip(
+                "2027 Bylaws Override Editor",
+                GOLD_BANNER_BG,
+                GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openWave10RuleOverrideEditor();
+                    }
+                });
+        ProStudioUi.attachStartIcon(this, btnOverride, ProStudioUi.ICON_RULES, GOLD_BANNER_FG, 14f, 5f);
+        rulesHeroChips.addView(btnOverride);
+        rulesHeroScroll.addView(rulesHeroChips);
+
         contentColumn.addView(ProStudioUi.buildPhotographicHeroCard(
                 this,
                 R.drawable.bg_stadium_hero,
                 theme.primary,
                 "19 OFFICIAL DIVISIONS  •  YOUTH FLAG TO NFL",
                 "RULEBOOK ATLAS",
-                null));
+                rulesHeroScroll));
         contentColumn.addView(spaceV(12));
 
-        for (final FootballRulesEngine.LevelSpec spec : FootballRulesEngine.getAllLevels()) {
+        for (final FootballRulesEngine.LevelSpec baseSpec : FootballRulesEngine.getAllLevels()) {
+            final FootballRulesEngine.LevelSpec spec = FootballRulesEngine.getLevelById(baseSpec.id);
             boolean active = spec.id.equals(game.levelId);
             LinearLayout card = makeGlassCard(active ? theme.primaryContainer : theme.glassCardBg);
             int fg = active ? theme.onPrimaryContainer : theme.textPrimary;

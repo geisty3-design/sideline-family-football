@@ -514,6 +514,7 @@ public final class EspnRosterClient {
         public String venueCity = "";
         public String venueState = "";
         public boolean venueIndoor = false;
+        public String eventHeadline = "";
 
         public LiveScoreboardGame(
                 String eventId,
@@ -587,6 +588,14 @@ public final class EspnRosterClient {
     }
 
     public void fetchLiveScoreboard(final String leagueFilter, final LiveScoreboardCallback cb) {
+        fetchLiveScoreboardWithQuery(leagueFilter, "", cb);
+    }
+
+    public void fetchLiveScoreboardWithQuery(
+            final String leagueFilter, final String extraQuery, final LiveScoreboardCallback cb) {
+        final String safeExtra = (extraQuery != null && !extraQuery.trim().isEmpty())
+                ? (extraQuery.startsWith("&") ? extraQuery.trim() : ("&" + extraQuery.trim()))
+                : "";
         networkPool.execute(new Runnable() {
             @Override
             public void run() {
@@ -595,7 +604,8 @@ public final class EspnRosterClient {
                     if (!"college-football".equals(leagueFilter)) {
                         try {
                             JSONObject nfl = getJson(
-                                    "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=50");
+                                    "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=60"
+                                            + safeExtra);
                             all.addAll(parseScoreboardEvents(nfl, "nfl", "pro_nfl"));
                         } catch (Exception ignored) {
                         }
@@ -603,7 +613,8 @@ public final class EspnRosterClient {
                     if (!"nfl".equals(leagueFilter)) {
                         try {
                             JSONObject cfb = getJson(
-                                    "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=120");
+                                    "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?limit=150"
+                                            + safeExtra);
                             all.addAll(parseScoreboardEvents(cfb, "college-football", "college"));
                         } catch (Exception ignored) {
                         }
@@ -615,7 +626,7 @@ public final class EspnRosterClient {
                             int rDiff = stateRank(a.state) - stateRank(b.state);
                             if (rDiff != 0) return rDiff;
                             if (a.isRedZone != b.isRedZone) return a.isRedZone ? -1 : 1;
-                            return 0;
+                            return a.kickoffIso.compareTo(b.kickoffIso);
                         }
 
                         private int stateRank(String st) {
@@ -768,6 +779,11 @@ public final class EspnRosterClient {
             item.isRedZone = redZone;
             item.possessionText = possText;
             item.kickoffIso = ev.optString("date", "");
+            JSONArray notesArr = comp.optJSONArray("notes");
+            if (notesArr == null || notesArr.length() == 0) notesArr = ev.optJSONArray("notes");
+            if (notesArr != null && notesArr.length() > 0 && notesArr.optJSONObject(0) != null) {
+                item.eventHeadline = notesArr.optJSONObject(0).optString("headline", "").trim();
+            }
             JSONObject ven = comp.optJSONObject("venue");
             if (ven != null) {
                 item.venueName = ven.optString("fullName", "").trim();

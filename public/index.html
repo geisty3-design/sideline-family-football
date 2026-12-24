@@ -561,6 +561,8 @@
           </div>
           <div class="photo-hero-actions">
             <button id="btn-roster-open-combine" type="button" class="photo-glass-btn photo-glass-btn--gold">40-Yd Combine</button>
+            <button id="btn-roster-open-progression" type="button" class="photo-glass-btn photo-glass-btn--gold">2027 Offseason Log</button>
+            <button id="btn-roster-open-practice" type="button" class="photo-glass-btn">Practice Horn</button>
             <button id="btn-roster-open-playbook" type="button" class="photo-glass-btn">Motion Playbook</button>
             <button id="btn-roster-open-depth" type="button" class="photo-glass-btn">Depth Chart</button>
             <button id="btn-roster-open-gear" type="button" class="photo-glass-btn">Gear &amp; Forms</button>
@@ -601,6 +603,8 @@
             <h2 class="photo-hero-title">Season Hub</h2>
           </div>
           <div class="photo-hero-actions">
+            <button id="btn-games-open-rollover" type="button" class="photo-glass-btn photo-glass-btn--gold">2027 Rollover</button>
+            <button id="btn-games-open-volunteers" type="button" class="photo-glass-btn">Volunteer Crew</button>
             <button id="btn-games-export-csv" type="button" class="photo-glass-btn photo-glass-btn--gold">Export .CSV</button>
             <button id="btn-games-open-vault" type="button" class="photo-glass-btn">Backup Vault</button>
           </div>
@@ -636,6 +640,9 @@
           <div>
             <span class="photo-hero-kicker">19 OFFICIAL DIVISIONS • YOUTH FLAG TO NFL</span>
             <h2 class="photo-hero-title">Rulebook Atlas</h2>
+          </div>
+          <div class="photo-hero-actions">
+            <button id="btn-rules-open-overrides" type="button" class="photo-glass-btn photo-glass-btn--gold">2027 Bylaws Override Editor</button>
           </div>
         </div>
       </div>
@@ -1246,6 +1253,41 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Kickoff Forecast</span><span class="pro-tile-meta">Hourly Wind &amp; FG</span></span>
+          </button>
+
+          <button id="btn-toolbox-rule-overrides" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">2027 Rule Editor</span><span class="pro-tile-meta">BAYFL &amp; Bylaws</span></span>
+          </button>
+
+          <button id="btn-toolbox-season-rollover" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">2027 Rollover</span><span class="pro-tile-meta">Season Vault &amp; Age-Up</span></span>
+          </button>
+
+          <button id="btn-toolbox-offseason-log" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Offseason Log</span><span class="pro-tile-meta">Real Camp Progression</span></span>
+          </button>
+
+          <button id="btn-toolbox-practice-horn" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Practice Horn</span><span class="pro-tile-meta">Multi-Period Drills</span></span>
+          </button>
+
+          <button id="btn-toolbox-volunteer-sheet" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Volunteer Crew</span><span class="pro-tile-meta">Chain Gang &amp; SMS</span></span>
           </button>
 
           <button id="btn-autopilot-toggle" type="button" class="pro-command-tile" aria-pressed="true">

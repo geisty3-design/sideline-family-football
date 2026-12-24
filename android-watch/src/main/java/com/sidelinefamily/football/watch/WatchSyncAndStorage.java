@@ -297,6 +297,23 @@ public final class WatchSyncAndStorage {
         });
     }
 
+    private volatile String latestWatchApkUrl = "";
+    private volatile String latestRemoteTag = "";
+
+    public interface WatchOtaDownloadListener {
+        void onProgress(int percent);
+        void onDownloaded(java.io.File apkFile);
+        void onError(String message);
+    }
+
+    public String getLatestWatchApkUrl() {
+        return latestWatchApkUrl;
+    }
+
+    public String getLatestRemoteTag() {
+        return latestRemoteTag;
+    }
+
     public void checkLatestWatchReleaseAsync(
             final String installedVer, final ReleaseCheckListener cb) {
         ioPool.execute(new Runnable() {
@@ -306,8 +323,8 @@ public final class WatchSyncAndStorage {
                     URL url = new URL("https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest");
                     HttpURLConnection conn = (HttpURLConnection) url.openConnection();
                     conn.setRequestMethod("GET");
-                    conn.setConnectTimeout(6000);
-                    conn.setReadTimeout(6000);
+                    conn.setConnectTimeout(6500);
+                    conn.setReadTimeout(6500);
                     conn.setRequestProperty("Accept", "application/vnd.github+json");
                     conn.setRequestProperty("User-Agent", "SidelineWatch4/" + installedVer);
                     int code = conn.getResponseCode();
@@ -323,9 +340,30 @@ public final class WatchSyncAndStorage {
                     }
                     conn.disconnect();
                     JSONObject obj = new JSONObject(sb.toString());
-                    final String tag = obj.optString("tag_name", "v3.7.0").trim();
+                    final String tag = obj.optString("tag_name", "v4.6.0").trim();
                     String cleanRemote = tag.startsWith("v") || tag.startsWith("V") ? tag.substring(1) : tag;
                     final boolean newer = compareSemver(cleanRemote, installedVer) > 0;
+
+                    String watchAssetUrl = "";
+                    org.json.JSONArray assets = obj.optJSONArray("assets");
+                    if (assets != null) {
+                        for (int i = 0; i < assets.length(); i++) {
+                            JSONObject a = assets.optJSONObject(i);
+                            if (a == null) continue;
+                            String nm = a.optString("name", "").toLowerCase(java.util.Locale.US);
+                            if (nm.endsWith(".apk") && nm.contains("watch")) {
+                                watchAssetUrl = a.optString("browser_download_url", "");
+                                break;
+                            }
+                        }
+                    }
+                    if (watchAssetUrl.isEmpty()) {
+                        watchAssetUrl = "https://github.com/" + GITHUB_REPO
+                                + "/releases/download/" + tag + "/SidelineFamily-PixelWatch4.apk";
+                    }
+                    latestRemoteTag = tag;
+                    latestWatchApkUrl = newer ? watchAssetUrl : "";
+
                     mainHandler.post(new Runnable() {
                         @Override
                         public void run() {
@@ -334,7 +372,7 @@ public final class WatchSyncAndStorage {
                                         tag,
                                         newer,
                                         newer
-                                                ? ("New " + tag + " available! Beam Watch4 APK from Pixel phone.")
+                                                ? ("⬇ Update " + tag + " Ready • Tap to Install on Wrist")
                                                 : ("✓ Up to date (" + tag + ")"));
                             }
                         }
@@ -351,6 +389,121 @@ public final class WatchSyncAndStorage {
                 }
             }
         });
+    }
+
+    public void downloadWatchApkAsync(
+            final Context context,
+            final String downloadUrl,
+            final WatchOtaDownloadListener cb) {
+        if (downloadUrl == null || downloadUrl.trim().isEmpty()) {
+            if (cb != null) cb.onError("No Watch APK URL found");
+            return;
+        }
+        ioPool.execute(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection conn = null;
+                try {
+                    String currentUrl = downloadUrl.trim();
+                    for (int hop = 0; hop < 6; hop++) {
+                        conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+                        conn.setInstanceFollowRedirects(true);
+                        conn.setConnectTimeout(10000);
+                        conn.setReadTimeout(15000);
+                        conn.setRequestProperty("User-Agent", "SidelineWatch4-OTA");
+                        int code = conn.getResponseCode();
+                        if (code == HttpURLConnection.HTTP_MOVED_PERM
+                                || code == HttpURLConnection.HTTP_MOVED_TEMP
+                                || code == HttpURLConnection.HTTP_SEE_OTHER
+                                || code == 307 || code == 308) {
+                            String nextLoc = conn.getHeaderField("Location");
+                            conn.disconnect();
+                            if (nextLoc == null || nextLoc.isEmpty()) {
+                                throw new Exception("Empty redirect");
+                            }
+                            currentUrl = nextLoc;
+                            continue;
+                        }
+                        if (code < 200 || code >= 300) {
+                            conn.disconnect();
+                            throw new Exception("HTTP " + code);
+                        }
+                        break;
+                    }
+
+                    java.io.File dir = new java.io.File(context.getCacheDir(), "updates");
+                    if (!dir.exists()) dir.mkdirs();
+                    final java.io.File outFile = new java.io.File(dir, "SidelineFamily-PixelWatch4-ota.apk");
+                    int totalBytes = conn.getContentLength();
+                    long downloaded = 0L;
+                    int lastPct = -1;
+
+                    try (java.io.InputStream in = conn.getInputStream();
+                            java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile)) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            fos.write(buf, 0, n);
+                            downloaded += n;
+                            if (totalBytes > 0) {
+                                final int pct = (int) Math.min(99L, (downloaded * 100L) / totalBytes);
+                                if (pct != lastPct) {
+                                    lastPct = pct;
+                                    mainHandler.post(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            if (cb != null) cb.onProgress(pct);
+                                        }
+                                    });
+                                }
+                            }
+                        }
+                    }
+                    conn.disconnect();
+
+                    if (outFile.length() < 16384L) {
+                        throw new Exception("Incomplete APK download");
+                    }
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (cb != null) cb.onDownloaded(outFile);
+                        }
+                    });
+                } catch (final Exception e) {
+                    if (conn != null) conn.disconnect();
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (cb != null) cb.onError("OTA failed: " + e.getMessage());
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    public static boolean promptInstallWatchApk(android.app.Activity activity, java.io.File apkFile) {
+        if (activity == null || apkFile == null || !apkFile.isFile()) return false;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26
+                    && !activity.getPackageManager().canRequestPackageInstalls()) {
+                android.content.Intent perm = new android.content.Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        android.net.Uri.parse("package:" + activity.getPackageName()));
+                activity.startActivity(perm);
+                return false;
+            }
+            android.net.Uri apkUri = WatchApkFileProvider.getUriForApk(activity, apkFile);
+            android.content.Intent install = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+            install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            install.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            install.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(install);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static int compareSemver(String a, String b) {
