@@ -1191,3 +1191,86 @@ export function getLevelById(levelId) {
   }
 }
 
+export const FOOTBALL_ORGANIZATION_SECTIONS = [
+  {
+    id: 'bayfl',
+    shortLabel: 'BAYFL Youth',
+    title: 'BAYFL — Berks Area Youth Football League',
+    subtitle: '7 Official Youth Divisions (8v8 Flag, Mighty Mites, Mites & Midgets JV/Varsity)',
+    accent: '#FCC934',
+    levelIds: [
+      'bayfl_flag',
+      'bayfl_mighty_jv',
+      'bayfl_mighty_varsity',
+      'bayfl_mites_jv',
+      'bayfl_mites_varsity',
+      'bayfl_midgets_jv',
+      'bayfl_midgets_varsity',
+    ],
+  },
+  {
+    id: 'flag_rec',
+    shortLabel: 'Flag & 7v7',
+    title: 'Flag, 7v7 Passing & Recreation Organizations',
+    subtitle: 'NFL FLAG Youth 5v5, Olympic / Adult Flag, 7v7 Passing & Backyard Bowl',
+    accent: '#38BDF8',
+    levelIds: ['youth_flag', 'olympic_flag', 'passing_7v7', 'backyard'],
+  },
+  {
+    id: 'youth_ms_tackle',
+    shortLabel: 'Youth & MS Tackle',
+    title: 'Youth & Middle School Tackle Organizations',
+    subtitle: 'National Youth Tackle (Pop Warner / AYF) & Junior High / Middle School',
+    accent: '#50E39A',
+    levelIds: ['youth_tackle', 'middle_school'],
+  },
+  {
+    id: 'nfhs_hs',
+    shortLabel: 'High School (NFHS)',
+    title: 'High School / NFHS & Small-Sided Varsity',
+    subtitle: 'NFHS 11-Man Varsity, 8-Man / 9-Man & 6-Man State High School Associations',
+    accent: '#FB923C',
+    levelIds: ['high_school', 'eight_man', 'six_man'],
+  },
+  {
+    id: 'ncaa_college',
+    shortLabel: 'College (NCAA)',
+    title: 'College Football — NCAA (D1 FBS, D1 FCS, D2 & D3)',
+    subtitle: 'Official NCAA Collegiate Rulebook & 750+ D1–D3 School Rosters',
+    accent: '#60A5FA',
+    levelIds: ['college'],
+  },
+  {
+    id: 'pro_leagues',
+    shortLabel: 'Pro (NFL & Arena)',
+    title: 'Professional Football — NFL & Indoor / Arena',
+    subtitle: 'National Football League (32 Franchises) & 50-Yard Indoor / Arena Football',
+    accent: '#C084FC',
+    levelIds: ['pro_nfl', 'arena_indoor'],
+  },
+];
+
+export function getFootballOrganizationGroups() {
+  const placed = new Set();
+  const groups = FOOTBALL_ORGANIZATION_SECTIONS.map((sec) => {
+    const levels = sec.levelIds
+      .map((id) => FOOTBALL_LEVELS.find((l) => l.id === id))
+      .filter(Boolean);
+    levels.forEach((l) => placed.add(l.id));
+    return { ...sec, levels };
+  });
+  const ungrouped = FOOTBALL_LEVELS.filter((l) => !placed.has(l.id));
+  if (ungrouped.length > 0) {
+    groups.push({
+      id: 'other_orgs',
+      shortLabel: 'Other Leagues',
+      title: 'Additional Football Rulebooks',
+      subtitle: 'Custom & Specialty Rulebooks',
+      accent: '#94A3B8',
+      levels: ungrouped,
+    });
+  }
+  return groups;
+}
+
+

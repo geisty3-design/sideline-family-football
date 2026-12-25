@@ -18,7 +18,7 @@ import {
   signInWithGooglePopup,
   signOutUser,
 } from './firebase.js';
-import { FOOTBALL_LEVELS, getLevelById } from './presets.js';
+import { FOOTBALL_LEVELS, getFootballOrganizationGroups, getLevelById } from './presets.js';
 import {
   BAYFL_BYLAWS_2026_DIGEST,
   BAYFL_DIVISIONS_META,
@@ -2154,32 +2154,81 @@ function escapeXml(str) {
 }
 
 // --- Full UI Renderers ---
+let activeLevelDrawerOrgFilter = 'all';
+let activeRulesAtlasOrgFilter = 'all';
+let activeBayflOrgTierFilter = 'all';
+
 function renderLevelPills() {
   const container = $('level-pills');
   container.innerHTML = '';
-  for (const lvl of FOOTBALL_LEVELS) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.role = 'tab';
-    btn.ariaSelected = String(lvl.id === game.levelId);
-    btn.className = `level-pill ${lvl.id === game.levelId ? 'active' : ''}`;
-    btn.innerHTML = `
-      <span>${lvl.shortName}</span>
-      <span class="level-pill-sub">${lvl.subLabel}</span>
-    `;
-    btn.addEventListener('click', () => {
-      if (isSpectatorReadOnly) return;
-      container.classList.add('is-collapsed');
-      const toggleBtn = $('btn-toggle-level-drawer');
-      if (toggleBtn) {
-        toggleBtn.setAttribute('aria-expanded', 'false');
-        const caret = toggleBtn.querySelector('.pro-caret');
-        if (caret) caret.textContent = '▾';
-      }
-      if (lvl.id === game.levelId) return;
-      switchFootballLevel(lvl.id);
+  const orgGroups = getFootballOrganizationGroups();
+
+  const filterBar = document.createElement('div');
+  filterBar.className = 'org-filter-strip';
+  const allChip = document.createElement('button');
+  allChip.type = 'button';
+  allChip.className = `org-filter-chip ${activeLevelDrawerOrgFilter === 'all' ? 'active' : ''}`;
+  allChip.textContent = 'All Organizations';
+  allChip.addEventListener('click', () => {
+    activeLevelDrawerOrgFilter = 'all';
+    renderLevelPills();
+  });
+  filterBar.appendChild(allChip);
+
+  for (const grp of orgGroups) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `org-filter-chip ${activeLevelDrawerOrgFilter === grp.id ? 'active' : ''}`;
+    chip.textContent = `${grp.shortLabel} (${grp.levels.length})`;
+    chip.addEventListener('click', () => {
+      activeLevelDrawerOrgFilter = grp.id;
+      renderLevelPills();
     });
-    container.appendChild(btn);
+    filterBar.appendChild(chip);
+  }
+  container.appendChild(filterBar);
+
+  for (const grp of orgGroups) {
+    if (activeLevelDrawerOrgFilter !== 'all' && activeLevelDrawerOrgFilter !== grp.id) continue;
+    const sec = document.createElement('section');
+    sec.className = 'org-section-card';
+    sec.style.setProperty('--org-accent', grp.accent);
+    sec.innerHTML = `
+      <div class="org-section-head">
+        <div>
+          <h3 class="org-section-title">${escapeXml(grp.title)}</h3>
+          <p class="org-section-sub">${escapeXml(grp.subtitle)}</p>
+        </div>
+        <span class="org-section-badge">${grp.levels.length} ${grp.levels.length === 1 ? 'Rulebook' : 'Divisions'}</span>
+      </div>
+      <div class="org-pill-grid"></div>
+    `;
+    const gridEl = sec.querySelector('.org-pill-grid');
+    for (const lvl of grp.levels) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.role = 'tab';
+      btn.ariaSelected = String(lvl.id === game.levelId);
+      btn.className = `level-pill ${lvl.id === game.levelId ? 'active' : ''}`;
+      btn.innerHTML = `
+        <span>${escapeXml(lvl.shortName)}</span>
+        <span class="level-pill-sub">${escapeXml(lvl.subLabel)}</span>
+      `;
+      btn.addEventListener('click', () => {
+        if (isSpectatorReadOnly) return;
+        container.classList.add('is-collapsed');
+        const toggleBtn = $('btn-toggle-level-drawer');
+        if (toggleBtn) {
+          toggleBtn.setAttribute('aria-expanded', 'false');
+          const caret = toggleBtn.querySelector('.pro-caret');
+          if (caret) caret.textContent = '▾';
+        }
+        if (lvl.id === game.levelId) return;
+        switchFootballLevel(lvl.id);
+      });
+      gridEl.appendChild(btn);
+    }
+    container.appendChild(sec);
   }
 
   const activeLvl = getLevelById(game.levelId);
@@ -2903,7 +2952,15 @@ function renderDirectoryTeamsList() {
   statusEl.textContent = `${matches.length} ${matches.length === 1 ? 'program' : 'programs'} found`;
   listEl.innerHTML = '';
 
-  for (const team of matches.slice(0, 250)) {
+  const orgOrder = [
+    ['nfl', 'PRO — NATIONAL FOOTBALL LEAGUE (NFL)'],
+    ['d1_fbs', 'COLLEGE — NCAA DIVISION I FBS'],
+    ['d1_fcs', 'COLLEGE — NCAA DIVISION I FCS'],
+    ['d2', 'COLLEGE — NCAA DIVISION II'],
+    ['d3', 'COLLEGE — NCAA DIVISION III'],
+  ];
+
+  const appendTeamButton = (team) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     const isSel =
@@ -2920,6 +2977,28 @@ function renderDirectoryTeamsList() {
     `;
     btn.addEventListener('click', () => selectDirectoryTeam(team));
     listEl.appendChild(btn);
+  };
+
+  const sliced = matches.slice(0, 260);
+  if (directoryDivisionFilter === 'all') {
+    for (const [divKey, orgLabel] of orgOrder) {
+      const bucket = sliced.filter((t) => t.division === divKey);
+      if (bucket.length === 0) continue;
+      const hdr = document.createElement('div');
+      hdr.className = 'dir-org-group-header';
+      hdr.textContent = `${orgLabel} (${bucket.length})`;
+      listEl.appendChild(hdr);
+      bucket.forEach(appendTeamButton);
+    }
+  } else {
+    const activeOrg = orgOrder.find(([k]) => k === directoryDivisionFilter);
+    if (activeOrg && sliced.length > 0) {
+      const hdr = document.createElement('div');
+      hdr.className = 'dir-org-group-header';
+      hdr.textContent = `${activeOrg[1]} (${matches.length})`;
+      listEl.appendChild(hdr);
+    }
+    sliced.forEach(appendTeamButton);
   }
 }
 
@@ -3478,6 +3557,7 @@ function renderSavedGamesView() {
 function renderRulesGuide() {
   const grid = $('rules-guide-grid');
   grid.innerHTML = '';
+  grid.classList.add('is-sectioned');
   const rulePhotos = [
     '/images/td-pylon.jpg',
     '/images/helmet-turf.jpg',
@@ -3486,59 +3566,108 @@ function renderRulesGuide() {
     '/images/stadium-aerial.jpg',
     '/images/stadium-hero.jpg',
   ];
-  for (let idx = 0; idx < FOOTBALL_LEVELS.length; idx += 1) {
-    const lvl = FOOTBALL_LEVELS[idx];
-    const isActive = lvl.id === game.levelId;
-    const photoUrl = lvl.id.includes('flag')
-      ? '/images/td-pylon.jpg'
-      : lvl.id.startsWith('bayfl_')
-        ? '/images/helmet-turf.jpg'
-        : lvl.id === 'pro_nfl' || lvl.id === 'college'
-          ? '/images/stadium-hero.jpg'
-          : rulePhotos[idx % rulePhotos.length];
-    const card = document.createElement('article');
-    card.className = `rule-guide-card ${isActive ? 'highlighted' : ''}`;
-    const pcLabel = lvl.playClockPresets?.[0]?.label || '40s';
-    const tags = (lvl.familyNotes || [])
-      .slice(0, 2)
-      .map((n) => `<span class="rule-tag-pill">${escapeXml(n.split('—')[0].split('.')[0].slice(0, 38))}</span>`)
-      .join('');
-    card.innerHTML = `
-      <div class="rule-photo-banner" style="background-image:url('${photoUrl}');">
-        <h3 class="rule-guide-title" style="margin:0;color:#fff;font-family:var(--font-display);font-size:1.35rem;text-transform:uppercase;">${escapeXml(lvl.fullName)}</h3>
-        ${
-          isActive
-            ? `<span class="sync-chip synced">ACTIVE</span>`
-            : `<button type="button" class="photo-glass-btn photo-glass-btn--gold btn-activate-rulebook" style="padding:0.3rem 0.75rem;font-size:0.74rem;">Activate</button>`
-        }
-      </div>
-      <div class="rule-spec-metrics">
-        <div class="rule-metric-box">
-          <span class="rule-metric-val">${lvl.totalPeriods}×${lvl.periodMinutes}m</span>
-          <span class="rule-metric-lbl">${escapeXml(lvl.periodType)}s</span>
-        </div>
-        <div class="rule-metric-box">
-          <span class="rule-metric-val">${lvl.fieldLength}y</span>
-          <span class="rule-metric-lbl">TURF</span>
-        </div>
-        <div class="rule-metric-box">
-          <span class="rule-metric-val">${escapeXml(pcLabel.split(' ')[0])}</span>
-          <span class="rule-metric-lbl">CLOCK</span>
-        </div>
-        <div class="rule-metric-box">
-          <span class="rule-metric-val">${(lvl.penalties || []).length}</span>
-          <span class="rule-metric-lbl">FOULS</span>
-        </div>
-      </div>
-      <div class="rule-tag-pills">${tags}</div>
-    `;
-    card.querySelector('.btn-activate-rulebook')?.addEventListener('click', () => {
-      if (!isSpectatorReadOnly) {
-        applyLevelRuleset(lvl.id);
-        switchActiveView('scoreboard');
-      }
+
+  const orgGroups = getFootballOrganizationGroups();
+  const filterStrip = document.createElement('div');
+  filterStrip.className = 'org-filter-strip';
+  const allBtn = document.createElement('button');
+  allBtn.type = 'button';
+  allBtn.className = `org-filter-chip ${activeRulesAtlasOrgFilter === 'all' ? 'active' : ''}`;
+  allBtn.textContent = `All Organizations (${FOOTBALL_LEVELS.length})`;
+  allBtn.addEventListener('click', () => {
+    activeRulesAtlasOrgFilter = 'all';
+    renderRulesGuide();
+  });
+  filterStrip.appendChild(allBtn);
+
+  for (const grp of orgGroups) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `org-filter-chip ${activeRulesAtlasOrgFilter === grp.id ? 'active' : ''}`;
+    chip.textContent = `${grp.shortLabel} (${grp.levels.length})`;
+    chip.addEventListener('click', () => {
+      activeRulesAtlasOrgFilter = grp.id;
+      renderRulesGuide();
     });
-    grid.appendChild(card);
+    filterStrip.appendChild(chip);
+  }
+  grid.appendChild(filterStrip);
+
+  let photoIdx = 0;
+  for (const grp of orgGroups) {
+    if (activeRulesAtlasOrgFilter !== 'all' && activeRulesAtlasOrgFilter !== grp.id) continue;
+    const sec = document.createElement('section');
+    sec.className = 'org-section-card';
+    sec.style.setProperty('--org-accent', grp.accent);
+    sec.innerHTML = `
+      <div class="org-section-head">
+        <div>
+          <h3 class="org-section-title">${escapeXml(grp.title)}</h3>
+          <p class="org-section-sub">${escapeXml(grp.subtitle)}</p>
+        </div>
+        <span class="org-section-badge">${grp.levels.length} ${grp.levels.length === 1 ? 'Rulebook' : 'Divisions'}</span>
+      </div>
+      <div class="org-rules-inner-grid"></div>
+    `;
+    const innerGrid = sec.querySelector('.org-rules-inner-grid');
+
+    for (const rawLvl of grp.levels) {
+      const lvl = getLevelById(rawLvl.id);
+      const isActive = lvl.id === game.levelId;
+      const photoUrl = lvl.id.includes('flag')
+        ? '/images/td-pylon.jpg'
+        : lvl.id.startsWith('bayfl_')
+          ? '/images/helmet-turf.jpg'
+          : lvl.id === 'pro_nfl' || lvl.id === 'college'
+            ? '/images/stadium-hero.jpg'
+            : rulePhotos[photoIdx % rulePhotos.length];
+      photoIdx += 1;
+
+      const card = document.createElement('article');
+      card.className = `rule-guide-card ${isActive ? 'highlighted' : ''}`;
+      const pcLabel = lvl.playClockPresets?.[0]?.label || '40s';
+      const tags = (lvl.familyNotes || [])
+        .slice(0, 2)
+        .map((n) => `<span class="rule-tag-pill">${escapeXml(n.split('—')[0].split('.')[0].slice(0, 38))}</span>`)
+        .join('');
+      card.innerHTML = `
+        <div class="rule-photo-banner" style="background-image:url('${photoUrl}');">
+          <h3 class="rule-guide-title" style="margin:0;color:#fff;font-family:var(--font-display);font-size:1.35rem;text-transform:uppercase;">${escapeXml(lvl.fullName)}</h3>
+          ${
+            isActive
+              ? `<span class="sync-chip synced">ACTIVE</span>`
+              : `<button type="button" class="photo-glass-btn photo-glass-btn--gold btn-activate-rulebook" style="padding:0.3rem 0.75rem;font-size:0.74rem;">Activate</button>`
+          }
+        </div>
+        <div class="rule-spec-metrics">
+          <div class="rule-metric-box">
+            <span class="rule-metric-val">${lvl.totalPeriods}×${lvl.periodMinutes}m</span>
+            <span class="rule-metric-lbl">${escapeXml(lvl.periodType)}s</span>
+          </div>
+          <div class="rule-metric-box">
+            <span class="rule-metric-val">${lvl.fieldLength}y</span>
+            <span class="rule-metric-lbl">TURF</span>
+          </div>
+          <div class="rule-metric-box">
+            <span class="rule-metric-val">${escapeXml(pcLabel.split(' ')[0])}</span>
+            <span class="rule-metric-lbl">CLOCK</span>
+          </div>
+          <div class="rule-metric-box">
+            <span class="rule-metric-val">${(lvl.penalties || []).length}</span>
+            <span class="rule-metric-lbl">FOULS</span>
+          </div>
+        </div>
+        <div class="rule-tag-pills">${tags}</div>
+      `;
+      card.querySelector('.btn-activate-rulebook')?.addEventListener('click', () => {
+        if (!isSpectatorReadOnly) {
+          applyLevelRuleset(lvl.id);
+          switchActiveView('scoreboard');
+        }
+      });
+      innerGrid.appendChild(card);
+    }
+    grid.appendChild(sec);
   }
 }
 
@@ -3676,11 +3805,16 @@ function subscribeToSharedFamilyGame(gameId, user) {
 function initEventListeners() {
   const rosterLvlSelect = $('roster-level');
   rosterLvlSelect.innerHTML = '';
-  for (const lvl of FOOTBALL_LEVELS) {
-    const opt = document.createElement('option');
-    opt.value = lvl.id;
-    opt.textContent = lvl.shortName;
-    rosterLvlSelect.appendChild(opt);
+  for (const grp of getFootballOrganizationGroups()) {
+    const og = document.createElement('optgroup');
+    og.label = grp.title;
+    for (const lvl of grp.levels) {
+      const opt = document.createElement('option');
+      opt.value = lvl.id;
+      opt.textContent = lvl.shortName;
+      og.appendChild(opt);
+    }
+    rosterLvlSelect.appendChild(og);
   }
 
   document.querySelectorAll('.view-tab').forEach((btn) => {
@@ -4973,32 +5107,76 @@ function renderBayflHubModal() {
       body.appendChild(card);
     });
 
-    const clubHeading = document.createElement('h3');
-    clubHeading.className = 'panel-title';
-    clubHeading.style.marginTop = '8px';
-    clubHeading.textContent = `2. Set Matchup from BAYFL Member Organizations (${cfg.seasonYear})`;
-    body.appendChild(clubHeading);
+    const jumpWrap = document.createElement('div');
+    jumpWrap.style.cssText = 'display:flex;justify-content:flex-end;padding-top:4px;';
+    jumpWrap.innerHTML = `<button type="button" class="secondary-btn">Browse All 12 Member Organizations &rarr;</button>`;
+    jumpWrap.querySelector('button').addEventListener('click', () => {
+      activeBayflModalTab = 'organizations';
+      renderBayflHubModal();
+    });
+    body.appendChild(jumpWrap);
+    return;
+  }
 
-    cfg.clubs
-      .filter((c) => c.active !== false)
+  if (activeBayflModalTab === 'organizations') {
+    const activeClubs = cfg.clubs.filter((c) => c.active !== false);
+    const filterBar = document.createElement('div');
+    filterBar.className = 'org-filter-strip';
+    const filterOptions = [
+      ['all', `All Organizations (${activeClubs.length})`],
+      ['charter', `★ Charter Orgs (${activeClubs.filter((c) => c.charterMember).length})`],
+      ['member', `School-District Orgs (${activeClubs.filter((c) => !c.charterMember).length})`],
+      ...activeClubs.map((c) => [`org:${c.id}`, c.organization]),
+    ];
+    for (const [fKey, fLbl] of filterOptions) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `org-filter-chip ${activeBayflOrgTierFilter === fKey ? 'active' : ''}`;
+      chip.textContent = fLbl;
+      chip.addEventListener('click', () => {
+        activeBayflOrgTierFilter = fKey;
+        renderBayflHubModal();
+      });
+      filterBar.appendChild(chip);
+    }
+    body.appendChild(filterBar);
+
+    activeClubs
+      .filter((club) => {
+        if (activeBayflOrgTierFilter === 'charter') return Boolean(club.charterMember);
+        if (activeBayflOrgTierFilter === 'member') return !club.charterMember;
+        if (activeBayflOrgTierFilter.startsWith('org:')) {
+          return `org:${club.id}` === activeBayflOrgTierFilter;
+        }
+        return true;
+      })
       .forEach((club) => {
         const fullName = club.mascot ? `${club.organization} ${club.mascot}` : club.organization;
-        const card = document.createElement('div');
-        card.className = 'saved-item-card';
-        card.innerHTML = `
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span style="width:16px;height:16px;border-radius:999px;background:${escapeXml(club.primaryHex || '#1B5E3A')};display:inline-block;border:1.5px solid rgba(255,255,255,0.45);"></span>
-            <strong>${escapeXml(fullName)}</strong>
-            ${club.charterMember ? '<span class="pixel-badge">★ Charter (2× Vote)</span>' : ''}
+        const accentHex = sanitizeHexColor(club.primaryHex, '#1B5E3A');
+        const sec = document.createElement('section');
+        sec.className = 'org-section-card';
+        sec.style.setProperty('--org-accent', accentHex);
+        sec.innerHTML = `
+          <div class="org-section-head">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span style="width:18px;height:18px;border-radius:999px;background:${escapeXml(accentHex)};display:inline-block;border:2px solid rgba(255,255,255,0.65);"></span>
+              <div>
+                <h3 class="org-section-title">${escapeXml(club.organization)} &bull; ${escapeXml(club.mascot || '')}</h3>
+                <p class="org-section-sub">${escapeXml(club.territory || 'Member School District')}</p>
+              </div>
+            </div>
+            <span class="org-section-badge">${club.charterMember ? '★ Charter Org (2× Vote)' : `${cfg.seasonYear} Member Org`}</span>
           </div>
-          <div class="panel-caption">${escapeXml(club.territory || '')} • ${escapeXml(club.uniformSpec || '')}</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
-            <button type="button" class="${game.awayName === fullName ? 'primary-btn' : 'secondary-btn'} btn-bayfl-away">
-              ${game.awayName === fullName ? '✓ Away Team' : 'Set Away'}
-            </button>
-            <button type="button" class="${game.homeName === fullName ? 'primary-btn' : 'secondary-btn'} btn-bayfl-home">
-              ${game.homeName === fullName ? '✓ Home Team' : 'Set Home'}
-            </button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="panel-caption" style="margin:0;">Uniforms: <strong>${escapeXml(club.uniformSpec || 'Official Club Colors')}</strong></span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="${game.awayName === fullName ? 'primary-btn' : 'secondary-btn'} btn-bayfl-away">
+                ${game.awayName === fullName ? '✓ Away Team' : 'Set Away'}
+              </button>
+              <button type="button" class="${game.homeName === fullName ? 'primary-btn' : 'secondary-btn'} btn-bayfl-home">
+                ${game.homeName === fullName ? '✓ Home Team' : 'Set Home'}
+              </button>
+            </div>
           </div>
         `;
         const applyClubSide = (side) => {
@@ -5021,9 +5199,9 @@ function renderBayflHubModal() {
           scheduleCloudAutoSync();
           renderBayflHubModal();
         };
-        card.querySelector('.btn-bayfl-away').addEventListener('click', () => applyClubSide('away'));
-        card.querySelector('.btn-bayfl-home').addEventListener('click', () => applyClubSide('home'));
-        body.appendChild(card);
+        sec.querySelector('.btn-bayfl-away').addEventListener('click', () => applyClubSide('away'));
+        sec.querySelector('.btn-bayfl-home').addEventListener('click', () => applyClubSide('home'));
+        body.appendChild(sec);
       });
     return;
   }

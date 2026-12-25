@@ -878,9 +878,48 @@ export function renderLiveFootballHubView(callbacks = {}) {
         ? `<div class="panel-card"><div class="empty-state">Loading selected ESPN slate...</div></div>`
         : filtered.length === 0
           ? `<div class="panel-card"><div class="empty-state">No matchups scheduled on this slate/filter. Try <strong>Live / Current</strong>, <strong>College Bowls &amp; CFP</strong>, or another week.</div></div>`
-          : `<div class="live-scorecards-grid">
-              ${filtered.slice(0, 75).map((g) => renderAppleSportsGameCardHtml(g)).join('')}
-            </div>`
+          : (() => {
+              const capped = filtered.slice(0, 75);
+              const isFavGame = (g) =>
+                favs.includes(`${g.league}:${String(g.awayAbbrev).toUpperCase()}`) ||
+                favs.includes(`${g.league}:${String(g.homeAbbrev).toUpperCase()}`);
+              const favGames = activeScoreFilter === 'all' ? capped.filter(isFavGame) : [];
+              const nflGames = capped.filter((g) => g.league === 'nfl');
+              const ncaaGames = capped.filter((g) => g.league !== 'nfl');
+
+              const buildOrgBlock = (title, sub, accent, badge, list) =>
+                list.length === 0
+                  ? ''
+                  : `<section class="org-section-card" style="--org-accent:${accent};margin-bottom:14px;">
+                      <div class="org-section-head">
+                        <div>
+                          <h3 class="org-section-title">${title}</h3>
+                          <p class="org-section-sub">${sub}</p>
+                        </div>
+                        <span class="org-section-badge">${badge}</span>
+                      </div>
+                      <div class="live-scorecards-grid">
+                        ${list.map((g) => renderAppleSportsGameCardHtml(g)).join('')}
+                      </div>
+                    </section>`;
+
+              if (activeScoreFilter === 'nfl' || activeScoreFilter === 'ncaa' || activeScoreFilter === 'top25' || activeScoreFilter === 'favs') {
+                const singleTitle =
+                  activeScoreFilter === 'nfl'
+                    ? 'NFL — National Football League'
+                    : activeScoreFilter === 'favs'
+                      ? '★ My Favorite Organizations'
+                      : 'NCAA — College Football';
+                const singleAccent = activeScoreFilter === 'nfl' ? '#C084FC' : activeScoreFilter === 'favs' ? '#FCC934' : '#60A5FA';
+                return buildOrgBlock(singleTitle, 'Live & scheduled gameday matchups', singleAccent, `${capped.length} Games`, capped);
+              }
+
+              return (
+                buildOrgBlock('★ My Favorite Organizations', 'Pinned NFL & NCAA teams', '#FCC934', `${favGames.length} Pinned`, favGames) +
+                buildOrgBlock('NFL — National Football League', '32 NFL Franchises • Live Scores & RedZone', '#C084FC', `${nflGames.length} NFL`, nflGames) +
+                buildOrgBlock('NCAA — College Football', 'FBS, FCS & Collegiate Matchups', '#60A5FA', `${ncaaGames.length} NCAA`, ncaaGames)
+              );
+            })()
     }
   `;
 

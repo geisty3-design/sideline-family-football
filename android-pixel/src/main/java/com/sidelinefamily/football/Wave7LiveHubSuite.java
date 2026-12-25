@@ -1121,10 +1121,91 @@ public final class Wave7LiveHubSuite {
             }
 
             int limit = Math.min(65, filtered.size());
-            for (int i = 0; i < limit; i++) {
-                contentColumn.addView(buildAppleSportsMatchupCard(filtered.get(i), theme));
-                contentColumn.addView(spaceV(10));
+            List<EspnRosterClient.LiveScoreboardGame> capped = filtered.subList(0, limit);
+
+            if ("nfl".equals(activeScoreFilter)
+                    || "ncaa".equals(activeScoreFilter)
+                    || "top25".equals(activeScoreFilter)
+                    || "favs".equals(activeScoreFilter)) {
+                String hdrTitle =
+                        "nfl".equals(activeScoreFilter)
+                                ? "NFL — NATIONAL FOOTBALL LEAGUE"
+                                : "favs".equals(activeScoreFilter)
+                                        ? "★ MY FAVORITE ORGANIZATIONS"
+                                        : "NCAA — COLLEGE FOOTBALL";
+                int hdrAccent =
+                        "nfl".equals(activeScoreFilter)
+                                ? 0xFFC084FC
+                                : "favs".equals(activeScoreFilter) ? GOLD_BG : 0xFF60A5FA;
+                appendLiveOrgSection(contentColumn, theme, hdrTitle, capped, hdrAccent);
+                return;
             }
+
+            List<EspnRosterClient.LiveScoreboardGame> favList = new ArrayList<>();
+            List<EspnRosterClient.LiveScoreboardGame> nflList = new ArrayList<>();
+            List<EspnRosterClient.LiveScoreboardGame> ncaaList = new ArrayList<>();
+            for (int i = 0; i < capped.size(); i++) {
+                EspnRosterClient.LiveScoreboardGame g = capped.get(i);
+                if (isFavoriteTeam(activity, g.league, g.awayAbbrev)
+                        || isFavoriteTeam(activity, g.league, g.homeAbbrev)) {
+                    favList.add(g);
+                }
+                if ("nfl".equals(g.league)) nflList.add(g);
+                else ncaaList.add(g);
+            }
+
+            if (!favList.isEmpty()) {
+                appendLiveOrgSection(
+                        contentColumn, theme, "★ MY FAVORITE ORGANIZATIONS", favList, GOLD_BG);
+            }
+            if (!nflList.isEmpty()) {
+                appendLiveOrgSection(
+                        contentColumn,
+                        theme,
+                        "NFL — NATIONAL FOOTBALL LEAGUE",
+                        nflList,
+                        0xFFC084FC);
+            }
+            if (!ncaaList.isEmpty()) {
+                appendLiveOrgSection(
+                        contentColumn, theme, "NCAA — COLLEGE FOOTBALL", ncaaList, 0xFF60A5FA);
+            }
+        }
+
+        private void appendLiveOrgSection(
+                LinearLayout parent,
+                UiTheme theme,
+                String orgTitle,
+                List<EspnRosterClient.LiveScoreboardGame> games,
+                int accentColor) {
+            LinearLayout sec = new LinearLayout(activity);
+            sec.setOrientation(LinearLayout.VERTICAL);
+            sec.setPadding(dp(14), dp(12), dp(14), dp(12));
+            sec.setBackground(
+                    UiTheme.roundedShape(activity, 0xCC0D1520, 22f, accentColor, 1.3f));
+
+            LinearLayout head = new LinearLayout(activity);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            TextView tvT = makeLabel(orgTitle, 12.5f, accentColor, true);
+            ProStudioUi.applyMicroLabel(tvT);
+            head.addView(
+                    tvT,
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            head.addView(
+                    makeMicroPill(
+                            games.size() + (games.size() == 1 ? " GAME" : " GAMES"),
+                            0x22FFFFFF,
+                            accentColor));
+            sec.addView(head);
+            sec.addView(spaceV(10));
+
+            for (int i = 0; i < games.size(); i++) {
+                sec.addView(buildAppleSportsMatchupCard(games.get(i), theme));
+                if (i < games.size() - 1) sec.addView(spaceV(10));
+            }
+            parent.addView(sec);
+            parent.addView(spaceV(14));
         }
 
         private View buildAppleSportsMatchupCard(

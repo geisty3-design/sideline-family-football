@@ -92,6 +92,7 @@ public class MainActivity extends Activity {
     private boolean fieldMoreExpanded = false;
     private boolean rosterAddExpanded = false;
     private String activeTelemetryTab = "box"; // "box" | "plays" | "win" | "drives"
+    private String rulesAtlasOrgFilter = "all";
     private String pendingCardPhotoPlayerKey = "";
     private Runnable activeCardPhotoLoadedCallback = null;
     private TextView tvLightningBannerCountdown;
@@ -1456,25 +1457,96 @@ public class MainActivity extends Activity {
             }
         }));
         body.addView(top);
+        body.addView(spaceV(10));
+
+        final String[] orgFilter = {"all"};
+        final List<FootballRulesEngine.OrganizationGroup> orgGroups =
+                FootballRulesEngine.getOrganizationGroups();
+
+        HorizontalScrollView fltScroll = new HorizontalScrollView(this);
+        fltScroll.setHorizontalScrollBarEnabled(false);
+        final LinearLayout fltRow = new LinearLayout(this);
+        fltRow.setOrientation(LinearLayout.HORIZONTAL);
+        fltScroll.addView(fltRow);
+        body.addView(fltScroll);
         body.addView(spaceV(12));
 
-        body.addView(makeText("Official BAYFL Youth Divisions (7)", 12.5f, theme.textSecondary, true));
-        body.addView(spaceV(8));
-        for (final FootballRulesEngine.LevelSpec spec : FootballRulesEngine.getAllLevels()) {
-            if (!BayflLeagueManager.isBayflLevel(spec.id)) continue;
-            body.addView(buildRulebookPickerRow(spec, dlg));
-            body.addView(spaceV(8));
-        }
+        final LinearLayout sectionsCol = new LinearLayout(this);
+        sectionsCol.setOrientation(LinearLayout.VERTICAL);
+        body.addView(sectionsCol);
 
-        body.addView(spaceV(8));
-        body.addView(makeText("National Flag, Tackle, High School, College & Pro (12)",
-                12.5f, theme.textSecondary, true));
-        body.addView(spaceV(8));
-        for (final FootballRulesEngine.LevelSpec spec : FootballRulesEngine.getAllLevels()) {
-            if (BayflLeagueManager.isBayflLevel(spec.id)) continue;
-            body.addView(buildRulebookPickerRow(spec, dlg));
-            body.addView(spaceV(8));
-        }
+        final Runnable[] renderPicker = new Runnable[1];
+        renderPicker[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        fltRow.removeAllViews();
+                        sectionsCol.removeAllViews();
+
+                        boolean allSel = "all".equals(orgFilter[0]);
+                        fltRow.addView(
+                                makeTopChip(
+                                        "All Orgs (19)",
+                                        allSel ? GOLD_BANNER_BG : theme.glassTileBg,
+                                        allSel ? GOLD_BANNER_FG : theme.textPrimary,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                orgFilter[0] = "all";
+                                                soundEngine.triggerTick();
+                                                renderPicker[0].run();
+                                            }
+                                        }));
+                        fltRow.addView(spaceH(6));
+
+                        for (final FootballRulesEngine.OrganizationGroup grp : orgGroups) {
+                            boolean sel = grp.id.equals(orgFilter[0]);
+                            fltRow.addView(
+                                    makeTopChip(
+                                            grp.shortLabel + " (" + grp.levels.size() + ")",
+                                            sel ? GOLD_BANNER_BG : theme.glassTileBg,
+                                            sel ? GOLD_BANNER_FG : theme.textPrimary,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    orgFilter[0] = grp.id;
+                                                    soundEngine.triggerTick();
+                                                    renderPicker[0].run();
+                                                }
+                                            }));
+                            fltRow.addView(spaceH(6));
+                        }
+
+                        for (final FootballRulesEngine.OrganizationGroup grp : orgGroups) {
+                            if (!"all".equals(orgFilter[0]) && !grp.id.equals(orgFilter[0])) {
+                                continue;
+                            }
+                            LinearLayout orgCard = new LinearLayout(MainActivity.this);
+                            orgCard.setOrientation(LinearLayout.VERTICAL);
+                            orgCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+                            orgCard.setBackground(
+                                    UiTheme.roundedShape(
+                                            MainActivity.this,
+                                            theme.glassCardBg,
+                                            22f,
+                                            grp.accentColor,
+                                            1.4f));
+
+                            orgCard.addView(makeText(grp.title, 13.5f, grp.accentColor, true));
+                            orgCard.addView(spaceV(2));
+                            orgCard.addView(makeText(grp.subtitle, 11f, theme.textSecondary, false));
+                            orgCard.addView(spaceV(10));
+
+                            for (int i = 0; i < grp.levels.size(); i++) {
+                                orgCard.addView(buildRulebookPickerRow(grp.levels.get(i), dlg));
+                                if (i < grp.levels.size() - 1) orgCard.addView(spaceV(8));
+                            }
+                            sectionsCol.addView(orgCard);
+                            sectionsCol.addView(spaceV(14));
+                        }
+                    }
+                };
+        renderPicker[0].run();
 
         dlg.show();
     }
@@ -4923,118 +4995,209 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_stadium_hero,
                 theme.primary,
-                "19 OFFICIAL DIVISIONS  •  YOUTH FLAG TO NFL",
+                "19 OFFICIAL DIVISIONS  •  SEPARATED BY ORGANIZATION",
                 "RULEBOOK ATLAS",
                 rulesHeroScroll));
         contentColumn.addView(spaceV(12));
 
-        for (final FootballRulesEngine.LevelSpec baseSpec : FootballRulesEngine.getAllLevels()) {
-            final FootballRulesEngine.LevelSpec spec = FootballRulesEngine.getLevelById(baseSpec.id);
-            boolean active = spec.id.equals(game.levelId);
-            LinearLayout card = makeGlassCard(active ? theme.primaryContainer : theme.glassCardBg);
-            int fg = active ? theme.onPrimaryContainer : theme.textPrimary;
-            int subFg = active ? theme.onPrimaryContainer : theme.textSecondary;
+        final List<FootballRulesEngine.OrganizationGroup> orgGroups =
+                FootballRulesEngine.getOrganizationGroups();
 
-            int bannerPhotoRes;
-            if (spec.id.contains("flag")) {
-                bannerPhotoRes = R.drawable.bg_td_pylon;
-            } else if (BayflLeagueManager.isBayflLevel(spec.id) || spec.id.contains("youth")) {
-                bannerPhotoRes = R.drawable.bg_helmet_turf;
-            } else if (spec.id.contains("hs") || spec.id.contains("nfhs") || spec.id.contains("ms")) {
-                bannerPhotoRes = R.drawable.bg_fg_uprights;
-            } else {
-                bannerPhotoRes = R.drawable.bg_stadium_hero;
-            }
+        HorizontalScrollView orgFilterScroll = new HorizontalScrollView(this);
+        orgFilterScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout orgFilterRow = new LinearLayout(this);
+        orgFilterRow.setOrientation(LinearLayout.HORIZONTAL);
 
-            // 76dp Photographic Division Header Banner
-            LinearLayout photoBanner = new LinearLayout(this);
-            photoBanner.setOrientation(LinearLayout.HORIZONTAL);
-            photoBanner.setGravity(Gravity.BOTTOM);
-            photoBanner.setMinimumHeight(dp(76));
-            photoBanner.setPadding(dp(14), dp(12), dp(14), dp(12));
-            photoBanner.setBackground(ProStudioUi.createPhotographicCardDrawable(
-                    this,
-                    bannerPhotoRes,
-                    theme.primary,
-                    0xFF060E18,
-                    18f,
-                    132));
-
-            TextView tvTitle = makeText(spec.fullName.toUpperCase(Locale.US), 15f, Color.WHITE, true);
-            ProStudioUi.applyTabularDisplay(tvTitle, 0.02f);
-            photoBanner.addView(tvTitle, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (active) {
-                TextView badge = makeText("ACTIVE", 10f, GOLD_BANNER_FG, true);
-                ProStudioUi.applyMicroLabel(badge);
-                badge.setPadding(dp(9), dp(3), dp(9), dp(3));
-                badge.setBackground(UiTheme.roundedShape(this, GOLD_BANNER_BG, 999f, 0, 0f));
-                photoBanner.addView(badge);
-            }
-            card.addView(photoBanner);
-            card.addView(spaceV(10));
-
-            // 4-Metric Visual Spec Boxes (PERIODS • TURF • CLOCK • FOULS)
-            String clockPresetLbl = spec.clockPresets.isEmpty()
-                    ? "40s"
-                    : (spec.clockPresets.get(0).seconds + "s");
-            LinearLayout metricsRow = new LinearLayout(this);
-            metricsRow.setOrientation(LinearLayout.HORIZONTAL);
-            metricsRow.addView(makeRuleMetricBox(
-                    spec.totalPeriods + "×" + spec.periodMinutes + "m", "PERIODS", fg, subFg),
-                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            metricsRow.addView(spaceH(6));
-            metricsRow.addView(makeRuleMetricBox(
-                    spec.fieldLength + " YD", "TURF", fg, subFg),
-                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            metricsRow.addView(spaceH(6));
-            metricsRow.addView(makeRuleMetricBox(
-                    clockPresetLbl, "PLAY CLK", fg, subFg),
-                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            metricsRow.addView(spaceH(6));
-            metricsRow.addView(makeRuleMetricBox(
-                    String.valueOf(spec.penalties.size()), "FOULS", fg, subFg),
-                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            card.addView(metricsRow);
-
-            // Max 2 concise highlight pills (no multi-line OT prose wall)
-            if (!spec.familyNotes.isEmpty()) {
-                card.addView(spaceV(8));
-                HorizontalScrollView tagScroll = new HorizontalScrollView(this);
-                tagScroll.setHorizontalScrollBarEnabled(false);
-                LinearLayout tagRow = new LinearLayout(this);
-                tagRow.setOrientation(LinearLayout.HORIZONTAL);
-                int shownTags = 0;
-                for (String note : spec.familyNotes) {
-                    TextView pill = makeText(note, 11f, subFg, false);
-                    pill.setPadding(dp(10), dp(5), dp(10), dp(5));
-                    pill.setBackground(UiTheme.roundedShape(
-                            this, UiTheme.withAlpha(fg, 18), 999f, UiTheme.withAlpha(fg, 35), 1f));
-                    tagRow.addView(pill);
-                    tagRow.addView(spaceH(6));
-                    if (++shownTags >= 2) break;
-                }
-                tagScroll.addView(tagRow);
-                card.addView(tagScroll);
-            }
-
-            if (!active) {
-                card.addView(spaceV(10));
-                card.addView(makePillButton(
-                        "Activate " + spec.shortName,
-                        theme.secondaryContainer,
-                        theme.onSecondaryContainer,
+        boolean allActive = "all".equals(rulesAtlasOrgFilter);
+        orgFilterRow.addView(
+                makeTopChip(
+                        "All Organizations (19)",
+                        allActive ? GOLD_BANNER_BG : theme.glassTileBg,
+                        allActive ? GOLD_BANNER_FG : theme.textPrimary,
                         new View.OnClickListener() {
                             @Override
                             public void onClick(View v) {
-                                switchFootballLevel(spec.id);
-                                activeTab = "scoreboard";
-                                renderAllChromeAndContent();
+                                rulesAtlasOrgFilter = "all";
+                                soundEngine.triggerTick();
+                                renderCurrentTab();
                             }
                         }));
+        orgFilterRow.addView(spaceH(6));
+
+        for (final FootballRulesEngine.OrganizationGroup grp : orgGroups) {
+            boolean sel = grp.id.equals(rulesAtlasOrgFilter);
+            orgFilterRow.addView(
+                    makeTopChip(
+                            grp.shortLabel + " (" + grp.levels.size() + ")",
+                            sel ? GOLD_BANNER_BG : theme.glassTileBg,
+                            sel ? GOLD_BANNER_FG : theme.textPrimary,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    rulesAtlasOrgFilter = grp.id;
+                                    soundEngine.triggerTick();
+                                    renderCurrentTab();
+                                }
+                            }));
+            orgFilterRow.addView(spaceH(6));
+        }
+        orgFilterScroll.addView(orgFilterRow);
+        contentColumn.addView(orgFilterScroll);
+        contentColumn.addView(spaceV(14));
+
+        for (final FootballRulesEngine.OrganizationGroup grp : orgGroups) {
+            if (!"all".equals(rulesAtlasOrgFilter) && !grp.id.equals(rulesAtlasOrgFilter)) {
+                continue;
             }
-            contentColumn.addView(card);
-            contentColumn.addView(spaceV(10));
+
+            LinearLayout orgSection = new LinearLayout(this);
+            orgSection.setOrientation(LinearLayout.VERTICAL);
+            orgSection.setPadding(dp(14), dp(14), dp(14), dp(14));
+            orgSection.setBackground(
+                    UiTheme.roundedShape(this, 0xCC0C1420, 24f, grp.accentColor, 1.5f));
+
+            LinearLayout orgHead = new LinearLayout(this);
+            orgHead.setOrientation(LinearLayout.HORIZONTAL);
+            orgHead.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout orgTitles = new LinearLayout(this);
+            orgTitles.setOrientation(LinearLayout.VERTICAL);
+            orgTitles.addView(makeText(grp.title.toUpperCase(Locale.US), 14f, grp.accentColor, true));
+            orgTitles.addView(makeText(grp.subtitle, 11.5f, theme.textSecondary, false));
+            orgHead.addView(
+                    orgTitles,
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView countPill =
+                    makeText(
+                            grp.levels.size()
+                                    + (grp.levels.size() == 1 ? " RULEBOOK" : " DIVISIONS"),
+                            10f,
+                            grp.accentColor,
+                            true);
+            ProStudioUi.applyMicroLabel(countPill);
+            countPill.setPadding(dp(9), dp(4), dp(9), dp(4));
+            countPill.setBackground(
+                    UiTheme.roundedShape(
+                            this,
+                            UiTheme.withAlpha(grp.accentColor, 26),
+                            999f,
+                            UiTheme.withAlpha(grp.accentColor, 90),
+                            1f));
+            orgHead.addView(countPill);
+            orgSection.addView(orgHead);
+            orgSection.addView(spaceV(12));
+
+            for (int lIdx = 0; lIdx < grp.levels.size(); lIdx++) {
+                final FootballRulesEngine.LevelSpec baseSpec = grp.levels.get(lIdx);
+                final FootballRulesEngine.LevelSpec spec = FootballRulesEngine.getLevelById(baseSpec.id);
+                boolean active = spec.id.equals(game.levelId);
+                LinearLayout card = makeGlassCard(active ? theme.primaryContainer : theme.glassCardBg);
+                int fg = active ? theme.onPrimaryContainer : theme.textPrimary;
+                int subFg = active ? theme.onPrimaryContainer : theme.textSecondary;
+
+                int bannerPhotoRes;
+                if (spec.id.contains("flag")) {
+                    bannerPhotoRes = R.drawable.bg_td_pylon;
+                } else if (BayflLeagueManager.isBayflLevel(spec.id) || spec.id.contains("youth")) {
+                    bannerPhotoRes = R.drawable.bg_helmet_turf;
+                } else if (spec.id.contains("hs") || spec.id.contains("nfhs") || spec.id.contains("ms")) {
+                    bannerPhotoRes = R.drawable.bg_fg_uprights;
+                } else {
+                    bannerPhotoRes = R.drawable.bg_stadium_hero;
+                }
+
+                // 76dp Photographic Division Header Banner
+                LinearLayout photoBanner = new LinearLayout(this);
+                photoBanner.setOrientation(LinearLayout.HORIZONTAL);
+                photoBanner.setGravity(Gravity.BOTTOM);
+                photoBanner.setMinimumHeight(dp(76));
+                photoBanner.setPadding(dp(14), dp(12), dp(14), dp(12));
+                photoBanner.setBackground(ProStudioUi.createPhotographicCardDrawable(
+                        this,
+                        bannerPhotoRes,
+                        theme.primary,
+                        0xFF060E18,
+                        18f,
+                        132));
+
+                TextView tvTitle = makeText(spec.fullName.toUpperCase(Locale.US), 15f, Color.WHITE, true);
+                ProStudioUi.applyTabularDisplay(tvTitle, 0.02f);
+                photoBanner.addView(tvTitle, new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                if (active) {
+                    TextView badge = makeText("ACTIVE", 10f, GOLD_BANNER_FG, true);
+                    ProStudioUi.applyMicroLabel(badge);
+                    badge.setPadding(dp(9), dp(3), dp(9), dp(3));
+                    badge.setBackground(UiTheme.roundedShape(this, GOLD_BANNER_BG, 999f, 0, 0f));
+                    photoBanner.addView(badge);
+                }
+                card.addView(photoBanner);
+                card.addView(spaceV(10));
+
+                // 4-Metric Visual Spec Boxes (PERIODS • TURF • CLOCK • FOULS)
+                String clockPresetLbl = spec.clockPresets.isEmpty()
+                        ? "40s"
+                        : (spec.clockPresets.get(0).seconds + "s");
+                LinearLayout metricsRow = new LinearLayout(this);
+                metricsRow.setOrientation(LinearLayout.HORIZONTAL);
+                metricsRow.addView(makeRuleMetricBox(
+                        spec.totalPeriods + "×" + spec.periodMinutes + "m", "PERIODS", fg, subFg),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                metricsRow.addView(spaceH(6));
+                metricsRow.addView(makeRuleMetricBox(
+                        spec.fieldLength + " YD", "TURF", fg, subFg),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                metricsRow.addView(spaceH(6));
+                metricsRow.addView(makeRuleMetricBox(
+                        clockPresetLbl, "PLAY CLK", fg, subFg),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                metricsRow.addView(spaceH(6));
+                metricsRow.addView(makeRuleMetricBox(
+                        String.valueOf(spec.penalties.size()), "FOULS", fg, subFg),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                card.addView(metricsRow);
+
+                // Max 2 concise highlight pills
+                if (!spec.familyNotes.isEmpty()) {
+                    card.addView(spaceV(8));
+                    HorizontalScrollView tagScroll = new HorizontalScrollView(this);
+                    tagScroll.setHorizontalScrollBarEnabled(false);
+                    LinearLayout tagRow = new LinearLayout(this);
+                    tagRow.setOrientation(LinearLayout.HORIZONTAL);
+                    int shownTags = 0;
+                    for (String note : spec.familyNotes) {
+                        TextView pill = makeText(note, 11f, subFg, false);
+                        pill.setPadding(dp(10), dp(5), dp(10), dp(5));
+                        pill.setBackground(UiTheme.roundedShape(
+                                this, UiTheme.withAlpha(fg, 18), 999f, UiTheme.withAlpha(fg, 35), 1f));
+                        tagRow.addView(pill);
+                        tagRow.addView(spaceH(6));
+                        if (++shownTags >= 2) break;
+                    }
+                    tagScroll.addView(tagRow);
+                    card.addView(tagScroll);
+                }
+
+                if (!active) {
+                    card.addView(spaceV(10));
+                    card.addView(makePillButton(
+                            "Activate " + spec.shortName,
+                            theme.secondaryContainer,
+                            theme.onSecondaryContainer,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    switchFootballLevel(spec.id);
+                                    activeTab = "scoreboard";
+                                    renderAllChromeAndContent();
+                                }
+                            }));
+                }
+                orgSection.addView(card);
+                if (lIdx < grp.levels.size() - 1) orgSection.addView(spaceV(10));
+            }
+
+            contentColumn.addView(orgSection);
+            contentColumn.addView(spaceV(16));
         }
     }
 
@@ -5578,10 +5741,37 @@ public class MainActivity extends Activity {
                     matches.add(t);
                 }
 
-                tvStatus.setText(matches.size() + " programs • Tap any team to pull live players:");
-                int cap = Math.min(matches.size(), 25);
+                tvStatus.setText(matches.size() + " programs • Separated by organization:");
+                int cap = Math.min(matches.size(), 45);
+                String lastOrgDiv = "";
                 for (int i = 0; i < cap; i++) {
                     final EspnRosterClient.DirectoryTeam team = matches.get(i);
+                    if (!team.division.equals(lastOrgDiv)) {
+                        lastOrgDiv = team.division;
+                        String orgBanner =
+                                "nfl".equals(lastOrgDiv)
+                                        ? "PRO — NATIONAL FOOTBALL LEAGUE (NFL)"
+                                        : "d1_fbs".equals(lastOrgDiv)
+                                                ? "COLLEGE — NCAA DIVISION I FBS"
+                                                : "d1_fcs".equals(lastOrgDiv)
+                                                        ? "COLLEGE — NCAA DIVISION I FCS"
+                                                        : "d2".equals(lastOrgDiv)
+                                                                ? "COLLEGE — NCAA DIVISION II"
+                                                                : "COLLEGE — NCAA DIVISION III";
+                        if (i > 0) teamsListCol.addView(spaceV(8));
+                        TextView hdr = makeText(orgBanner, 11f, GOLD_BANNER_BG, true);
+                        ProStudioUi.applyMicroLabel(hdr);
+                        hdr.setPadding(dp(10), dp(6), dp(10), dp(6));
+                        hdr.setBackground(
+                                UiTheme.roundedShape(
+                                        MainActivity.this,
+                                        0x26FCC934,
+                                        10f,
+                                        0x55FCC934,
+                                        1f));
+                        teamsListCol.addView(hdr);
+                        teamsListCol.addView(spaceV(6));
+                    }
                     boolean isSel = selectedTeam[0] != null && selectedTeam[0].id.equals(team.id)
                             && selectedTeam[0].league.equals(team.league);
 
@@ -7855,7 +8045,8 @@ public class MainActivity extends Activity {
         final LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
 
-        final int[] activeSubTab = {0}; // 0 = Divisions & Clubs, 1 = 2026 Bylaws, 2 = 2027 Season Editor
+        final int[] activeSubTab = {0}; // 0 = 7 Divisions, 1 = 12 Organizations, 2 = Bylaws, 3 = 2027 Editor
+        final String[] orgFilter = {"all"};
         final Dialog dlg = createAndroid18BottomSheet(body);
 
         final Runnable[] renderHub = new Runnable[1];
@@ -7882,18 +8073,22 @@ public class MainActivity extends Activity {
                 body.addView(titleRow);
                 body.addView(spaceV(4));
                 body.addView(makeText(
-                        "Berks Area Youth Football League • 7 Official Divisions, 12 Member Organizations & "
-                                + seasonYear + "→2027 Season Editor",
+                        "Berks Area Youth Football League • Separated 7 Official Divisions & 12 Member Organizations",
                         11.5f, theme.textSecondary, false));
                 body.addView(spaceV(10));
 
-                // 3-Mode Sub-Tab Switcher
+                // 4-Mode De-Cluttered Sub-Tab Switcher
                 HorizontalScrollView tabScroll = new HorizontalScrollView(MainActivity.this);
                 tabScroll.setHorizontalScrollBarEnabled(false);
                 LinearLayout tabRow = new LinearLayout(MainActivity.this);
                 tabRow.setOrientation(LinearLayout.HORIZONTAL);
 
-                final String[] tabLabels = {"Divisions & Clubs", "Bylaws (" + seasonYear + ")", "2027 Season Editor"};
+                final String[] tabLabels = {
+                    "7 Divisions",
+                    "12 Organizations",
+                    "Bylaws (" + seasonYear + ")",
+                    "2027 Season Editor"
+                };
                 for (int idx = 0; idx < tabLabels.length; idx++) {
                     final int tIdx = idx;
                     boolean sel = activeSubTab[0] == tIdx;
@@ -7916,7 +8111,7 @@ public class MainActivity extends Activity {
                 body.addView(spaceV(12));
 
                 if (activeSubTab[0] == 0) {
-                    // --- TAB 0: 7 DIVISIONS + 12 MEMBER ORGANIZATIONS ---
+                    // --- TAB 0: 7 OFFICIAL BAYFL DIVISIONS ONLY ---
                     LinearLayout otCard = makeGlassCard(theme.glassTileBg);
                     otCard.addView(makeText("Regular Season vs Playoff Overtime Rule", 13f, theme.textPrimary, true));
                     otCard.addView(spaceV(2));
@@ -7938,10 +8133,7 @@ public class MainActivity extends Activity {
                                 }
                             }));
                     body.addView(otCard);
-                    body.addView(spaceV(10));
-
-                    body.addView(makeText("1. Select Official BAYFL Division (7 Levels)", 13.5f, theme.textPrimary, true));
-                    body.addView(spaceV(6));
+                    body.addView(spaceV(12));
 
                     for (final BayflLeagueManager.BayflDivisionMeta div : BayflLeagueManager.DIVISIONS) {
                         boolean activeDiv = div.levelId.equals(game.levelId);
@@ -7967,47 +8159,132 @@ public class MainActivity extends Activity {
                                     }
                                 }));
                         dCard.addView(dTop);
-                        dCard.addView(spaceV(3));
+                        dCard.addView(spaceV(4));
                         dCard.addView(makeText("• " + div.ageCutoff, 11f, subCol, false));
                         dCard.addView(makeText("• " + div.scheduleSlot, 11f, subCol, false));
                         dCard.addView(makeText("• " + div.coachesAndBlitz, 11f, subCol, false));
                         dCard.addView(makeText("• " + div.ballAndPunt, 11f, subCol, false));
                         body.addView(dCard);
-                        body.addView(spaceV(7));
+                        body.addView(spaceV(9));
                     }
 
-                    body.addView(spaceV(6));
-                    body.addView(makeText(
-                            "2. Set Matchup from BAYFL Member Organizations (" + seasonYear + ")",
-                            13.5f, theme.textPrimary, true));
-                    body.addView(spaceV(4));
-                    body.addView(makeText(
-                            "Tap 'Set Away' or 'Set Home' to apply official BAYFL club names & jersey colors.",
-                            11f, theme.textSecondary, false));
-                    body.addView(spaceV(6));
+                    body.addView(makePillButton(
+                            "Browse All 12 Member Organizations →",
+                            theme.secondaryContainer,
+                            theme.onSecondaryContainer,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    activeSubTab[0] = 1;
+                                    soundEngine.triggerTick();
+                                    renderHub[0].run();
+                                }
+                            }));
+
+                } else if (activeSubTab[0] == 1) {
+                    // --- TAB 1: 12 BAYFL MEMBER ORGANIZATIONS (EACH IN ITS OWN SECTION) ---
+                    HorizontalScrollView orgFltScroll = new HorizontalScrollView(MainActivity.this);
+                    orgFltScroll.setHorizontalScrollBarEnabled(false);
+                    LinearLayout orgFltRow = new LinearLayout(MainActivity.this);
+                    orgFltRow.setOrientation(LinearLayout.HORIZONTAL);
+
+                    final String[][] tierFilters = {
+                        {"all", "All Organizations"},
+                        {"charter", "★ Charter Orgs (2× Vote)"},
+                        {"member", "School-District Orgs"}
+                    };
+                    for (final String[] tf : tierFilters) {
+                        boolean sel = tf[0].equals(orgFilter[0]);
+                        orgFltRow.addView(makeTopChip(
+                                tf[1],
+                                sel ? GOLD_BANNER_BG : theme.glassTileBg,
+                                sel ? GOLD_BANNER_FG : theme.textPrimary,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        orgFilter[0] = tf[0];
+                                        soundEngine.triggerTick();
+                                        renderHub[0].run();
+                                    }
+                                }));
+                        orgFltRow.addView(spaceH(6));
+                    }
+                    for (final BayflLeagueManager.BayflClub cChip : allClubs) {
+                        if (!cChip.active) continue;
+                        final String cKey = "org:" + cChip.id;
+                        boolean sel = cKey.equals(orgFilter[0]);
+                        orgFltRow.addView(makeTopChip(
+                                cChip.organization,
+                                sel ? GOLD_BANNER_BG : theme.glassTileBg,
+                                sel ? GOLD_BANNER_FG : theme.textPrimary,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        orgFilter[0] = cKey;
+                                        soundEngine.triggerTick();
+                                        renderHub[0].run();
+                                    }
+                                }));
+                        orgFltRow.addView(spaceH(6));
+                    }
+                    orgFltScroll.addView(orgFltRow);
+                    body.addView(orgFltScroll);
+                    body.addView(spaceV(12));
 
                     for (final BayflLeagueManager.BayflClub club : allClubs) {
                         if (!club.active) continue;
-                        LinearLayout cCard = makeGlassCard(theme.glassTileBg);
+                        if ("charter".equals(orgFilter[0]) && !club.charterMember) continue;
+                        if ("member".equals(orgFilter[0]) && club.charterMember) continue;
+                        if (orgFilter[0].startsWith("org:")
+                                && !("org:" + club.id).equals(orgFilter[0])) continue;
+
+                        int clubColor = GameState.safeParseColor(club.primaryHex, 0xFF1B5E3A);
+                        LinearLayout cCard = new LinearLayout(MainActivity.this);
+                        cCard.setOrientation(LinearLayout.VERTICAL);
+                        cCard.setPadding(dp(15), dp(14), dp(15), dp(14));
+                        cCard.setBackground(UiTheme.roundedShape(
+                                MainActivity.this,
+                                theme.glassCardBg,
+                                22f,
+                                clubColor,
+                                1.6f));
+
                         LinearLayout head = new LinearLayout(MainActivity.this);
                         head.setOrientation(LinearLayout.HORIZONTAL);
                         head.setGravity(Gravity.CENTER_VERTICAL);
 
                         View swatch = new View(MainActivity.this);
-                        int clubColor = GameState.safeParseColor(club.primaryHex, 0xFF1B5E3A);
                         swatch.setBackground(UiTheme.roundedShape(
-                                MainActivity.this, clubColor, 999f, 0x66FFFFFF, 1.5f));
-                        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(dp(18), dp(18));
-                        swLp.rightMargin = dp(8);
+                                MainActivity.this, clubColor, 999f, 0x88FFFFFF, 1.5f));
+                        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(dp(20), dp(20));
+                        swLp.rightMargin = dp(10);
                         head.addView(swatch, swLp);
 
-                        String charterTag = club.charterMember ? "  ★ Charter (2× Vote)" : "";
-                        head.addView(makeText(club.displayName() + charterTag, 13.5f, theme.textPrimary, true),
-                                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        LinearLayout titleCol = new LinearLayout(MainActivity.this);
+                        titleCol.setOrientation(LinearLayout.VERTICAL);
+                        titleCol.addView(makeText(
+                                club.organization.toUpperCase(Locale.US) + " • " + club.mascot,
+                                14.5f,
+                                theme.textPrimary,
+                                true));
+                        titleCol.addView(makeText(
+                                club.territory,
+                                11.5f,
+                                theme.textSecondary,
+                                false));
+                        head.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                        TextView tierPill = makeText(
+                                club.charterMember ? "★ CHARTER" : "MEMBER ORG",
+                                9.5f,
+                                club.charterMember ? GOLD_BANNER_BG : theme.textSecondary,
+                                true);
+                        ProStudioUi.applyMicroLabel(tierPill);
+                        head.addView(tierPill);
                         cCard.addView(head);
-                        cCard.addView(spaceV(2));
-                        cCard.addView(makeText(club.territory + " • " + club.uniformSpec, 11f, theme.textSecondary, false));
-                        cCard.addView(spaceV(7));
+                        cCard.addView(spaceV(8));
+                        cCard.addView(makeText("Uniforms: " + club.uniformSpec, 11.5f, theme.textSecondary, false));
+                        cCard.addView(spaceV(10));
 
                         LinearLayout pickRow = new LinearLayout(MainActivity.this);
                         pickRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -8058,10 +8335,10 @@ public class MainActivity extends Activity {
                                 }));
                         cCard.addView(pickRow);
                         body.addView(cCard);
-                        body.addView(spaceV(6));
+                        body.addView(spaceV(12));
                     }
 
-                } else if (activeSubTab[0] == 1) {
+                } else if (activeSubTab[0] == 2) {
                     // --- TAB 1: OFFICIAL 2026 BYLAWS & CUSTOM 2027 NOTES ---
                     if (!customNotes.isEmpty()) {
                         LinearLayout customCard = makeGlassCard(theme.secondaryContainer);

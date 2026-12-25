@@ -1235,4 +1235,109 @@ public final class FootballRulesEngine {
                 String.format(java.util.Locale.US, "%.1f", yfog / (double) estSnaps),
                 defNote);
     }
+
+    public static final class OrganizationGroup {
+        public final String id;
+        public final String shortLabel;
+        public final String title;
+        public final String subtitle;
+        public final int accentColor;
+        public final List<LevelSpec> levels;
+
+        public OrganizationGroup(
+                String id,
+                String shortLabel,
+                String title,
+                String subtitle,
+                int accentColor,
+                List<LevelSpec> levels) {
+            this.id = id;
+            this.shortLabel = shortLabel;
+            this.title = title;
+            this.subtitle = subtitle;
+            this.accentColor = accentColor;
+            this.levels = levels;
+        }
+    }
+
+    public static List<OrganizationGroup> getOrganizationGroups() {
+        String[][] defs = {
+            {
+                "bayfl",
+                "BAYFL Youth",
+                "BAYFL — Berks Area Youth Football League",
+                "7 Official Youth Divisions (8v8 Flag, Mighty Mites, Mites & Midgets JV/Varsity)",
+                "#FCC934",
+                "bayfl_flag,bayfl_mighty_jv,bayfl_mighty_varsity,bayfl_mites_jv,bayfl_mites_varsity,bayfl_midgets_jv,bayfl_midgets_varsity"
+            },
+            {
+                "flag_rec",
+                "Flag & 7v7",
+                "Flag, 7v7 Passing & Recreation Organizations",
+                "NFL FLAG Youth 5v5, Olympic / Adult Flag, 7v7 Passing & Backyard Bowl",
+                "#38BDF8",
+                "youth_flag,olympic_flag,passing_7v7,backyard"
+            },
+            {
+                "youth_ms_tackle",
+                "Youth & MS Tackle",
+                "Youth & Middle School Tackle Organizations",
+                "National Youth Tackle (Pop Warner / AYF) & Junior High / Middle School",
+                "#50E39A",
+                "youth_tackle,middle_school"
+            },
+            {
+                "nfhs_hs",
+                "High School (NFHS)",
+                "High School / NFHS & Small-Sided Varsity",
+                "NFHS 11-Man Varsity, 8-Man / 9-Man & 6-Man State High School Associations",
+                "#FB923C",
+                "high_school,eight_man,six_man"
+            },
+            {
+                "ncaa_college",
+                "College (NCAA)",
+                "College Football — NCAA (D1 FBS, D1 FCS, D2 & D3)",
+                "Official NCAA Collegiate Rulebook & 750+ D1–D3 School Rosters",
+                "#60A5FA",
+                "college"
+            },
+            {
+                "pro_leagues",
+                "Pro (NFL & Arena)",
+                "Professional Football — NFL & Indoor / Arena",
+                "National Football League (32 Franchises) & 50-Yard Indoor / Arena Football",
+                "#C084FC",
+                "pro_nfl,arena_indoor"
+            }
+        };
+
+        List<LevelSpec> all = getAllLevels();
+        List<OrganizationGroup> out = new ArrayList<>();
+        for (int i = 0; i < defs.length; i++) {
+            String[] d = defs[i];
+            String[] ids = d[5].split(",");
+            List<LevelSpec> bucket = new ArrayList<>();
+            for (int j = 0; j < ids.length; j++) {
+                String target = ids[j].trim();
+                for (int k = 0; k < all.size(); k++) {
+                    if (all.get(k).id.equals(target)) {
+                        bucket.add(getLevelById(target));
+                        break;
+                    }
+                }
+            }
+            if (!bucket.isEmpty()) {
+                out.add(
+                        new OrganizationGroup(
+                                d[0],
+                                d[1],
+                                d[2],
+                                d[3],
+                                GameState.safeParseColor(d[4], 0xFFFCC934),
+                                bucket));
+            }
+        }
+        return out;
+    }
 }

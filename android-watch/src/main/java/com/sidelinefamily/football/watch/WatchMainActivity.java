@@ -1924,35 +1924,61 @@ public final class WatchMainActivity extends Activity {
         }));
         col.addView(spaceV(5));
 
-        for (final FootballRulesEngine.LevelSpec spec : FootballRulesEngine.getAllLevels()) {
-            boolean sel = spec.id.equals(game.levelId);
-            col.addView(makeWatchPill(
-                    (sel ? "✓ " : "") + spec.shortName,
-                    sel ? theme.primary : 0xCC19212A,
-                    sel ? theme.onPrimary : Color.WHITE,
-                    11f,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            pushWatchUndo();
-                            gameClockRunning = false;
-                            playClockRunning = false;
-                            game.levelId = spec.id;
-                            game.totalPeriods = spec.totalPeriods;
-                            game.periodMinutes = spec.periodMinutes;
-                            game.clockSeconds = spec.periodMinutes * 60;
-                            game.fieldLength = spec.fieldLength;
-                            game.awayTimeouts = spec.timeoutsPerHalf;
-                            game.homeTimeouts = spec.timeoutsPerHalf;
-                            game.spotNewDrive(game.possession);
-                            resetPlayClockForLevel(spec);
-                            haptics.buttonClick();
-                            persistAndSync();
-                            dlg.dismiss();
-                            renderCurrentFace();
-                        }
-                    }));
-            col.addView(spaceV(4));
+        for (final FootballRulesEngine.OrganizationGroup grp :
+                FootballRulesEngine.getOrganizationGroups()) {
+            LinearLayout orgBox = new LinearLayout(this);
+            orgBox.setOrientation(LinearLayout.VERTICAL);
+            orgBox.setPadding(dp(8), dp(7), dp(8), dp(7));
+            orgBox.setBackground(
+                    UiTheme.roundedShape(this, 0xCC0F1722, 16f, grp.accentColor, 1.3f));
+
+            TextView orgHdr =
+                    makeWatchText(
+                            grp.shortLabel.toUpperCase(Locale.US)
+                                    + " ("
+                                    + grp.levels.size()
+                                    + ")",
+                            10f,
+                            grp.accentColor,
+                            true);
+            orgHdr.setGravity(Gravity.CENTER);
+            orgBox.addView(orgHdr);
+            orgBox.addView(spaceV(4));
+
+            for (int i = 0; i < grp.levels.size(); i++) {
+                final FootballRulesEngine.LevelSpec spec = grp.levels.get(i);
+                boolean sel = spec.id.equals(game.levelId);
+                orgBox.addView(
+                        makeWatchPill(
+                                (sel ? "✓ " : "") + spec.shortName,
+                                sel ? theme.primary : 0xCC19212A,
+                                sel ? theme.onPrimary : Color.WHITE,
+                                10.5f,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        pushWatchUndo();
+                                        gameClockRunning = false;
+                                        playClockRunning = false;
+                                        game.levelId = spec.id;
+                                        game.totalPeriods = spec.totalPeriods;
+                                        game.periodMinutes = spec.periodMinutes;
+                                        game.clockSeconds = spec.periodMinutes * 60;
+                                        game.fieldLength = spec.fieldLength;
+                                        game.awayTimeouts = spec.timeoutsPerHalf;
+                                        game.homeTimeouts = spec.timeoutsPerHalf;
+                                        game.spotNewDrive(game.possession);
+                                        resetPlayClockForLevel(spec);
+                                        haptics.buttonClick();
+                                        persistAndSync();
+                                        dlg.dismiss();
+                                        renderCurrentFace();
+                                    }
+                                }));
+                if (i < grp.levels.size() - 1) orgBox.addView(spaceV(4));
+            }
+            col.addView(orgBox);
+            col.addView(spaceV(7));
         }
 
         ScrollView sv = wrapInCircularScroll(col);
@@ -1983,39 +2009,67 @@ public final class WatchMainActivity extends Activity {
             }
         });
         col.addView(modeBtn);
-        col.addView(spaceV(5));
+        col.addView(spaceV(6));
 
-        for (final BayflLeagueManager.BayflClub club : BayflLeagueManager.loadClubs(this)) {
-            if (!club.active) continue;
-            int cColor = GameState.safeParseColor(club.primaryHex, 0xFF1B5E3A);
-            col.addView(makeWatchPill(
-                    club.organization + " " + club.mascot,
-                    UiTheme.withAlpha(cColor, 175),
-                    Color.WHITE,
-                    10.5f,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            pushWatchUndo();
-                            if (pickHome[0]) {
-                                game.homeName = club.mascot.isEmpty() ? club.organization : club.mascot;
-                                game.homeColorHex = club.primaryHex;
-                                game.homeLogoUrl = "";
-                                highlightedSide = "home";
-                                dlg.dismiss();
-                            } else {
-                                game.awayName = club.mascot.isEmpty() ? club.organization : club.mascot;
-                                game.awayColorHex = club.primaryHex;
-                                game.awayLogoUrl = "";
-                                pickHome[0] = true;
-                                modeBtn.setText("Now Pick: HOME Team");
-                            }
-                            haptics.buttonClick();
-                            persistAndSync();
-                            renderCurrentFace();
-                        }
-                    }));
+        List<BayflLeagueManager.BayflClub> allClubs = BayflLeagueManager.loadClubs(this);
+        for (int tier = 0; tier < 2; tier++) {
+            final boolean wantCharter = tier == 0;
+            TextView tierHdr =
+                    makeWatchText(
+                            wantCharter
+                                    ? "★ CHARTER ORGANIZATIONS"
+                                    : "SCHOOL-DISTRICT ORGANIZATIONS",
+                            9.5f,
+                            wantCharter ? GOLD_BG : 0xFF38BDF8,
+                            true);
+            tierHdr.setGravity(Gravity.CENTER);
+            col.addView(tierHdr);
             col.addView(spaceV(4));
+
+            for (final BayflLeagueManager.BayflClub club : allClubs) {
+                if (!club.active || club.charterMember != wantCharter) continue;
+                int cColor = GameState.safeParseColor(club.primaryHex, 0xFF1B5E3A);
+                LinearLayout orgSec = new LinearLayout(this);
+                orgSec.setOrientation(LinearLayout.VERTICAL);
+                orgSec.setPadding(dp(7), dp(5), dp(7), dp(5));
+                orgSec.setBackground(UiTheme.roundedShape(this, 0xCC111924, 14f, cColor, 1.3f));
+
+                TextView orgSub = makeWatchText(club.organization.toUpperCase(Locale.US), 8.8f, 0xFFB8C7D9, true);
+                orgSub.setGravity(Gravity.CENTER);
+                orgSec.addView(orgSub);
+                orgSec.addView(spaceV(2));
+
+                orgSec.addView(makeWatchPill(
+                        club.organization + " " + club.mascot,
+                        UiTheme.withAlpha(cColor, 185),
+                        Color.WHITE,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                pushWatchUndo();
+                                if (pickHome[0]) {
+                                    game.homeName = club.mascot.isEmpty() ? club.organization : club.mascot;
+                                    game.homeColorHex = club.primaryHex;
+                                    game.homeLogoUrl = "";
+                                    highlightedSide = "home";
+                                    dlg.dismiss();
+                                } else {
+                                    game.awayName = club.mascot.isEmpty() ? club.organization : club.mascot;
+                                    game.awayColorHex = club.primaryHex;
+                                    game.awayLogoUrl = "";
+                                    pickHome[0] = true;
+                                    modeBtn.setText("Now Pick: HOME Team");
+                                }
+                                haptics.buttonClick();
+                                persistAndSync();
+                                renderCurrentFace();
+                            }
+                        }));
+                col.addView(orgSec);
+                col.addView(spaceV(5));
+            }
+            col.addView(spaceV(3));
         }
 
         col.addView(makeWatchPill("Done", 0xCC1E2730, Color.WHITE, 11f, new View.OnClickListener() {
@@ -3580,9 +3634,38 @@ public final class WatchMainActivity extends Activity {
             return wrapInCircularScroll(col);
         }
 
+        java.util.Collections.sort(
+                matching,
+                new java.util.Comparator<EspnRosterClient.LiveScoreboardGame>() {
+                    @Override
+                    public int compare(
+                            EspnRosterClient.LiveScoreboardGame a,
+                            EspnRosterClient.LiveScoreboardGame b) {
+                        int la = "nfl".equals(a.league) ? 0 : 1;
+                        int lb = "nfl".equals(b.league) ? 0 : 1;
+                        return la - lb;
+                    }
+                });
+
         int limit = Math.min(24, matching.size());
+        String lastWatchLg = "";
         for (int i = 0; i < limit; i++) {
             final EspnRosterClient.LiveScoreboardGame g = matching.get(i);
+            if (!g.league.equals(lastWatchLg)) {
+                lastWatchLg = g.league;
+                if (i > 0) col.addView(spaceV(4));
+                TextView lgHdr =
+                        makeWatchText(
+                                "nfl".equals(lastWatchLg)
+                                        ? "NFL — PRO FOOTBALL"
+                                        : "NCAA — COLLEGE FOOTBALL",
+                                9.5f,
+                                "nfl".equals(lastWatchLg) ? 0xFFC084FC : 0xFF60A5FA,
+                                true);
+                lgHdr.setGravity(Gravity.CENTER);
+                col.addView(lgHdr);
+                col.addView(spaceV(3));
+            }
             final boolean fav = isWatchFavTeam(g.league, g.awayAbbrev)
                     || isWatchFavTeam(g.league, g.homeAbbrev);
 

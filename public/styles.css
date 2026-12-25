@@ -734,9 +734,9 @@ html[data-theme='night'] .brand-football {
 }
 
 .level-pills:not(.is-collapsed) {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
   margin-top: 1rem;
   padding-top: 1rem;
   border-top: 1px solid var(--m3-outline-variant);
@@ -5214,6 +5214,128 @@ html[data-theme='night'] .pat-choice-btn.skip {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
   backdrop-filter: blur(18px);
 }
+
+/* v7.1.0 Organization Section Separation (De-Cluttered League, Club & Rulebook Architecture) */
+.org-filter-strip {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-bottom: 0.25rem;
+}
+
+.org-filter-chip {
+  padding: 0.42rem 0.92rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--m3-on-surface-variant, #cbd5e1);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+}
+
+.org-filter-chip.active {
+  background: #fcc934;
+  color: #0b111a;
+  border-color: #fcc934;
+}
+
+.org-section-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.05rem 1.15rem;
+  border-radius: 18px;
+  background: rgba(13, 20, 31, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 4px solid var(--org-accent, #fcc934);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.26);
+}
+
+[data-theme="daylight"] .org-section-card {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+}
+
+.org-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="daylight"] .org-section-head {
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+}
+
+.org-section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--m3-on-surface, #f8fafc);
+}
+
+.org-section-sub {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: var(--m3-on-surface-variant, #94a3b8);
+}
+
+.org-section-badge {
+  padding: 0.24rem 0.68rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--org-accent, #fcc934);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.org-pill-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 0.65rem;
+}
+
+.rules-guide-grid.is-sectioned {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.org-rules-inner-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.95rem;
+}
+
+.dir-org-group-header {
+  margin: 0.75rem 0 0.35rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(252, 201, 52, 0.1);
+  border-left: 3px solid #fcc934;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fcc934;
+}
+
+.dir-org-group-header:first-child {
+  margin-top: 0;
+}
+
 
 
 
