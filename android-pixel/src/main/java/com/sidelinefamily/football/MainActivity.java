@@ -1568,9 +1568,135 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_stadium_aerial,
                 theme.primary,
-                "SIDELINE STUDIO V6.0  •  PERSONAS, VAULT & BROADCAST",
-                "COMMAND CENTER V6.0",
+                "SIDELINE STUDIO V7.0  •  ANIMATED PLAYBOOK, WATCH 4 BEAM & QBR",
+                "COMMAND CENTER V7.0",
                 heroStrip));
+        body.addView(spaceV(14));
+
+        // Section V7: V7.0 Major Sideline Suite (All 7 Next-Gen Pillars)
+        body.addView(makeSectionMicroKicker("V7.0 MAJOR SIDELINE SUITE"));
+        body.addView(spaceV(6));
+        LinearLayout secV7 = makeGlassCard(theme.glassTileBg);
+
+        addVectorCommandPair(
+                secV7,
+                ProStudioUi.ICON_FORMATION,
+                "Animated Playbook",
+                "Route motion & PNG",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave15V7MajorSuite.showAnimatedPlaybookSheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_WATCH,
+                "Watch 4 Play-Call",
+                "Silent wristband beam",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave15V7MajorSuite.showSilentWristPlayCallerSheet(
+                                MainActivity.this, theme, game, "", "", "");
+                    }
+                });
+        secV7.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV7,
+                ProStudioUi.ICON_CHECK,
+                "Weigh-In Inspector",
+                "Striper & jersey check",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave15V7MajorSuite.showPreGameWeighInInspectorSheet(
+                                MainActivity.this, theme, game, dbHelper);
+                    }
+                },
+                ProStudioUi.ICON_RADAR,
+                "Drive & Passer Rtg",
+                "NFL 158.3 & Red-Zone",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave15V7MajorSuite.showDriveLedgerAndPasserRatingSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        secV7.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV7,
+                ProStudioUi.ICON_TROPHY,
+                "Live Standings Hub",
+                "NFL seeds & NCAA conf",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave15V7MajorSuite.showLiveStandingsCenterSheet(
+                                MainActivity.this, theme);
+                    }
+                },
+                ProStudioUi.ICON_MIC,
+                "Glove Voice Mic",
+                "Hands-free scorekeeper",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave15V7MajorSuite.showWinterGloveVoiceScorekeeperSheet(
+                                MainActivity.this, theme, game, buildV7VoiceGloveCallbacks());
+                    }
+                });
+        secV7.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV7,
+                ProStudioUi.ICON_SHIELD,
+                "Helmet & Gear Vault",
+                "NOCSAE & return CSV",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave15V7MajorSuite.showEquipmentInventoryVaultSheet(
+                                MainActivity.this, theme, dbHelper);
+                    }
+                },
+                ProStudioUi.ICON_BOLT,
+                "Signal Flash",
+                "Full-screen flash cards",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave14V6MajorSuite.showSignalFlashEncoderSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        body.addView(secV7);
         body.addView(spaceV(14));
 
         // Section V6: V6.0 Next-Gen Sideline Suite (All 10 Major Tools)
@@ -12886,6 +13012,34 @@ public class MainActivity extends Activity {
             @Override
             public void onRefreshUi() {
                 renderCurrentTab();
+            }
+        };
+    }
+
+    private Wave15V7MajorSuite.VoiceGloveCallbacks buildV7VoiceGloveCallbacks() {
+        return new Wave15V7MajorSuite.VoiceGloveCallbacks() {
+            @Override
+            public void onExecuteVoiceTranscript(String transcript) {
+                executeVoiceTranscript(transcript);
+            }
+
+            @Override
+            public void onSpotChains(int down, int yardsToGo, int ballOn) {
+                pushUndo();
+                game.down = down;
+                game.yardsToGo = yardsToGo;
+                game.ballOn = ballOn;
+                soundEngine.playEvent("whistle");
+                dbHelper.saveActiveDraft(game);
+                renderAllChromeAndContent();
+            }
+
+            @Override
+            public void onRequestAudioPermissionIfNeeded() {
+                if (Build.VERSION.SDK_INT >= 23) {
+                    requestPermissions(
+                            new String[] {android.Manifest.permission.RECORD_AUDIO}, REQ_MIC_PTT);
+                }
             }
         };
     }

@@ -1057,14 +1057,14 @@
     <div class="modal-card modal-wide">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <h2 id="modal-toolbox-title">Command Center V6.0</h2>
+        <h2 id="modal-toolbox-title">Command Center V7.0</h2>
         <button id="btn-close-toolbox" type="button" class="modal-close" aria-label="Close Command Center">✕</button>
       </div>
 
       <div class="photo-hero-card photo-hero-card--aerial" style="min-height:126px;">
         <div class="photo-hero-inner">
           <div>
-            <span class="photo-hero-kicker">SIDELINE STUDIO V6.0 • PERSONA WORKSPACES, FILM &amp; ANALYTICS</span>
+            <span class="photo-hero-kicker">SIDELINE STUDIO V7.0 • ANIMATED PLAYBOOK, WATCH 4 BEAM &amp; LIVE QBR</span>
             <h3 class="photo-hero-title">Gameday Operations</h3>
           </div>
           <div class="photo-hero-actions">
@@ -1074,11 +1074,11 @@
         </div>
       </div>
 
-      <!-- V6.0 Instant Command Center Search & Category Filter -->
+      <!-- V7.0 Instant Command Center Search & Category Filter -->
       <div style="display:flex;flex-direction:column;gap:8px;margin:10px 0 4px;">
-        <input id="inp-v5-toolbox-search" type="search" placeholder="Instant find any V6.0 tool (e.g. Halftime, Signal Flash, Athlete Vault, League Portal, Ref Sync, CDC Heat)..." style="width:100%;padding:9px 12px;border-radius:10px;background:#09111a;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
+        <input id="inp-v5-toolbox-search" type="search" placeholder="Instant find any V7.0 tool (e.g. Animated Playbook, Weigh-In, Passer Rating, Watch Play-Call, Standings, Glove Voice, Gear)..." style="width:100%;padding:9px 12px;border-radius:10px;background:#09111a;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="primary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="all">All V6.0 Tools</button>
+          <button type="button" class="primary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="all">All V7.0 Tools</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="broadcast">Broadcast &amp; Live Crew</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="analytics">Analytics &amp; Playbook</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="league">Coaching, Rules &amp; Season</button>
@@ -1481,6 +1481,55 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9M8 17l4 4 4-4"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Dead-Zone Queue</span><span class="pro-tile-meta">Offline Auto-Replay</span></span>
+          </button>
+
+          <button id="btn-toolbox-anim-playbook" type="button" class="pro-command-tile pro-command-tile--accent">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="18" r="2.5"/><path d="M6 15.5V9l6-4"/><polyline points="9 5 12 5 12 8"/><circle cx="17" cy="18" r="2.5"/><path d="M17 15.5V10l3-3"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Animated Playbook</span><span class="pro-tile-meta">Route Motion &amp; PNG</span></span>
+          </button>
+
+          <button id="btn-toolbox-weighin" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M9 9l2 2 4-4M8 15h8"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Weigh-In Inspector</span><span class="pro-tile-meta">Striper &amp; Jersey Check</span></span>
+          </button>
+
+          <button id="btn-toolbox-drive-qbr" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 18 9 12 13 15 21 7"/><circle cx="21" cy="7" r="2"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Drive &amp; Passer Rtg</span><span class="pro-tile-meta">NFL 158.3 &amp; Red-Zone</span></span>
+          </button>
+
+          <button id="btn-toolbox-wrist-playcall" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="6" width="10" height="12" rx="3"/><path d="M9 2h6M9 22h6M12 10v4"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Watch 4 Play-Caller</span><span class="pro-tile-meta">Silent Wristband Beam</span></span>
+          </button>
+
+          <button id="btn-toolbox-live-standings" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><rect x="7" y="11" width="3" height="6"/><rect x="12" y="7" width="3" height="10"/><rect x="17" y="9" width="3" height="8"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Live Standings Hub</span><span class="pro-tile-meta">NFL Seeds &amp; NCAA Conf</span></span>
+          </button>
+
+          <button id="btn-toolbox-voice-glove" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Glove Voice Mic</span><span class="pro-tile-meta">Hands-Free Scorekeeper</span></span>
+          </button>
+
+          <button id="btn-toolbox-gear-vault" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a8 8 0 0 0-8 8v5h9v-4h5V11a8 8 0 0 0-6-8z"/><path d="M13 16h7v3"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Helmet &amp; Gear Vault</span><span class="pro-tile-meta">NOCSAE &amp; Return Ledger</span></span>
           </button>
 
           <button id="btn-autopilot-toggle" type="button" class="pro-command-tile" aria-pressed="true">

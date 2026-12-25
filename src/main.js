@@ -181,6 +181,15 @@ import {
   openTaleOfTheTapeComparisonModal,
   renderV6PersonaQuickDock,
 } from './wave14V6MajorSuite.js';
+import {
+  openAnimatedPlaybookModal as openV7RouteTreePlaybookModal,
+  openDriveLedgerAndPasserRatingModal,
+  openEquipmentInventoryVaultModal,
+  openLiveStandingsCenterModal,
+  openPreGameWeighInInspectorModal,
+  openSilentWristPlayCallerModal,
+  openWinterGloveVoiceScorekeeperModal,
+} from './wave15V7MajorSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9064,6 +9073,82 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openTwoMinuteAndKneelCalculatorModal(game, openOverachieverModal);
     },
+    anim_playbook: () => {
+      closeToolbox();
+      openV7RouteTreePlaybookModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    weigh_in: () => {
+      closeToolbox();
+      openPreGameWeighInInspectorModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    drive_qbr: () => {
+      closeToolbox();
+      openDriveLedgerAndPasserRatingModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    wrist_playcall: () => {
+      closeToolbox();
+      openSilentWristPlayCallerModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    live_standings: () => {
+      closeToolbox();
+      openLiveStandingsCenterModal(openOverachieverModal);
+    },
+    voice_glove: () => {
+      closeToolbox();
+      openWinterGloveVoiceScorekeeperModal(game, openOverachieverModal, {
+        onNotify: notify,
+        onApplyVoiceAction: (act) => {
+          if (!act || isSpectatorReadOnly) return;
+          pushUndoSnapshot();
+          const pIdx = Math.max(0, game.period - 1);
+          ensurePeriodIndexExists(pIdx);
+          if (act.kind === 'score') {
+            if (act.side === 'away') {
+              game.awayScore = Math.min(300, game.awayScore + act.points);
+              game.awayPeriodScores[pIdx] = Math.min(150, (game.awayPeriodScores[pIdx] || 0) + act.points);
+            } else {
+              game.homeScore = Math.min(300, game.homeScore + act.points);
+              game.homePeriodScores[pIdx] = Math.min(150, (game.homePeriodScores[pIdx] || 0) + act.points);
+            }
+            game.plays.unshift({
+              id: `${Date.now()}_v7vc`,
+              periodLabel: getPeriodShortLabel(game.period, game.totalPeriods),
+              time: formatClock(game.clockSeconds),
+              side: act.side,
+              teamName: act.side === 'away' ? game.awayName : game.homeName,
+              points: act.points,
+              label: `🎙 ${act.label}`,
+              player: act.playerTag || '',
+              awayScore: game.awayScore,
+              homeScore: game.homeScore,
+            });
+            playToneSequence('td');
+          } else if (act.kind === 'timeout') {
+            stopClock();
+            if (act.side === 'away' && game.awayTimeouts > 0) game.awayTimeouts -= 1;
+            if (act.side === 'home' && game.homeTimeouts > 0) game.homeTimeouts -= 1;
+            playToneSequence('whistle');
+          } else if (act.kind === 'clock') {
+            if (act.running) startClock();
+            else stopClock();
+          } else if (act.kind === 'chains') {
+            game.down = act.down || 1;
+            game.yardsToGo = act.yardsToGo || 10;
+            game.ballOn = act.ballOn || game.ballOn;
+          } else if (act.kind === 'gain') {
+            const dir = game.possession === 'away' ? 1 : -1;
+            game.ballOn = Math.max(1, Math.min(game.fieldLength - 1, game.ballOn + dir * act.yards));
+            game.yardsToGo = Math.max(1, game.yardsToGo - act.yards);
+          }
+          renderAll();
+          scheduleCloudAutoSync();
+        },
+      });
+    },
+    gear_vault: () => {
+      closeToolbox();
+      openEquipmentInventoryVaultModal(familyRoster, openOverachieverModal, { onNotify: notify });
+    },
   };
 
   renderV6PersonaQuickDock(handlers);
@@ -9078,6 +9163,14 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-cdc-heat')?.addEventListener('click', handlers.concussion_heat);
   $('btn-toolbox-ride-home')?.addEventListener('click', handlers.ride_home);
   $('btn-toolbox-deadzone-queue')?.addEventListener('click', handlers.deadzone);
+
+  $('btn-toolbox-anim-playbook')?.addEventListener('click', handlers.anim_playbook);
+  $('btn-toolbox-weighin')?.addEventListener('click', handlers.weigh_in);
+  $('btn-toolbox-drive-qbr')?.addEventListener('click', handlers.drive_qbr);
+  $('btn-toolbox-wrist-playcall')?.addEventListener('click', handlers.wrist_playcall);
+  $('btn-toolbox-live-standings')?.addEventListener('click', handlers.live_standings);
+  $('btn-toolbox-voice-glove')?.addEventListener('click', handlers.voice_glove);
+  $('btn-toolbox-gear-vault')?.addEventListener('click', handlers.gear_vault);
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);

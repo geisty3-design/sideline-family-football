@@ -438,6 +438,9 @@ public final class WatchMainActivity extends Activity {
         if (isWatchRefCrewEnabled()) {
             clockHandler.postDelayed(watchRefCrewPollTick, 2500L);
         }
+        if (isWatchHuddlePlaycallEnabled()) {
+            clockHandler.postDelayed(watchHuddlePlaycallPollTick, 2200L);
+        }
 
         // Silent background OTA check on Watch launch so new releases light up automatically
         store.checkLatestWatchReleaseAsync(
@@ -1366,7 +1369,21 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
-                "V6 Gameday Quick-Tile Card",
+                "Silent Huddle Play-Caller",
+                GOLD_BG,
+                GOLD_FG,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchSilentPlayCallerDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "V7 Gameday Quick-Tile Card",
                 0xCC1B281E,
                 0xFF50E39A,
                 10.5f,
@@ -1443,6 +1460,23 @@ public final class WatchMainActivity extends Activity {
                 }));
         col.addView(spaceV(5));
 
+        boolean hudOn = isWatchHuddlePlaycallEnabled();
+        col.addView(makeWatchPill(
+                hudOn
+                        ? ("Huddle Play-Caller ON (" + getWatchHuddlePin() + ")")
+                        : "Silent Huddle Play-Caller",
+                hudOn ? 0xFF1E563B : 0xCC241E10,
+                hudOn ? 0xFF50E39A : GOLD_BG,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchSilentPlayCallerDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
         boolean refOn = isWatchRefCrewEnabled();
         col.addView(makeWatchPill(
                 refOn
@@ -1461,7 +1495,7 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
-                "V6 Gameday Quick-Tile Card",
+                "V7 Gameday Quick-Tile Card",
                 0xCC182636,
                 0xFF38BDF8,
                 10.5f,
@@ -4296,6 +4330,358 @@ public final class WatchMainActivity extends Activity {
                                             .apply();
                                     clockHandler.removeCallbacks(watchRefCrewPollTick);
                                     clockHandler.postDelayed(watchRefCrewPollTick, 800L);
+                                    padDlg.dismiss();
+                                    if (onSaved != null) onSaved.run();
+                                } else {
+                                    toast("Enter 6 digits");
+                                }
+                            }
+                        });
+        ok.setLayoutParams(
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bot.addView(clr);
+        bot.addView(spaceH(3));
+        bot.addView(zero);
+        bot.addView(spaceH(3));
+        bot.addView(ok);
+        col.addView(bot);
+
+        ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+        padDlg.setContentView(sv);
+        padDlg.show();
+    }
+
+    // =========================================================================
+    // V7.0 PIXEL WATCH 4 SILENT HUDDLE PLAY-CALLER RECEIVER (/api/wrist-playcall)
+    // =========================================================================
+    private static final String KEY_W_HUD_PIN = "watch_huddle_playcall_pin";
+    private static final String KEY_W_HUD_ON = "watch_huddle_playcall_on";
+    private static final String WATCH_HUDDLE_API =
+            "https://sideline-family.cloud.run/api/wrist-playcall";
+    private int lastWatchHuddleSeq = -1;
+    private String lastHuddleCode = "—";
+    private String lastHuddleWord = "WAITING FOR COACH";
+    private String lastHuddleColor = "GOLD";
+    private String lastHuddlePlay = "Enter 6-digit Huddle PIN from Coach Phone";
+    private String lastHuddleForm = "";
+
+    private boolean isWatchHuddlePlaycallEnabled() {
+        return getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE)
+                .getBoolean(KEY_W_HUD_ON, false);
+    }
+
+    private String getWatchHuddlePin() {
+        SharedPreferences sp = getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE);
+        String p = sp.getString(KEY_W_HUD_PIN, "");
+        if (p == null || p.length() != 6) {
+            p = String.format(Locale.US, "%06d", 100000 + new java.util.Random().nextInt(900000));
+            sp.edit().putString(KEY_W_HUD_PIN, p).apply();
+        }
+        return p;
+    }
+
+    private int resolveHuddleAccent(String colorName) {
+        if ("SKY".equalsIgnoreCase(colorName)) return 0xFF38BDF8;
+        if ("TURF".equalsIgnoreCase(colorName)) return 0xFF50E39A;
+        if ("CRIMSON".equalsIgnoreCase(colorName)) return 0xFFFF5C6C;
+        return GOLD_BG;
+    }
+
+    private final Runnable watchHuddlePlaycallPollTick =
+            new Runnable() {
+                @Override
+                public void run() {
+                    if (isFinishing() || !isWatchHuddlePlaycallEnabled()) return;
+                    final String pin = getWatchHuddlePin();
+                    new Thread(
+                                    new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            try {
+                                                java.net.HttpURLConnection conn =
+                                                        (java.net.HttpURLConnection)
+                                                                new java.net.URL(
+                                                                                WATCH_HUDDLE_API
+                                                                                        + "?pin="
+                                                                                        + pin)
+                                                                        .openConnection();
+                                                conn.setConnectTimeout(5000);
+                                                conn.setReadTimeout(5500);
+                                                conn.setRequestMethod("GET");
+                                                if (conn.getResponseCode() == 200) {
+                                                    java.io.BufferedReader br =
+                                                            new java.io.BufferedReader(
+                                                                    new java.io.InputStreamReader(
+                                                                            conn.getInputStream(),
+                                                                            java.nio.charset
+                                                                                    .StandardCharsets
+                                                                                    .UTF_8));
+                                                    StringBuilder sb = new StringBuilder();
+                                                    String line;
+                                                    while ((line = br.readLine()) != null) {
+                                                        sb.append(line);
+                                                    }
+                                                    br.close();
+                                                    JSONObject root =
+                                                            new JSONObject(sb.toString());
+                                                    final JSONObject room =
+                                                            root.optJSONObject("room");
+                                                    if (room != null) {
+                                                        clockHandler.post(
+                                                                new Runnable() {
+                                                                    @Override
+                                                                    public void run() {
+                                                                        applyIncomingHuddleCall(
+                                                                                room);
+                                                                    }
+                                                                });
+                                                    }
+                                                }
+                                            } catch (Exception ignored) {
+                                            }
+                                        }
+                                    },
+                                    "watch4-huddle-playcall-poll")
+                            .start();
+                    clockHandler.postDelayed(this, 3500L);
+                }
+            };
+
+    private void applyIncomingHuddleCall(JSONObject room) {
+        int seq = room.optInt("seq", 0);
+        JSONObject call = room.optJSONObject("currentCall");
+        if (call == null) return;
+
+        lastHuddleCode = call.optString("code", "101");
+        lastHuddleWord = call.optString("word", "HUDDLE");
+        lastHuddleColor = call.optString("color", "GOLD");
+        lastHuddlePlay = call.optString("playName", "Play Call");
+        lastHuddleForm = call.optString("formation", "");
+
+        if (lastWatchHuddleSeq >= 0 && seq > lastWatchHuddleSeq) {
+            // Discreet silent wrist double-pulse (zero audible whistle!)
+            haptics.buttonClick();
+            clockHandler.postDelayed(
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            haptics.buttonClick();
+                        }
+                    },
+                    150L);
+            toast("📋 #" + lastHuddleCode + " " + lastHuddleWord + " • " + lastHuddlePlay);
+        }
+        lastWatchHuddleSeq = seq;
+    }
+
+    private void showWatchSilentPlayCallerDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+
+        final Runnable rebuild =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                                renderCurrentFace();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        String pin = getWatchHuddlePin();
+                        boolean on = isWatchHuddlePlaycallEnabled();
+                        int accent = resolveHuddleAccent(lastHuddleColor);
+
+                        TextView tvPin =
+                                makeWatchText("HUDDLE PIN: " + pin, 11.5f, GOLD_BG, true);
+                        ProStudioUi.applyTabularDisplay(tvPin, 0.03f);
+                        tvPin.setGravity(Gravity.CENTER);
+                        col.addView(tvPin);
+                        col.addView(spaceV(3));
+
+                        // Circular Actua AMOLED Wristband Play Card
+                        LinearLayout card = new LinearLayout(WatchMainActivity.this);
+                        card.setOrientation(LinearLayout.VERTICAL);
+                        card.setGravity(Gravity.CENTER);
+                        card.setPadding(dp(10), dp(9), dp(10), dp(9));
+                        card.setBackground(
+                                UiTheme.roundedShape(
+                                        WatchMainActivity.this, 0xE60E1620, 16f, accent, 1.8f));
+
+                        TextView tvCode =
+                                makeWatchText(
+                                        "#" + lastHuddleCode + " • " + lastHuddleWord,
+                                        14f,
+                                        accent,
+                                        true);
+                        tvCode.setGravity(Gravity.CENTER);
+                        card.addView(tvCode);
+
+                        if (!lastHuddleForm.isEmpty()) {
+                            TextView tvFm =
+                                    makeWatchText(lastHuddleForm, 9.5f, 0xFFB8C7D9, true);
+                            tvFm.setGravity(Gravity.CENTER);
+                            card.addView(tvFm);
+                        }
+
+                        TextView tvPl = makeWatchText(lastHuddlePlay, 11f, Color.WHITE, true);
+                        tvPl.setGravity(Gravity.CENTER);
+                        card.addView(tvPl);
+                        col.addView(card);
+                        col.addView(spaceV(5));
+
+                        final Runnable self = this;
+                        col.addView(
+                                makeWatchPill(
+                                        on ? "Silent Receiver: ON" : "Enable Silent Receiver",
+                                        on ? 0xFF1F6E43 : GOLD_BG,
+                                        on ? Color.WHITE : GOLD_FG,
+                                        10.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                boolean next = !isWatchHuddlePlaycallEnabled();
+                                                getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE)
+                                                        .edit()
+                                                        .putBoolean(KEY_W_HUD_ON, next)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                clockHandler.removeCallbacks(
+                                                        watchHuddlePlaycallPollTick);
+                                                if (next) {
+                                                    clockHandler.postDelayed(
+                                                            watchHuddlePlaycallPollTick, 500L);
+                                                }
+                                                self.run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Enter Coach 6-Digit PIN",
+                                        0xCC1B2838,
+                                        0xFF38BDF8,
+                                        10.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                showWatchHuddlePinPad(self);
+                                            }
+                                        }));
+                    }
+                };
+        rebuild.run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    private void showWatchHuddlePinPad(final Runnable onSaved) {
+        final Dialog padDlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        LinearLayout col = makeCircularScrollColumn();
+        final StringBuilder buf = new StringBuilder();
+        final TextView tvDigits = makeWatchText("_ _ _ _ _ _", 15f, GOLD_BG, true);
+        tvDigits.setGravity(Gravity.CENTER);
+        col.addView(makeWatchText("ENTER 6-DIGIT HUDDLE PIN", 10f, 0xFFB8C7D9, true));
+        col.addView(spaceV(3));
+        col.addView(tvDigits);
+        col.addView(spaceV(4));
+
+        for (int r = 0; r < 3; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 1; c <= 3; c++) {
+                final String d = String.valueOf(r * 3 + c);
+                TextView btn =
+                        makeWatchPill(
+                                d,
+                                0xCC1A2430,
+                                Color.WHITE,
+                                12f,
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        if (buf.length() < 6) {
+                                            buf.append(d);
+                                            haptics.buttonClick();
+                                            tvDigits.setText(buf.toString());
+                                        }
+                                    }
+                                });
+                btn.setLayoutParams(
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                row.addView(btn);
+                if (c < 3) row.addView(spaceH(3));
+            }
+            col.addView(row);
+            col.addView(spaceV(3));
+        }
+
+        LinearLayout bot = new LinearLayout(this);
+        bot.setOrientation(LinearLayout.HORIZONTAL);
+        TextView clr =
+                makeWatchPill(
+                        "CLR",
+                        0xCC2A1A20,
+                        0xFFFF5C6C,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                buf.setLength(0);
+                                tvDigits.setText("_ _ _ _ _ _");
+                            }
+                        });
+        clr.setLayoutParams(
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView zero =
+                makeWatchPill(
+                        "0",
+                        0xCC1A2430,
+                        Color.WHITE,
+                        12f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (buf.length() < 6) {
+                                    buf.append("0");
+                                    haptics.buttonClick();
+                                    tvDigits.setText(buf.toString());
+                                }
+                            }
+                        });
+        zero.setLayoutParams(
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView ok =
+                makeWatchPill(
+                        "LINK",
+                        GOLD_BG,
+                        GOLD_FG,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (buf.length() == 6) {
+                                    getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE)
+                                            .edit()
+                                            .putString(KEY_W_HUD_PIN, buf.toString())
+                                            .putBoolean(KEY_W_HUD_ON, true)
+                                            .apply();
+                                    clockHandler.removeCallbacks(watchHuddlePlaycallPollTick);
+                                    clockHandler.postDelayed(watchHuddlePlaycallPollTick, 500L);
                                     padDlg.dismiss();
                                     if (onSaved != null) onSaved.run();
                                 } else {

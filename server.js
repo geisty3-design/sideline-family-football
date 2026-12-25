@@ -177,6 +177,22 @@ function pruneV6Stores() {
   }
 }
 
+// V7.0 Major Store: Silent Coach-to-Wrist Huddle Play-Caller (/api/wrist-playcall)
+const wristPlaycallRooms = new Map(); // 6-digit pin -> { seq, updatedAt, currentCall, history: [] }
+
+function pruneV7Stores() {
+  const now = Date.now();
+  const ttl = 24 * 60 * 60 * 1000;
+  for (const [k, v] of wristPlaycallRooms.entries()) {
+    if (!v || now - (v.updatedAt || 0) > ttl) wristPlaycallRooms.delete(k);
+  }
+  while (wristPlaycallRooms.size > 400) {
+    const first = wristPlaycallRooms.keys().next().value;
+    if (!first) break;
+    wristPlaycallRooms.delete(first);
+  }
+}
+
 function computeLeaguePortalStandings(games) {
   const teams = new Map();
   const performers = new Map();
@@ -2808,6 +2824,153 @@ const server = http.createServer(async (req, res) => {
       }
       return;
     }
+  }
+
+  // V7.0 Major #4: Silent Coach-to-Wrist Pixel Watch 4 Huddle Play-Caller (/api/wrist-playcall)
+  if (pathname === '/api/wrist-playcall') {
+    pruneV7Stores();
+    if (method === 'GET') {
+      const pin = String(parsedUrl.searchParams.get('pin') || '').trim().replace(/\D/g, '');
+      if (pin.length !== 6) {
+        sendJson(res, 400, { error: 'Provide a valid 6-digit Huddle Play-Call PIN.' });
+        return;
+      }
+      const room = wristPlaycallRooms.get(pin);
+      sendJson(res, 200, {
+        ok: true,
+        pin,
+        room: room || { seq: 0, updatedAt: 0, currentCall: null, history: [] },
+      });
+      return;
+    }
+    if (method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const pin = String(body.pin || '').trim().replace(/\D/g, '');
+        if (pin.length !== 6) {
+          sendJson(res, 400, { error: 'Provide a valid 6-digit Huddle Play-Call PIN.' });
+          return;
+        }
+        let room = wristPlaycallRooms.get(pin);
+        if (!room) {
+          room = { seq: 0, updatedAt: Date.now(), currentCall: null, history: [] };
+          wristPlaycallRooms.set(pin, room);
+        }
+        const code = String(body.code || '').trim().slice(0, 8) || '101';
+        const word = String(body.word || '').trim().toUpperCase().slice(0, 24) || 'HUDDLE';
+        const color = String(body.color || 'GOLD').trim().toUpperCase().slice(0, 12);
+        const playName = String(body.playName || body.play || '').trim().slice(0, 80) || 'Base Concept';
+        const formation = String(body.formation || '').trim().slice(0, 48);
+        const coachName = String(body.coachName || 'Coach').trim().slice(0, 36);
+        const notes = String(body.notes || '').trim().slice(0, 120);
+
+        room.seq += 1;
+        room.updatedAt = Date.now();
+        const callObj = {
+          seq: room.seq,
+          code,
+          word,
+          color,
+          playName,
+          formation,
+          coachName,
+          notes,
+          sentAt: room.updatedAt,
+        };
+        room.currentCall = callObj;
+        room.history = [callObj, ...(room.history || [])].slice(0, 10);
+        sendJson(res, 200, { ok: true, pin, room });
+      } catch (err) {
+        sendJson(res, 400, {
+          error: err instanceof Error ? err.message : 'Unable to beam play-call to wrist.',
+        });
+      }
+      return;
+    }
+  }
+
+  // V7.0 Major #5: Live NFL Playoff Picture & NCAA Conference Standings Center (/api/live-standings)
+  if (pathname === '/api/live-standings' && method === 'GET') {
+    try {
+      const league = String(parsedUrl.searchParams.get('league') || 'nfl').trim().toLowerCase();
+      if (league === 'college-football' || league === 'ncaa' || league === 'cfb') {
+        const hit = hubCache.get('ncaa_conf_standings_v7');
+        if (hit && Date.now() < hit.expiresAt) {
+          sendJson(res, 200, { ok: true, league: 'college-football', groups: hit.payload });
+          return;
+        }
+        const json = await fetchJsonWithTimeout(
+          'https://site.api.espn.com/apis/v2/sports/football/college-football/standings',
+          9500
+        );
+        const groups = [];
+        const extractConfEntries = (entries, confLabel) => {
+          const teams = [];
+          for (const e of entries || []) {
+            const t = e?.team;
+            if (!t) continue;
+            const sm = {};
+            for (const s of e?.stats || []) {
+              if (s?.name) {
+                sm[s.name] = s.displayValue ?? s.value ?? '';
+                sm[`${s.name}_num`] = Number(s.value ?? 0);
+              }
+            }
+            const wins = Math.round(Number(sm.wins_num || 0));
+            const losses = Math.round(Number(sm.losses_num || 0));
+            const pf = Math.round(Number(sm.pointsFor_num || 0));
+            const pa = Math.round(Number(sm.pointsAgainst_num || 0));
+            const diff = pf - pa;
+            teams.push({
+              conference: confLabel,
+              teamId: String(t.id || ''),
+              name: t.displayName || t.shortDisplayName || t.name || 'School',
+              abbrev: t.abbreviation || '',
+              logo: resolveEspnTeamLogo(t, 'college-football'),
+              colorHex: normalizeHex(t.color, '#1E3A5F'),
+              overallRecord: String(sm.overall || `${wins}-${losses}`),
+              confRecord: String(sm['vs. Conf.'] || sm.conferenceRecord || sm.leagueWinPercent || '—'),
+              wins,
+              losses,
+              pf,
+              pa,
+              diff: diff >= 0 ? `+${diff}` : String(diff),
+              streak: String(sm.streak || ''),
+            });
+          }
+          return teams;
+        };
+        for (const child of json?.children || []) {
+          const cName = child?.shortName || child?.name || child?.abbreviation || 'Conference';
+          let list = [];
+          if (Array.isArray(child?.children) && child.children.length > 0) {
+            for (const sub of child.children) {
+              list.push(...extractConfEntries(sub?.standings?.entries, `${cName} (${sub?.shortName || sub?.name || 'Div'})`));
+            }
+          } else {
+            list = extractConfEntries(child?.standings?.entries, cName);
+          }
+          if (list.length > 0) {
+            groups.push({ groupName: cName, teams: list });
+          }
+        }
+        hubCache.set('ncaa_conf_standings_v7', { expiresAt: Date.now() + 5 * 60 * 1000, payload: groups });
+        sendJson(res, 200, { ok: true, league: 'college-football', groups });
+        return;
+      }
+
+      const nflConfs = await fetchNflStandingsHub();
+      const groups = (nflConfs || []).map((c) => ({
+        groupName: c.conference,
+        teams: c.teams || [],
+      }));
+      sendJson(res, 200, { ok: true, league: 'nfl', groups });
+    } catch (err) {
+      sendJson(res, 502, {
+        error: err instanceof Error ? err.message : 'Live standings feed temporarily unavailable.',
+      });
+    }
+    return;
   }
 
   // Live Sideline & Kickoff Stadium Weather, Wind Vector, Precipitation Risk & FG Range Physics
