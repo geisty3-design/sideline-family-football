@@ -1640,9 +1640,149 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_stadium_aerial,
                 theme.primary,
-                "SIDELINE STUDIO V7.0  •  ANIMATED PLAYBOOK, WATCH 4 BEAM & QBR",
-                "COMMAND CENTER V7.0",
+                "SIDELINE STUDIO V7.2  •  SEASON RECORD BOOK, REF SIGNALS & CHAIN-GANG",
+                "COMMAND CENTER V7.2",
                 heroStrip));
+        body.addView(spaceV(14));
+
+        // Section V7.2: Wave 16 Season Record Book, Referee Signals, Ironman & Sideline Ops
+        body.addView(makeSectionMicroKicker("V7.2 SEASON, SIGNALS & SIDELINE OPS"));
+        body.addView(spaceV(6));
+        LinearLayout secV72 = makeGlassCard(theme.glassTileBg);
+
+        addVectorCommandPair(
+                secV72,
+                ProStudioUi.ICON_TROPHY,
+                "Season Record Book",
+                "By Organization W-L-T",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave16SeasonAndSidelineOpsSuite.showOrgSeasonDashboardSheet(
+                                MainActivity.this, theme, game, dbHelper);
+                    }
+                },
+                ProStudioUi.ICON_FLAG,
+                "Referee Signals",
+                "Visual foul decoder",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave16SeasonAndSidelineOpsSuite.showRefereeHandSignalDecoderSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        secV72.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV72,
+                ProStudioUi.ICON_PLAYERS,
+                "Ironman 3-Platoon",
+                "OFF / DEF / ST fatigue",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave16SeasonAndSidelineOpsSuite.showTwoWayIronmanMatrixSheet(
+                                MainActivity.this, theme, game, dbHelper);
+                    }
+                },
+                ProStudioUi.ICON_STOPWATCH,
+                "Chain-Gang Helper",
+                "Stake clip & line-to-gain",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave16SeasonAndSidelineOpsSuite.showChainGangClipHelperSheet(
+                                MainActivity.this,
+                                theme,
+                                game,
+                                new Wave16SeasonAndSidelineOpsSuite.ChainSpotCallback() {
+                                    @Override
+                                    public void onApplyChainSpot(
+                                            int down, int yardsToGo, int ballOn) {
+                                        pushUndo();
+                                        game.down = down;
+                                        game.yardsToGo = yardsToGo;
+                                        game.ballOn = ballOn;
+                                        soundEngine.playEvent("whistle");
+                                        dbHelper.saveActiveDraft(game);
+                                        renderAllChromeAndContent();
+                                    }
+                                });
+                    }
+                });
+        secV72.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV72,
+                ProStudioUi.ICON_RADAR,
+                "Hidden Yardage",
+                "Field pos & TO margin",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave16SeasonAndSidelineOpsSuite.showHiddenYardageAndTurnoverSheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_CARD,
+                "Volunteer Shifts",
+                "Concession & gate PNG",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave16SeasonAndSidelineOpsSuite.showVolunteerConcessionShiftSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        secV72.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV72,
+                ProStudioUi.ICON_SPEAKER_ON,
+                "3rd-Down Bell & PA",
+                "Speaker stingers & intros",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave16SeasonAndSidelineOpsSuite.showStadiumBellAndPaSoundboardSheet(
+                                MainActivity.this, theme, game, dbHelper, paAnnouncer);
+                    }
+                },
+                ProStudioUi.ICON_RULES,
+                "BAYFL League Hub",
+                "7 Divisions & 12 Orgs",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showBayflYouthHubSheet();
+                    }
+                });
+        body.addView(secV72);
         body.addView(spaceV(14));
 
         // Section V7: V7.0 Major Sideline Suite (All 7 Next-Gen Pillars)

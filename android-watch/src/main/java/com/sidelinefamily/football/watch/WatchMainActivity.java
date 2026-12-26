@@ -1369,6 +1369,20 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
+                "Chain-Gang Clip & Stake Helper",
+                0xCC132B21,
+                0xFF50E39A,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchChainGangClipDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
                 "Silent Huddle Play-Caller",
                 GOLD_BG,
                 GOLD_FG,
@@ -1383,7 +1397,7 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
-                "V7 Gameday Quick-Tile Card",
+                "V7.2 Gameday Quick-Tile Card",
                 0xCC1B281E,
                 0xFF50E39A,
                 10.5f,
@@ -4122,6 +4136,21 @@ public final class WatchMainActivity extends Activity {
                                 showWatchKneelAndTwoMinDialog();
                             }
                         }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
+                        "Chain-Gang Clip Helper",
+                        0xCC221E10,
+                        GOLD_BG,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchChainGangClipDialog();
+                            }
+                        }));
 
         ScrollView sv = wrapInCircularScroll(col);
         sv.setBackgroundColor(Color.BLACK);
@@ -4785,5 +4814,265 @@ public final class WatchMainActivity extends Activity {
         sv.setBackgroundColor(Color.BLACK);
         padDlg.setContentView(sv);
         padDlg.show();
+    }
+
+    // =========================================================================
+    // V7.2 PIXEL WATCH 4 CHAIN-GANG CLIP & LINE-TO-GAIN HELPER (ROTATING CROWN)
+    // =========================================================================
+    private void showWatchChainGangClipDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+
+        final int fieldLen = Math.max(40, game.fieldLength);
+        final int curDir = "home".equals(game.possession) ? -1 : 1;
+        final android.content.SharedPreferences sp =
+                getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE);
+
+        int initClip = Math.max(1, Math.min(fieldLen - 1, sp.getInt("v72_cg_clip", game.ballOn)));
+        int initLtg =
+                sp.getInt(
+                        "v72_cg_ltg",
+                        Math.max(0, Math.min(fieldLen, initClip + curDir * game.yardsToGo)));
+        int initSpot = Math.max(1, Math.min(fieldLen - 1, sp.getInt("v72_cg_spot", game.ballOn)));
+        final int[] st = {initClip, initLtg, initSpot}; // [clipYard, lineToGain, ballSpot]
+        final float[] crownAcc = {0f};
+
+        final Runnable saveSt =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        sp.edit()
+                                .putInt("v72_cg_clip", st[0])
+                                .putInt("v72_cg_ltg", st[1])
+                                .putInt("v72_cg_spot", st[2])
+                                .apply();
+                    }
+                };
+
+        final Runnable[] rebuildRef = new Runnable[1];
+        rebuildRef[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        final int dir = "home".equals(game.possession) ? -1 : 1;
+                        final int distRem = dir == 1 ? (st[1] - st[2]) : (st[2] - st[1]);
+                        final boolean isFirst = distRem <= 0;
+                        final boolean isGoal = st[1] <= 0 || st[1] >= fieldLen;
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back to Chains",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                                renderCurrentFace();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout badge = new LinearLayout(WatchMainActivity.this);
+                        badge.setOrientation(LinearLayout.VERTICAL);
+                        badge.setGravity(Gravity.CENTER_HORIZONTAL);
+                        badge.setPadding(dp(8), dp(7), dp(8), dp(7));
+                        badge.setBackground(
+                                UiTheme.roundedShape(
+                                        WatchMainActivity.this,
+                                        isFirst ? 0xE60E2A1E : 0xE6101822,
+                                        15f,
+                                        isFirst ? 0xFF50E39A : GOLD_BG,
+                                        1.4f));
+
+                        TextView tvMeta =
+                                makeWatchText(
+                                        "CLIP " + st[0] + " → GAIN " + st[1] + " (" + fieldLen + "Y)",
+                                        9.2f,
+                                        0xFFB8C7D9,
+                                        true);
+                        tvMeta.setGravity(Gravity.CENTER);
+                        badge.addView(tvMeta);
+
+                        TextView tvVerdict =
+                                makeWatchText(
+                                        isFirst
+                                                ? ("FIRST DOWN! (+" + Math.abs(distRem) + "Y)")
+                                                : ("SHORT "
+                                                        + distRem
+                                                        + "Y ("
+                                                        + (isGoal ? "GOAL" : ("NEED " + st[1]))
+                                                        + ")"),
+                                        13f,
+                                        isFirst ? 0xFF50E39A : GOLD_BG,
+                                        true);
+                        ProStudioUi.applyTabularDisplay(tvVerdict, 0.02f);
+                        tvVerdict.setGravity(Gravity.CENTER);
+                        badge.addView(tvVerdict);
+
+                        TextView tvSpot =
+                                makeWatchText(
+                                        "SPOT: " + st[2] + "-YD  (Turn Crown ±1Y)",
+                                        10.2f,
+                                        0xFF38BDF8,
+                                        true);
+                        tvSpot.setGravity(Gravity.CENTER);
+                        badge.addView(tvSpot);
+                        col.addView(badge);
+                        col.addView(spaceV(5));
+
+                        LinearLayout stepRow = new LinearLayout(WatchMainActivity.this);
+                        stepRow.setOrientation(LinearLayout.HORIZONTAL);
+                        final int[] steps = {-5, -1, 1, 5};
+                        for (int i = 0; i < steps.length; i++) {
+                            final int d = steps[i];
+                            if (i > 0) stepRow.addView(spaceH(3));
+                            stepRow.addView(
+                                    makeWatchPill(
+                                            (d > 0 ? "+" : "") + d,
+                                            0xCC1D2630,
+                                            Color.WHITE,
+                                            10.5f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    boolean wasFirst =
+                                                            (dir == 1
+                                                                            ? (st[1] - st[2])
+                                                                            : (st[2] - st[1]))
+                                                                    <= 0;
+                                                    st[2] =
+                                                            Math.max(
+                                                                    1,
+                                                                    Math.min(
+                                                                            fieldLen - 1,
+                                                                            st[2] + d));
+                                                    boolean nowFirst =
+                                                            (dir == 1
+                                                                            ? (st[1] - st[2])
+                                                                            : (st[2] - st[1]))
+                                                                    <= 0;
+                                                    if (!wasFirst && nowFirst) {
+                                                        haptics.refereeWhistle();
+                                                    } else {
+                                                        haptics.crownTick();
+                                                    }
+                                                    saveSt.run();
+                                                    rebuildRef[0].run();
+                                                }
+                                            }),
+                                    new LinearLayout.LayoutParams(
+                                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        }
+                        col.addView(stepRow);
+                        col.addView(spaceV(5));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Reset 1st-Down Clip (" + st[2] + ")",
+                                        GOLD_BG,
+                                        GOLD_FG,
+                                        10.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                int stepYds =
+                                                        game.levelId.contains("flag") ? 20 : 10;
+                                                st[0] = st[2];
+                                                st[1] =
+                                                        Math.max(
+                                                                0,
+                                                                Math.min(
+                                                                        fieldLen,
+                                                                        st[2] + dir * stepYds));
+                                                haptics.buttonClick();
+                                                saveSt.run();
+                                                rebuildRef[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Apply Spot to Chains",
+                                        0xFF1E563B,
+                                        0xFF50E39A,
+                                        10.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                pushWatchUndo();
+                                                if (isFirst) {
+                                                    game.down = 1;
+                                                    game.yardsToGo = 10;
+                                                    st[0] = st[2];
+                                                    st[1] =
+                                                            Math.max(
+                                                                    0,
+                                                                    Math.min(
+                                                                            fieldLen,
+                                                                            st[2] + dir * 10));
+                                                    saveSt.run();
+                                                } else {
+                                                    game.down = Math.min(4, (game.down % 4) + 1);
+                                                    game.yardsToGo = Math.max(1, distRem);
+                                                }
+                                                game.ballOn = st[2];
+                                                haptics.refereeWhistle();
+                                                persistAndSync();
+                                                toast(
+                                                        game.down
+                                                                + " & "
+                                                                + game.yardsToGo
+                                                                + " @ "
+                                                                + st[2]);
+                                                rebuildRef[0].run();
+                                            }
+                                        }));
+                    }
+                };
+
+        rebuildRef[0].run();
+
+        sv.setFocusable(true);
+        sv.setFocusableInTouchMode(true);
+        sv.setOnGenericMotionListener(
+                new View.OnGenericMotionListener() {
+                    @Override
+                    public boolean onGenericMotion(View v, MotionEvent event) {
+                        if (event.getAction() == MotionEvent.ACTION_SCROLL
+                                && event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
+                            float delta = -event.getAxisValue(MotionEvent.AXIS_SCROLL);
+                            crownAcc[0] += delta;
+                            if (Math.abs(crownAcc[0]) >= 0.45f) {
+                                int step = crownAcc[0] > 0 ? 1 : -1;
+                                crownAcc[0] = 0f;
+                                int dir = "home".equals(game.possession) ? -1 : 1;
+                                boolean wasFirst =
+                                        (dir == 1 ? (st[1] - st[2]) : (st[2] - st[1])) <= 0;
+                                st[2] = Math.max(1, Math.min(fieldLen - 1, st[2] + step));
+                                boolean nowFirst =
+                                        (dir == 1 ? (st[1] - st[2]) : (st[2] - st[1])) <= 0;
+                                if (!wasFirst && nowFirst) {
+                                    haptics.refereeWhistle();
+                                } else {
+                                    haptics.crownTick();
+                                }
+                                saveSt.run();
+                                rebuildRef[0].run();
+                            }
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+
+        dlg.setContentView(sv);
+        dlg.show();
+        sv.requestFocus();
     }
 }

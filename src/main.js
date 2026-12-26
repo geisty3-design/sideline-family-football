@@ -190,6 +190,15 @@ import {
   openSilentWristPlayCallerModal,
   openWinterGloveVoiceScorekeeperModal,
 } from './wave15V7MajorSuite.js';
+import {
+  openChainGangClipHelperModal,
+  openHiddenYardageAndTurnoverModal,
+  openOrgSeasonDashboardModal,
+  openRefereeHandSignalDecoderModal,
+  openStadiumBellAndPaSoundboardModal,
+  openTwoWayIronmanMatrixModal,
+  openVolunteerConcessionShiftModal,
+} from './wave16SeasonAndSidelineOps.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9327,6 +9336,46 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openEquipmentInventoryVaultModal(familyRoster, openOverachieverModal, { onNotify: notify });
     },
+    season_book: () => {
+      closeToolbox();
+      openOrgSeasonDashboardModal(game, savedGames, openOverachieverModal, { onNotify: notify });
+    },
+    ref_signals: () => {
+      closeToolbox();
+      openRefereeHandSignalDecoderModal(game, openOverachieverModal);
+    },
+    ironman: () => {
+      closeToolbox();
+      openTwoWayIronmanMatrixModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    chain_clip: () => {
+      closeToolbox();
+      openChainGangClipHelperModal(game, openOverachieverModal, {
+        onApplyChainSpot: (down, ytg, spot) => {
+          if (isSpectatorReadOnly) return;
+          pushUndoSnapshot();
+          game.down = down;
+          game.yardsToGo = ytg;
+          game.ballOn = spot;
+          saveLocalState();
+          renderAll();
+          scheduleCloudAutoSync();
+          notify(`Applied Chain-Gang spot: ${down} & ${ytg} at ${spot}-yd line`);
+        },
+      });
+    },
+    hidden_yds: () => {
+      closeToolbox();
+      openHiddenYardageAndTurnoverModal(game, openOverachieverModal);
+    },
+    concession_shifts: () => {
+      closeToolbox();
+      openVolunteerConcessionShiftModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    stadium_bell: () => {
+      closeToolbox();
+      openStadiumBellAndPaSoundboardModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
   };
 
   renderV6PersonaQuickDock(handlers);
@@ -9348,7 +9397,15 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-wrist-playcall')?.addEventListener('click', handlers.wrist_playcall);
   $('btn-toolbox-live-standings')?.addEventListener('click', handlers.live_standings);
   $('btn-toolbox-voice-glove')?.addEventListener('click', handlers.voice_glove);
-  $('btn-toolbox-gear-vault')?.addEventListener('click', handlers.gear_vault);
+  $('btn-toolbox-helmet-vault')?.addEventListener('click', handlers.gear_vault);
+
+  $('btn-toolbox-season-book')?.addEventListener('click', handlers.season_book);
+  $('btn-toolbox-ref-signals')?.addEventListener('click', handlers.ref_signals);
+  $('btn-toolbox-ironman-matrix')?.addEventListener('click', handlers.ironman);
+  $('btn-toolbox-chain-clip')?.addEventListener('click', handlers.chain_clip);
+  $('btn-toolbox-hidden-yds')?.addEventListener('click', handlers.hidden_yds);
+  $('btn-toolbox-concession-shifts')?.addEventListener('click', handlers.concession_shifts);
+  $('btn-toolbox-stadium-bell')?.addEventListener('click', handlers.stadium_bell);
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);

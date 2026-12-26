@@ -646,7 +646,7 @@ public final class Wave14V6MajorSuite {
         modeRow.setGravity(Gravity.CENTER_VERTICAL);
 
         final String[][] modes = {
-            {"all_pro", "V7 All-Pro"},
+            {"all_pro", "V7.2 All-Pro"},
             {"family", "Family Fan"},
             {"coach", "Head Coach"},
             {"referee", "Referee"}
@@ -719,6 +719,19 @@ public final class Wave14V6MajorSuite {
             addDockChip(
                     activity,
                     actRow,
+                    "Season Book",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave16SeasonAndSidelineOpsSuite.showOrgSeasonDashboardSheet(
+                                    activity, theme, game, dbHelper);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
                     "Scorebug Video",
                     0xFF1A293B,
                     SKY,
@@ -777,6 +790,32 @@ public final class Wave14V6MajorSuite {
                         }
                     });
         } else if ("coach".equals(mode)) {
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Ironman 3-Platoon",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave16SeasonAndSidelineOpsSuite.showTwoWayIronmanMatrixSheet(
+                                    activity, theme, game, dbHelper);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Season Book",
+                    0xFF1A293B,
+                    SKY,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave16SeasonAndSidelineOpsSuite.showOrgSeasonDashboardSheet(
+                                    activity, theme, game, dbHelper);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,
@@ -857,6 +896,19 @@ public final class Wave14V6MajorSuite {
             addDockChip(
                     activity,
                     actRow,
+                    "Referee Signals",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave16SeasonAndSidelineOpsSuite.showRefereeHandSignalDecoderSheet(
+                                    activity, theme, game);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
                     "Ref Crew Sync",
                     0xFF1A293B,
                     GOLD,
@@ -905,7 +957,33 @@ public final class Wave14V6MajorSuite {
                         }
                     });
         } else {
-            // V7 All-Pro Default
+            // V7.2 All-Pro Default
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Season Book",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave16SeasonAndSidelineOpsSuite.showOrgSeasonDashboardSheet(
+                                    activity, theme, game, dbHelper);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Referee Signals",
+                    0xFF1A293B,
+                    SKY,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave16SeasonAndSidelineOpsSuite.showRefereeHandSignalDecoderSheet(
+                                    activity, theme, game);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,
