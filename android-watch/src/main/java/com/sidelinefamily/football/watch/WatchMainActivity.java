@@ -1453,7 +1453,21 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
-                "V8.0 Gameday Quick-Tile Card",
+                "Position Unit Logger (OL/DL/K)",
+                0xCC152736,
+                0xFF38BDF8,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchPositionUnitQuickLogDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "V8.1 Gameday Quick-Tile Card",
                 0xCC1B281E,
                 0xFF50E39A,
                 10.5f,
@@ -4151,6 +4165,21 @@ public final class WatchMainActivity extends Activity {
 
         col.addView(
                 makeWatchPill(
+                        "Position Unit Logger (OL/DL/K)",
+                        0xCC152736,
+                        0xFF38BDF8,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchPositionUnitQuickLogDialog();
+                            }
+                        }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
                         "Dual-Wrist Ref Crew Sync",
                         GOLD_BG,
                         GOLD_FG,
@@ -5851,6 +5880,169 @@ public final class WatchMainActivity extends Activity {
                                                         .putInt("v80_gate_idx", gateIdx + 1)
                                                         .apply();
                                                 haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // V8.1 (WAVE 19): WRIST TRENCH, DEFENSE & KICKER UNIT QUICK-LOGGER
+    // =========================================================================
+    private void showWatchPositionUnitQuickLogDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final android.content.SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v81_units", MODE_PRIVATE);
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        final int olPancakes = sp.getInt("v81_ol_pancakes", 0);
+                        final int dlTflHurries = sp.getInt("v81_dl_tfl_hurries", 0);
+                        final int dbPbuInts = sp.getInt("v81_db_pbu_ints", 0);
+                        final int kMakes = sp.getInt("v81_k_fg_pat_makes", 0);
+                        final int stStops = sp.getInt("v81_st_lane_stops", 0);
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout box = new LinearLayout(WatchMainActivity.this);
+                        box.setOrientation(LinearLayout.VERTICAL);
+                        box.setGravity(Gravity.CENTER_HORIZONTAL);
+                        box.setPadding(dp(9), dp(7), dp(9), dp(7));
+                        box.setBackground(
+                                UiTheme.roundedShape(
+                                        WatchMainActivity.this,
+                                        0xE60E1824,
+                                        15f,
+                                        0xFF38BDF8,
+                                        1.4f));
+
+                        TextView tvH =
+                                makeWatchText(
+                                        "V8.1 UNIT RECOGNITION",
+                                        9.5f,
+                                        GOLD_BG,
+                                        true);
+                        tvH.setGravity(Gravity.CENTER);
+                        box.addView(tvH);
+
+                        TextView tvSum =
+                                makeWatchText(
+                                        "OL "
+                                                + olPancakes
+                                                + " • DL "
+                                                + dlTflHurries
+                                                + " • DB "
+                                                + dbPbuInts
+                                                + " • K "
+                                                + kMakes,
+                                        11f,
+                                        Color.WHITE,
+                                        true);
+                        ProStudioUi.applyTabularDisplay(tvSum, 0.02f);
+                        tvSum.setGravity(Gravity.CENTER);
+                        box.addView(tvSum);
+
+                        TextView tvSub =
+                                makeWatchText(
+                                        "Tap = +1 unit rep • Hold = -1",
+                                        9f,
+                                        0xFF9FB0BF,
+                                        false);
+                        tvSub.setGravity(Gravity.CENTER);
+                        box.addView(tvSub);
+                        col.addView(box);
+                        col.addView(spaceV(5));
+
+                        final String[][] units = {
+                            {"v81_ol_pancakes", "+1 O-Line Pancake (" + olPancakes + ")"},
+                            {"v81_dl_tfl_hurries", "+1 D-Line TFL / Hurry (" + dlTflHurries + ")"},
+                            {"v81_db_pbu_ints", "+1 DB Pass Breakup (" + dbPbuInts + ")"},
+                            {"v81_k_fg_pat_makes", "+1 FG / PAT Made (" + kMakes + ")"},
+                            {"v81_st_lane_stops", "+1 Kickoff Lane Stop (" + stStops + ")"}
+                        };
+                        final int[] bgs = {
+                            0xCC241F10, 0xCC162638, 0xCC142B22, 0xCC1F2516, 0xCC221830
+                        };
+                        final int[] fgs = {
+                            GOLD_BG, 0xFF38BDF8, 0xFF50E39A, 0xFFA3E635, 0xFFD8B4FE
+                        };
+
+                        for (int i = 0; i < units.length; i++) {
+                            final String prefKey = units[i][0];
+                            final int curVal = sp.getInt(prefKey, 0);
+                            TextView btn =
+                                    makeWatchPill(
+                                            units[i][1],
+                                            bgs[i],
+                                            fgs[i],
+                                            10.2f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putInt(prefKey, curVal + 1)
+                                                            .apply();
+                                                    haptics.crownTick();
+                                                    rebuild[0].run();
+                                                }
+                                            });
+                            btn.setOnLongClickListener(
+                                    new View.OnLongClickListener() {
+                                        @Override
+                                        public boolean onLongClick(View v) {
+                                            sp.edit()
+                                                    .putInt(prefKey, Math.max(0, curVal - 1))
+                                                    .apply();
+                                            haptics.buttonClick();
+                                            rebuild[0].run();
+                                            return true;
+                                        }
+                                    });
+                            ProStudioUi.applyTabularDisplay(btn, 0.01f);
+                            col.addView(btn);
+                            col.addView(spaceV(4));
+                        }
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Reset Unit Counters (0)",
+                                        0xCC2B161E,
+                                        0xFFFF5C6C,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putInt("v81_ol_pancakes", 0)
+                                                        .putInt("v81_dl_tfl_hurries", 0)
+                                                        .putInt("v81_db_pbu_ints", 0)
+                                                        .putInt("v81_k_fg_pat_makes", 0)
+                                                        .putInt("v81_st_lane_stops", 0)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                toast("Unit counters reset to 0");
                                                 rebuild[0].run();
                                             }
                                         }));

@@ -218,6 +218,15 @@ import {
   openRoadTripLogisticsModal,
   openStadiumAedEmergencyCardModal,
 } from './wave18V8MajorSuite.js';
+import {
+  openDLinePressureTrackerModal,
+  openDbNoFlyZoneModal,
+  openKickerHashRangeMapModal,
+  openOLineTrenchWarfareModal,
+  openPositionGroupMvpStudioModal,
+  openReceiverHandsAndYacModal,
+  openSpecialTeamsLaneChartModal,
+} from './wave19PositionRecognitionSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9513,6 +9522,34 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openPreGameCertificationModal(game, openOverachieverModal, { onNotify: notify });
     },
+    oline_trench: () => {
+      closeToolbox();
+      openOLineTrenchWarfareModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    kicker_hashmap: () => {
+      closeToolbox();
+      openKickerHashRangeMapModal(game, openOverachieverModal);
+    },
+    db_nofly: () => {
+      closeToolbox();
+      openDbNoFlyZoneModal(familyRoster, openOverachieverModal);
+    },
+    dline_pressure: () => {
+      closeToolbox();
+      openDLinePressureTrackerModal(openOverachieverModal);
+    },
+    return_lanes: () => {
+      closeToolbox();
+      openSpecialTeamsLaneChartModal(openOverachieverModal);
+    },
+    receiver_yac: () => {
+      closeToolbox();
+      openReceiverHandsAndYacModal(familyRoster, openOverachieverModal);
+    },
+    unit_mvp: () => {
+      closeToolbox();
+      openPositionGroupMvpStudioModal(game, openOverachieverModal, { onNotify: notify });
+    },
   };
 
   renderV6PersonaQuickDock(handlers);
@@ -9559,6 +9596,14 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-multi-kid')?.addEventListener('click', handlers.multi_kid);
   $('btn-toolbox-pregame-warmup')?.addEventListener('click', handlers.pregame_warmup);
   $('btn-toolbox-pregame-cert')?.addEventListener('click', handlers.pregame_cert);
+
+  $('btn-toolbox-oline-trench')?.addEventListener('click', handlers.oline_trench);
+  $('btn-toolbox-kicker-hashmap')?.addEventListener('click', handlers.kicker_hashmap);
+  $('btn-toolbox-db-nofly')?.addEventListener('click', handlers.db_nofly);
+  $('btn-toolbox-dline-pressure')?.addEventListener('click', handlers.dline_pressure);
+  $('btn-toolbox-return-lanes')?.addEventListener('click', handlers.return_lanes);
+  $('btn-toolbox-receiver-yac')?.addEventListener('click', handlers.receiver_yac);
+  $('btn-toolbox-unit-mvp')?.addEventListener('click', handlers.unit_mvp);
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);

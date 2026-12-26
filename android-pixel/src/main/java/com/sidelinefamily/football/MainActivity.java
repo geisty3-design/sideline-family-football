@@ -1640,9 +1640,135 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_stadium_aerial,
                 theme.primary,
-                "SIDELINE STUDIO V8.0  •  MERCY RUNNING CLOCK, AED 911 CARD & MULTI-KID",
-                "COMMAND CENTER V8.0",
+                "SIDELINE STUDIO V8.1  •  O-LINE TRENCH, KICKER HASH MAP & DB NO-FLY",
+                "COMMAND CENTER V8.1",
                 heroStrip));
+        body.addView(spaceV(14));
+
+        // Section V8.1: Wave 19 Priority #2 Every-Position Recognition
+        body.addView(makeSectionMicroKicker("V8.1 EVERY-POSITION RECOGNITION"));
+        body.addView(spaceV(6));
+        LinearLayout secV81 = makeGlassCard(theme.glassTileBg);
+
+        addVectorCommandPair(
+                secV81,
+                ProStudioUi.ICON_SHIELD,
+                "O-Line Trench Ledger",
+                "LT-TE grades & pancakes",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave19PositionRecognitionSuite.showOLineTrenchWarfareSheet(
+                                MainActivity.this, theme, game, dbHelper);
+                    }
+                },
+                ProStudioUi.ICON_FOOTBALL,
+                "Kicker FG Hash Map",
+                "L/M/R uprights + green line",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave19PositionRecognitionSuite.showKickerHashRangeMapSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        secV81.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV81,
+                ProStudioUi.ICON_RADAR,
+                "DB No-Fly Zone Matrix",
+                "Targets, PBUs, INTs & %",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave19PositionRecognitionSuite.showDbNoFlyZoneSheet(
+                                MainActivity.this, theme);
+                    }
+                },
+                ProStudioUi.ICON_BOLT,
+                "D-Line Pressure & TFL",
+                "Hurries, sacks & contain",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave19PositionRecognitionSuite.showDLinePressureTrackerSheet(
+                                MainActivity.this, theme);
+                    }
+                });
+        secV81.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV81,
+                ProStudioUi.ICON_FORMATION,
+                "Return & Kickoff Lanes",
+                "L/M/R coverage stops",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave19PositionRecognitionSuite.showSpecialTeamsLaneChartSheet(
+                                MainActivity.this, theme);
+                    }
+                },
+                ProStudioUi.ICON_PLAYERS,
+                "Zero-Drop Hands & YAC",
+                "Hands %, contested & YAC",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave19PositionRecognitionSuite.showReceiverHandsAndYacSheet(
+                                MainActivity.this, theme, dbHelper);
+                    }
+                });
+        secV81.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV81,
+                ProStudioUi.ICON_TROPHY,
+                "Position-Group MVP",
+                "1080x1350 unit PNG pack",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave19PositionRecognitionSuite.showPositionGroupMvpStudioSheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_PLAYERS,
+                "Players & Rosters",
+                "Family, NFL & D1-D3",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        activeTab = "roster";
+                        renderAllChromeAndContent();
+                    }
+                });
+        body.addView(secV81);
         body.addView(spaceV(14));
 
         // Section V8.0: Wave 18 Priority #1 Live Rule Automation & Emergency Readiness

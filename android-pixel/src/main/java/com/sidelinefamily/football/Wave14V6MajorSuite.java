@@ -646,7 +646,7 @@ public final class Wave14V6MajorSuite {
         modeRow.setGravity(Gravity.CENTER_VERTICAL);
 
         final String[][] modes = {
-            {"all_pro", "V8.0 All-Pro"},
+            {"all_pro", "V8.1 All-Pro"},
             {"family", "Family Fan"},
             {"coach", "Head Coach"},
             {"referee", "Referee"}
@@ -716,6 +716,32 @@ public final class Wave14V6MajorSuite {
         actRow.setPadding(0, dp(activity, 8), 0, 0);
 
         if ("family".equals(mode)) {
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Position-Group MVP",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave19PositionRecognitionSuite.showPositionGroupMvpStudioSheet(
+                                    activity, theme, game);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Hands & YAC",
+                    0xFF1A293B,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave19PositionRecognitionSuite.showReceiverHandsAndYacSheet(
+                                    activity, theme, dbHelper);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,
@@ -792,6 +818,44 @@ public final class Wave14V6MajorSuite {
                         }
                     });
         } else if ("coach".equals(mode)) {
+            addDockChip(
+                    activity,
+                    actRow,
+                    "O-Line Trench",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave19PositionRecognitionSuite.showOLineTrenchWarfareSheet(
+                                    activity, theme, game, dbHelper);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Kicker Hash Map",
+                    0xFF1A293B,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave19PositionRecognitionSuite.showKickerHashRangeMapSheet(
+                                    activity, theme, game);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "DB No-Fly Zone",
+                    0xFF1A293B,
+                    SKY,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave19PositionRecognitionSuite.showDbNoFlyZoneSheet(activity, theme);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,
@@ -949,7 +1013,58 @@ public final class Wave14V6MajorSuite {
                         }
                     });
         } else {
-            // V8.0 All-Pro Default
+            // V8.1 All-Pro Default
+            addDockChip(
+                    activity,
+                    actRow,
+                    "O-Line Trench",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave19PositionRecognitionSuite.showOLineTrenchWarfareSheet(
+                                    activity, theme, game, dbHelper);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Kicker Hash Map",
+                    0xFF1A293B,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave19PositionRecognitionSuite.showKickerHashRangeMapSheet(
+                                    activity, theme, game);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "DB No-Fly Zone",
+                    0xFF1A293B,
+                    SKY,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave19PositionRecognitionSuite.showDbNoFlyZoneSheet(activity, theme);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Position-Group MVP",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave19PositionRecognitionSuite.showPositionGroupMvpStudioSheet(
+                                    activity, theme, game);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,
