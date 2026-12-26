@@ -1640,9 +1640,167 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_stadium_aerial,
                 theme.primary,
-                "SIDELINE STUDIO V7.2  •  SEASON RECORD BOOK, REF SIGNALS & CHAIN-GANG",
-                "COMMAND CENTER V7.2",
+                "SIDELINE STUDIO V7.3  •  LIGHTNING 30M DELAY, QB TIMER & DEF BLITZ",
+                "COMMAND CENTER V7.3",
                 heroStrip));
+        body.addView(spaceV(14));
+
+        // Section V7.3: Wave 17 Lightning 30m Delay, QB Stopwatch, Coin Toss, Def Blitz, Decals, Tiebreaker & Potluck
+        body.addView(makeSectionMicroKicker("V7.3 WEATHER DELAY, QB TIMER & DEF BLITZ"));
+        body.addView(spaceV(6));
+        LinearLayout secV73 = makeGlassCard(theme.glassTileBg);
+
+        addVectorCommandPair(
+                secV73,
+                ProStudioUi.ICON_BOLT,
+                "Lightning 30m Timer",
+                "Mandatory delay & SMS",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave17FieldSafetyAndCoachingSuite.showLightningDelayTimerSheet(
+                                MainActivity.this,
+                                theme,
+                                game,
+                                new Wave17FieldSafetyAndCoachingSuite.WeatherDelayCallback() {
+                                    @Override
+                                    public void onPauseGameClockForWeather() {
+                                        gameClockRunning = false;
+                                        soundEngine.playEvent("horn");
+                                        renderAllChromeAndContent();
+                                    }
+                                });
+                    }
+                },
+                ProStudioUi.ICON_STOPWATCH,
+                "QB Pocket Timer",
+                "Snap-to-throw & 7s flag",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave17FieldSafetyAndCoachingSuite.showQbPocketStopwatchSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        secV73.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV73,
+                ProStudioUi.ICON_CLOCK,
+                "Coin-Toss Ceremony",
+                "Deferral & 2H ball lock",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave17FieldSafetyAndCoachingSuite.showCoinTossCeremonySheet(
+                                MainActivity.this,
+                                theme,
+                                game,
+                                new Wave17FieldSafetyAndCoachingSuite.CoinTossApplyCallback() {
+                                    @Override
+                                    public void onApplyCoinToss(
+                                            String winnerSide,
+                                            boolean deferred,
+                                            String openingReceiver,
+                                            String defendGoal) {
+                                        pushUndo();
+                                        game.coinTossWinner =
+                                                "home".equals(winnerSide) ? "home" : "away";
+                                        game.coinTossDeferred = deferred;
+                                        game.openingReceiver =
+                                                "home".equals(openingReceiver) ? "home" : "away";
+                                        if (game.period == 1 && game.plays.isEmpty()) {
+                                            game.possession = game.openingReceiver;
+                                        }
+                                        soundEngine.playEvent("whistle");
+                                        dbHelper.saveActiveDraft(game);
+                                        renderAllChromeAndContent();
+                                    }
+                                });
+                    }
+                },
+                ProStudioUi.ICON_SHIELD,
+                "Def Front & Blitz",
+                "4-3 / 3-4 / Nickel / Flag",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave17FieldSafetyAndCoachingSuite.showDefensiveBlitzDesignerSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        secV73.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV73,
+                ProStudioUi.ICON_TROPHY,
+                "Helmet Pride Decals",
+                "Coach sticker board PNG",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave17FieldSafetyAndCoachingSuite.showHelmetStickerTrackerSheet(
+                                MainActivity.this, theme, dbHelper);
+                    }
+                },
+                ProStudioUi.ICON_RADAR,
+                "Tiebreaker & Cap",
+                "By Organization H2H",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave17FieldSafetyAndCoachingSuite.showOrgTiebreakerCalculatorSheet(
+                                MainActivity.this, theme, dbHelper);
+                    }
+                });
+        secV73.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV73,
+                ProStudioUi.ICON_CARD,
+                "Tailgate Potluck",
+                "Snacks & allergy PNG",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave17FieldSafetyAndCoachingSuite.showTailgatePotluckBoardSheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_WATCH,
+                "Watch 4 Pair & OTA",
+                "Wrist sync & self-update",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showPaAnnouncerAndWatchSheet();
+                    }
+                });
+        body.addView(secV73);
         body.addView(spaceV(14));
 
         // Section V7.2: Wave 16 Season Record Book, Referee Signals, Ironman & Sideline Ops

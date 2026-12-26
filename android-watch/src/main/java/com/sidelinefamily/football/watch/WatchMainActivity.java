@@ -1397,7 +1397,35 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
-                "V7.2 Gameday Quick-Tile Card",
+                "⚡ 30-Min Lightning Delay",
+                0xCC3B161E,
+                0xFFFF5C6C,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchLightningDelayDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "QB Pocket Stopwatch (0.01s)",
+                0xCC142536,
+                0xFF38BDF8,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchQbPocketStopwatchDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "V7.3 Gameday Quick-Tile Card",
                 0xCC1B281E,
                 0xFF50E39A,
                 10.5f,
@@ -4151,6 +4179,36 @@ public final class WatchMainActivity extends Activity {
                                 showWatchChainGangClipDialog();
                             }
                         }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
+                        "⚡ 30-Min Lightning Delay",
+                        0xCC3B161E,
+                        0xFFFF5C6C,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchLightningDelayDialog();
+                            }
+                        }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
+                        "QB Pocket Stopwatch",
+                        0xCC142536,
+                        0xFF38BDF8,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchQbPocketStopwatchDialog();
+                            }
+                        }));
 
         ScrollView sv = wrapInCircularScroll(col);
         sv.setBackgroundColor(Color.BLACK);
@@ -5074,5 +5132,375 @@ public final class WatchMainActivity extends Activity {
         dlg.setContentView(sv);
         dlg.show();
         sv.requestFocus();
+    }
+
+    // =========================================================================
+    // V7.3 PIXEL WATCH 4 LIGHTNING 30-MIN DELAY & QB POCKET STOPWATCH
+    // =========================================================================
+    private void showWatchLightningDelayDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+
+        final android.content.SharedPreferences sp =
+                getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE);
+        final Runnable[] tickRef = new Runnable[1];
+        dlg.setOnDismissListener(
+                new android.content.DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(android.content.DialogInterface dialog) {
+                        if (tickRef[0] != null) clockHandler.removeCallbacks(tickRef[0]);
+                    }
+                });
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (tickRef[0] != null) clockHandler.removeCallbacks(tickRef[0]);
+                        col.removeAllViews();
+
+                        final long endMs = sp.getLong("v73_ltg_end_ms", 0L);
+                        final int strikes = sp.getInt("v73_ltg_strikes", 0);
+                        long now = System.currentTimeMillis();
+                        long remMs = endMs > now ? (endMs - now) : 0L;
+                        boolean active = endMs > now;
+                        boolean cleared = endMs > 0L && remMs == 0L;
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                                renderCurrentFace();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout box = new LinearLayout(WatchMainActivity.this);
+                        box.setOrientation(LinearLayout.VERTICAL);
+                        box.setGravity(Gravity.CENTER_HORIZONTAL);
+                        box.setPadding(dp(8), dp(7), dp(8), dp(7));
+                        box.setBackground(
+                                UiTheme.roundedShape(
+                                        WatchMainActivity.this,
+                                        active ? 0xE62C1219 : 0xE6101822,
+                                        15f,
+                                        active ? 0xFFFF5C6C : (cleared ? 0xFF50E39A : GOLD_BG),
+                                        1.4f));
+
+                        TextView tvK =
+                                makeWatchText("30-MIN LIGHTNING RULE", 8.8f, GOLD_BG, true);
+                        tvK.setGravity(Gravity.CENTER);
+                        box.addView(tvK);
+
+                        long sec = Math.max(0L, (remMs + 999L) / 1000L);
+                        final TextView tvClk =
+                                makeWatchText(
+                                        active
+                                                ? String.format(
+                                                        Locale.US,
+                                                        "%02d:%02d",
+                                                        sec / 60L,
+                                                        sec % 60L)
+                                                : (cleared ? "ALL CLEAR!" : "30:00 READY"),
+                                        17f,
+                                        active ? 0xFFFF5C6C : (cleared ? 0xFF50E39A : Color.WHITE),
+                                        true);
+                        ProStudioUi.applyTabularDisplay(tvClk, 0.02f);
+                        tvClk.setGravity(Gravity.CENTER);
+                        box.addView(tvClk);
+
+                        String clearTime =
+                                endMs > 0L
+                                        ? new java.text.SimpleDateFormat("h:mm a", Locale.US)
+                                                .format(new java.util.Date(endMs))
+                                        : "—";
+                        TextView tvMeta =
+                                makeWatchText(
+                                        "Strikes: " + strikes + " • Clear: " + clearTime,
+                                        9.2f,
+                                        0xFFB8C7D9,
+                                        false);
+                        tvMeta.setGravity(Gravity.CENTER);
+                        box.addView(tvMeta);
+                        col.addView(box);
+                        col.addView(spaceV(5));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "⚡ Strike Spotted (Reset 30:00)",
+                                        0xFFD9384A,
+                                        Color.WHITE,
+                                        10.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                gameClockRunning = false;
+                                                playClockRunning = false;
+                                                clockHandler.removeCallbacks(gameClockTick);
+                                                clockHandler.removeCallbacks(playClockTick);
+                                                sp.edit()
+                                                        .putLong(
+                                                                "v73_ltg_end_ms",
+                                                                System.currentTimeMillis()
+                                                                        + 30L * 60L * 1000L)
+                                                        .putInt("v73_ltg_strikes", strikes + 1)
+                                                        .apply();
+                                                haptics.expiredHorn();
+                                                persistAndSync();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Clear Weather Delay",
+                                        0xCC1D2630,
+                                        0xFF50E39A,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .remove("v73_ltg_end_ms")
+                                                        .remove("v73_ltg_strikes")
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+
+                        if (active) {
+                            tickRef[0] =
+                                    new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            long left = endMs - System.currentTimeMillis();
+                                            if (left <= 0L) {
+                                                haptics.refereeWhistle();
+                                                rebuild[0].run();
+                                            } else {
+                                                long s = (left + 999L) / 1000L;
+                                                tvClk.setText(
+                                                        String.format(
+                                                                Locale.US,
+                                                                "%02d:%02d",
+                                                                s / 60L,
+                                                                s % 60L));
+                                                clockHandler.postDelayed(this, 1000L);
+                                            }
+                                        }
+                                    };
+                            clockHandler.postDelayed(tickRef[0], 1000L);
+                        }
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    private void showWatchQbPocketStopwatchDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+
+        final android.content.SharedPreferences sp =
+                getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE);
+        final boolean isFlag = game.levelId != null && game.levelId.contains("flag");
+        final long[] snapMs = {0L};
+        final double[] lastSec = {0.0};
+        final Runnable[] liveTick = new Runnable[1];
+
+        dlg.setOnDismissListener(
+                new android.content.DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(android.content.DialogInterface dialog) {
+                        if (liveTick[0] != null) clockHandler.removeCallbacks(liveTick[0]);
+                    }
+                });
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (liveTick[0] != null) clockHandler.removeCallbacks(liveTick[0]);
+                        col.removeAllViews();
+
+                        final int count = sp.getInt("v73_qb_cnt", 0);
+                        final float totalSec = sp.getFloat("v73_qb_sum", 0f);
+                        String avgTxt =
+                                count == 0
+                                        ? "—"
+                                        : String.format(Locale.US, "%.2fs", totalSec / count);
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout box = new LinearLayout(WatchMainActivity.this);
+                        box.setOrientation(LinearLayout.VERTICAL);
+                        box.setGravity(Gravity.CENTER_HORIZONTAL);
+                        box.setPadding(dp(8), dp(7), dp(8), dp(7));
+                        box.setBackground(
+                                UiTheme.roundedShape(
+                                        WatchMainActivity.this,
+                                        0xE6101822,
+                                        15f,
+                                        0xFF38BDF8,
+                                        1.4f));
+
+                        TextView tvK =
+                                makeWatchText(
+                                        isFlag ? "QB POCKET • 7.0S FLAG" : "QB POCKET RELEASE",
+                                        8.8f,
+                                        GOLD_BG,
+                                        true);
+                        tvK.setGravity(Gravity.CENTER);
+                        box.addView(tvK);
+
+                        final TextView tvTime =
+                                makeWatchText(
+                                        String.format(Locale.US, "%.2fs", lastSec[0]),
+                                        18f,
+                                        Color.WHITE,
+                                        true);
+                        ProStudioUi.applyTabularDisplay(tvTime, 0.02f);
+                        tvTime.setGravity(Gravity.CENTER);
+                        box.addView(tvTime);
+
+                        TextView tvAvg =
+                                makeWatchText(
+                                        "Reps: " + count + " • Avg: " + avgTxt,
+                                        9.4f,
+                                        0xFF50E39A,
+                                        true);
+                        tvAvg.setGravity(Gravity.CENTER);
+                        box.addView(tvAvg);
+                        col.addView(box);
+                        col.addView(spaceV(5));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "1. BALL SNAPPED",
+                                        0xFF1E563B,
+                                        0xFF50E39A,
+                                        11f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                if (liveTick[0] != null) {
+                                                    clockHandler.removeCallbacks(liveTick[0]);
+                                                }
+                                                snapMs[0] =
+                                                        android.os.SystemClock.elapsedRealtime();
+                                                haptics.buttonClick();
+                                                liveTick[0] =
+                                                        new Runnable() {
+                                                            @Override
+                                                            public void run() {
+                                                                if (snapMs[0] <= 0L) return;
+                                                                double s =
+                                                                        (android.os.SystemClock
+                                                                                                .elapsedRealtime()
+                                                                                        - snapMs[0])
+                                                                                / 1000.0;
+                                                                lastSec[0] = s;
+                                                                tvTime.setText(
+                                                                        String.format(
+                                                                                Locale.US,
+                                                                                "%.2fs",
+                                                                                s));
+                                                                tvTime.setTextColor(
+                                                                        (isFlag && s >= 6.0)
+                                                                                ? 0xFFFF5C6C
+                                                                                : 0xFF50E39A);
+                                                                clockHandler.postDelayed(
+                                                                        this, 45L);
+                                                            }
+                                                        };
+                                                clockHandler.post(liveTick[0]);
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "2. THROW / RELEASE",
+                                        GOLD_BG,
+                                        GOLD_FG,
+                                        11f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                if (snapMs[0] <= 0L) return;
+                                                double s =
+                                                        Math.max(
+                                                                0.10,
+                                                                (android.os.SystemClock
+                                                                                        .elapsedRealtime()
+                                                                                - snapMs[0])
+                                                                        / 1000.0);
+                                                snapMs[0] = 0L;
+                                                lastSec[0] = s;
+                                                sp.edit()
+                                                        .putInt("v73_qb_cnt", count + 1)
+                                                        .putFloat(
+                                                                "v73_qb_sum",
+                                                                totalSec + (float) s)
+                                                        .apply();
+                                                haptics.refereeWhistle();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        if (count > 0) {
+                            col.addView(
+                                    makeWatchPill(
+                                            "Reset Reps",
+                                            0xCC28181E,
+                                            0xFFFF5C6C,
+                                            9.8f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    snapMs[0] = 0L;
+                                                    lastSec[0] = 0.0;
+                                                    sp.edit()
+                                                            .remove("v73_qb_cnt")
+                                                            .remove("v73_qb_sum")
+                                                            .apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                        }
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
     }
 }

@@ -199,6 +199,15 @@ import {
   openTwoWayIronmanMatrixModal,
   openVolunteerConcessionShiftModal,
 } from './wave16SeasonAndSidelineOps.js';
+import {
+  openCoinTossCeremonyModal,
+  openDefensiveBlitzDesignerModal,
+  openHelmetStickerTrackerModal,
+  openLightningDelayTimerModal,
+  openOrgTiebreakerCalculatorModal,
+  openQbPocketStopwatchModal,
+  openTailgatePotluckBoardModal,
+} from './wave17FieldSafetyAndCoaching.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9376,6 +9385,59 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openStadiumBellAndPaSoundboardModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
     },
+    lightning_delay: () => {
+      closeToolbox();
+      openLightningDelayTimerModal(game, openOverachieverModal, {
+        onNotify: notify,
+        onPauseGameClock: () => {
+          stopClock();
+          playToneSequence('horn');
+          renderAll();
+        },
+      });
+    },
+    qb_stopwatch: () => {
+      closeToolbox();
+      openQbPocketStopwatchModal(game, openOverachieverModal);
+    },
+    coin_ceremony: () => {
+      closeToolbox();
+      openCoinTossCeremonyModal(game, openOverachieverModal, {
+        onApplyCoinToss: ({ winnerSide, deferred, openingReceiver, defendGoal }) => {
+          if (isSpectatorReadOnly) return;
+          pushUndoSnapshot();
+          game.coinTossWinner = winnerSide === 'home' ? 'home' : 'away';
+          game.coinTossDeferred = Boolean(deferred);
+          game.openingReceiver = openingReceiver === 'home' ? 'home' : 'away';
+          if (game.period === 1 && game.plays.length === 0) {
+            game.possession = game.openingReceiver;
+          }
+          playToneSequence('whistle');
+          saveLocalState();
+          renderAll();
+          scheduleCloudAutoSync();
+          const h1Team = game.openingReceiver === 'home' ? game.homeName : game.awayName;
+          const h2Team = game.openingReceiver === 'home' ? game.awayName : game.homeName;
+          notify(`Locked Coin Toss (${defendGoal}): 1H ${h1Team} • 2H ${h2Team}`);
+        },
+      });
+    },
+    def_blitz: () => {
+      closeToolbox();
+      openDefensiveBlitzDesignerModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    helmet_decals: () => {
+      closeToolbox();
+      openHelmetStickerTrackerModal(familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    tiebreaker_cap: () => {
+      closeToolbox();
+      openOrgTiebreakerCalculatorModal(savedGames, openOverachieverModal);
+    },
+    potluck_board: () => {
+      closeToolbox();
+      openTailgatePotluckBoardModal(game, openOverachieverModal, { onNotify: notify });
+    },
   };
 
   renderV6PersonaQuickDock(handlers);
@@ -9406,6 +9468,14 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-hidden-yds')?.addEventListener('click', handlers.hidden_yds);
   $('btn-toolbox-concession-shifts')?.addEventListener('click', handlers.concession_shifts);
   $('btn-toolbox-stadium-bell')?.addEventListener('click', handlers.stadium_bell);
+
+  $('btn-toolbox-lightning-delay')?.addEventListener('click', handlers.lightning_delay);
+  $('btn-toolbox-qb-stopwatch')?.addEventListener('click', handlers.qb_stopwatch);
+  $('btn-toolbox-coin-ceremony')?.addEventListener('click', handlers.coin_ceremony);
+  $('btn-toolbox-def-blitz')?.addEventListener('click', handlers.def_blitz);
+  $('btn-toolbox-helmet-decals')?.addEventListener('click', handlers.helmet_decals);
+  $('btn-toolbox-tiebreaker-cap')?.addEventListener('click', handlers.tiebreaker_cap);
+  $('btn-toolbox-potluck-board')?.addEventListener('click', handlers.potluck_board);
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);
