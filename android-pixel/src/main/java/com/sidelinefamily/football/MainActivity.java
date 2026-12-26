@@ -1640,9 +1640,105 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_stadium_aerial,
                 theme.primary,
-                "SIDELINE STUDIO V8.1  •  O-LINE TRENCH, KICKER HASH MAP & DB NO-FLY",
-                "COMMAND CENTER V8.1",
+                "SIDELINE STUDIO V8.2  •  PRACTICE ROLL CALL, RTP MEDICAL HOLDS & PARENT COMMS",
+                "COMMAND CENTER V8.2",
                 heroStrip));
+        body.addView(spaceV(14));
+
+        // Section V8.2: Wave 20 Priority #3 Weekly Team Operations, Practice Attendance & Parent Comms
+        body.addView(makeSectionMicroKicker("V8.2 WEEKLY TEAM OPS & PARENT COMMS"));
+        body.addView(spaceV(6));
+        LinearLayout secV82 = makeGlassCard(theme.glassTileBg);
+
+        addVectorCommandPair(
+                secV82,
+                ProStudioUi.ICON_CHECK,
+                "Practice Roll Call",
+                "Attendance, MPR & CSV",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave20TeamOpsAndParentCommsSuite.showPracticeAttendanceSheet(
+                                MainActivity.this, theme, game, dbHelper);
+                    }
+                },
+                ProStudioUi.ICON_SHIELD,
+                "Medical RTP Holds",
+                "5-Stage clearance guard",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave20TeamOpsAndParentCommsSuite.showReturnToPlayMedicalSheet(
+                                MainActivity.this, theme, dbHelper);
+                    }
+                });
+        secV82.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV82,
+                ProStudioUi.ICON_PLAYERS,
+                "Parent Carpool",
+                "Drivers & open belt seats",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave20TeamOpsAndParentCommsSuite.showParentCarpoolSheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_VAULT,
+                "Jersey & Repair Log",
+                "Wash, pinnie & snaps",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave20TeamOpsAndParentCommsSuite.showJerseyAndEquipmentWashSheet(
+                                MainActivity.this, theme, dbHelper);
+                    }
+                });
+        secV82.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV82,
+                ProStudioUi.ICON_SHARE,
+                "Friday Parent Bulletin",
+                "SMS text + 1080x1350 PNG",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave20TeamOpsAndParentCommsSuite.showFridayParentBulletinSheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_CARD,
+                "Booster Budget Ledger",
+                "$0.00 treasury & CSV",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave20TeamOpsAndParentCommsSuite.showBoosterBudgetLedgerSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        body.addView(secV82);
         body.addView(spaceV(14));
 
         // Section V8.1: Wave 19 Priority #2 Every-Position Recognition

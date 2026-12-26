@@ -260,28 +260,28 @@ export function renderV6PersonaQuickDock(handlers = {}) {
 
   const docks = {
     all: [
+      { id: 'practice_attendance', label: 'Practice Roll Call' },
+      { id: 'medical_rtp', label: 'Medical RTP Holds' },
+      { id: 'friday_bulletin', label: 'Friday Bulletin' },
       { id: 'oline_trench', label: 'O-Line Trench Grade' },
-      { id: 'kicker_hashmap', label: 'Kicker FG Hash Map' },
-      { id: 'db_nofly', label: 'DB No-Fly Zone' },
-      { id: 'multi_kid', label: 'My Athletes Switcher' },
       { id: 'mercy_clock', label: 'Mercy / Running Clock' },
       { id: 'aed_card', label: '🚨 AED & 911 Card' },
     ],
     family: [
+      { id: 'parent_carpool', label: 'Parent Carpool' },
+      { id: 'friday_bulletin', label: 'Friday Bulletin' },
+      { id: 'booster_budget', label: 'Booster Budget' },
       { id: 'unit_mvp', label: 'Position-Group MVP' },
-      { id: 'oline_trench', label: 'O-Line Pancakes' },
       { id: 'multi_kid', label: 'My Athletes Switcher' },
-      { id: 'road_trip', label: 'Road-Trip & Cleats' },
       { id: 'aed_card', label: '🚨 AED & 911 Card' },
-      { id: 'video_bug', label: 'Live Scorebug Cam' },
     ],
     coach: [
+      { id: 'practice_attendance', label: 'Practice Roll Call' },
+      { id: 'medical_rtp', label: 'Medical RTP Holds' },
+      { id: 'jersey_wash_log', label: 'Jersey & Repair Log' },
+      { id: 'friday_bulletin', label: 'Friday Bulletin' },
       { id: 'oline_trench', label: 'O-Line Trench Grade' },
       { id: 'kicker_hashmap', label: 'Kicker FG Hash Map' },
-      { id: 'db_nofly', label: 'DB No-Fly Zone' },
-      { id: 'receiver_yac', label: 'Hands & YAC' },
-      { id: 'unit_mvp', label: 'Position-Group MVP' },
-      { id: 'pregame_warmup', label: 'Warmup Countdown' },
     ],
     referee: [
       { id: 'pregame_cert', label: 'Pre-Game Sign-Off' },
@@ -294,7 +294,7 @@ export function renderV6PersonaQuickDock(handlers = {}) {
   };
 
   const modes = [
-    ['all', 'V8.1 All-Pro'],
+    ['all', 'V8.2 All-Pro'],
     ['family', 'Family Fan'],
     ['coach', 'Head Coach'],
     ['referee', 'Referee'],
@@ -303,7 +303,7 @@ export function renderV6PersonaQuickDock(handlers = {}) {
   host.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;margin:0 0 8px;border-radius:12px;background:rgba(13,21,32,0.88);border:1px solid rgba(255,255,255,0.09);">
       <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-        <span style="font-size:0.68rem;font-weight:900;letter-spacing:0.1em;color:#fcc934;text-transform:uppercase;margin-right:2px;">V8.1 MODE:</span>
+        <span style="font-size:0.68rem;font-weight:900;letter-spacing:0.1em;color:#fcc934;text-transform:uppercase;margin-right:2px;">V8.2 MODE:</span>
         ${modes
           .map(
             ([mKey, mLbl]) => `

@@ -1,13 +1,13 @@
 {
   "name": "sideline-family-football",
-  "version": "8.1.0",
-  "description": "Sideline Family V8.1 (Wave 19 — Every-Position Recognition) — O-Line Trench Warfare & Pancake Ledger, Kicker FG Range Hash Map, DB No-Fly Zone Target Matrix, D-Line Pressure & TFL Tracker, Kickoff Coverage Lane Chart, Zero-Drop Hands & YAC Counter, and Position-Group MVP Graphic Studio",
+  "version": "8.2.0",
+  "description": "Sideline Family V8.2 (Wave 20 — Weekly Team Operations, Practice Attendance & Parent Comms) — Practice Roll Call, 5-Stage Return-to-Play Medical Clearance Tracker, Parent Carpool Coordinator, Jersey & Pinnie Wash/Repair Log, Friday Parent Bulletin PNG/SMS Generator, and Booster Budget Ledger",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/wave6Suite.js && node --check src/wave7LiveHub.js && node --check src/wave8ProEcosystem.js && node --check src/wave9UtilitySuite.js && node --check src/wave10Season2027Suite.js && node --check src/dreambeansBridge.js && node --check src/wave12FlagshipSuite.js && node --check src/wave13V5MajorSuite.js && node --check src/wave14V6MajorSuite.js && node --check src/wave15V7MajorSuite.js && node --check src/wave16SeasonAndSidelineOps.js && node --check src/wave17FieldSafetyAndCoaching.js && node --check src/wave18V8MajorSuite.js && node --check src/wave19PositionRecognitionSuite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
+    "build": "node --check server.js && node --check src/main.js && node --check src/bayfl.js && node --check src/overachieverSuite.js && node --check src/wave2Suite.js && node --check src/wave4Suite.js && node --check src/wave5Suite.js && node --check src/wave6Suite.js && node --check src/wave7LiveHub.js && node --check src/wave8ProEcosystem.js && node --check src/wave9UtilitySuite.js && node --check src/wave10Season2027Suite.js && node --check src/dreambeansBridge.js && node --check src/wave12FlagshipSuite.js && node --check src/wave13V5MajorSuite.js && node --check src/wave14V6MajorSuite.js && node --check src/wave15V7MajorSuite.js && node --check src/wave16SeasonAndSidelineOps.js && node --check src/wave17FieldSafetyAndCoaching.js && node --check src/wave18V8MajorSuite.js && node --check src/wave19PositionRecognitionSuite.js && node --check src/wave20TeamOpsAndParentCommsSuite.js && node --check src/firebase.js && node --check src/presets.js && node --check src/d2Schools.js && node --check src/rostersApi.js",
     "start": "node server.js",
     "dev": "node server.js"
   }

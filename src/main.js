@@ -227,6 +227,14 @@ import {
   openReceiverHandsAndYacModal,
   openSpecialTeamsLaneChartModal,
 } from './wave19PositionRecognitionSuite.js';
+import {
+  openBoosterBudgetLedgerModal,
+  openFridayParentBulletinModal,
+  openJerseyAndEquipmentWashLogModal,
+  openParentCarpoolCoordinatorModal,
+  openPracticeAttendanceModal,
+  openReturnToPlayMedicalTrackerModal,
+} from './wave20TeamOpsAndParentCommsSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9550,6 +9558,30 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openPositionGroupMvpStudioModal(game, openOverachieverModal, { onNotify: notify });
     },
+    practice_attendance: () => {
+      closeToolbox();
+      openPracticeAttendanceModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    medical_rtp: () => {
+      closeToolbox();
+      openReturnToPlayMedicalTrackerModal(familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    parent_carpool: () => {
+      closeToolbox();
+      openParentCarpoolCoordinatorModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    jersey_wash_log: () => {
+      closeToolbox();
+      openJerseyAndEquipmentWashLogModal(familyRoster, openOverachieverModal);
+    },
+    friday_bulletin: () => {
+      closeToolbox();
+      openFridayParentBulletinModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    booster_budget: () => {
+      closeToolbox();
+      openBoosterBudgetLedgerModal(game, openOverachieverModal);
+    },
   };
 
   renderV6PersonaQuickDock(handlers);
@@ -9604,6 +9636,13 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-return-lanes')?.addEventListener('click', handlers.return_lanes);
   $('btn-toolbox-receiver-yac')?.addEventListener('click', handlers.receiver_yac);
   $('btn-toolbox-unit-mvp')?.addEventListener('click', handlers.unit_mvp);
+
+  $('btn-toolbox-practice-attendance')?.addEventListener('click', handlers.practice_attendance);
+  $('btn-toolbox-medical-rtp')?.addEventListener('click', handlers.medical_rtp);
+  $('btn-toolbox-parent-carpool')?.addEventListener('click', handlers.parent_carpool);
+  $('btn-toolbox-jersey-wash')?.addEventListener('click', handlers.jersey_wash_log);
+  $('btn-toolbox-friday-bulletin')?.addEventListener('click', handlers.friday_bulletin);
+  $('btn-toolbox-booster-budget')?.addEventListener('click', handlers.booster_budget);
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);

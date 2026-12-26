@@ -1453,6 +1453,20 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
+                "Practice Roll-Call & RTP Holds",
+                0xCC162B24,
+                0xFF50E39A,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchTeamOpsAndMedicalDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
                 "Position Unit Logger (OL/DL/K)",
                 0xCC152736,
                 0xFF38BDF8,
@@ -1467,7 +1481,7 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
-                "V8.1 Gameday Quick-Tile Card",
+                "V8.2 Gameday Quick-Tile Card",
                 0xCC1B281E,
                 0xFF50E39A,
                 10.5f,
@@ -4165,6 +4179,21 @@ public final class WatchMainActivity extends Activity {
 
         col.addView(
                 makeWatchPill(
+                        "Practice Roll-Call & RTP Holds",
+                        0xCC162B24,
+                        0xFF50E39A,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchTeamOpsAndMedicalDialog();
+                            }
+                        }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
                         "Position Unit Logger (OL/DL/K)",
                         0xCC152736,
                         0xFF38BDF8,
@@ -6043,6 +6072,163 @@ public final class WatchMainActivity extends Activity {
                                                         .apply();
                                                 haptics.buttonClick();
                                                 toast("Unit counters reset to 0");
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // V8.2 (WAVE 20): WRIST PRACTICE ROLL-CALL & MEDICAL RTP HOLD QUICK-TRACKER
+    // =========================================================================
+    private void showWatchTeamOpsAndMedicalDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final android.content.SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v82_teamops", MODE_PRIVATE);
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        final int present = sp.getInt("v82_prac_present", 0);
+                        final int excused = sp.getInt("v82_prac_excused", 0);
+                        final int rtpHolds = sp.getInt("v82_rtp_holds", 0);
+                        final int gearAlerts = sp.getInt("v82_gear_repairs", 0);
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout box = new LinearLayout(WatchMainActivity.this);
+                        box.setOrientation(LinearLayout.VERTICAL);
+                        box.setGravity(Gravity.CENTER_HORIZONTAL);
+                        box.setPadding(dp(9), dp(7), dp(9), dp(7));
+                        box.setBackground(
+                                UiTheme.roundedShape(
+                                        WatchMainActivity.this,
+                                        rtpHolds > 0 ? 0xE6281219 : 0xE60E1B18,
+                                        15f,
+                                        rtpHolds > 0 ? 0xFFFF5C6C : 0xFF50E39A,
+                                        1.4f));
+
+                        TextView tvH =
+                                makeWatchText(
+                                        "V8.2 TEAM OPS & RTP GUARD",
+                                        9.3f,
+                                        GOLD_BG,
+                                        true);
+                        tvH.setGravity(Gravity.CENTER);
+                        box.addView(tvH);
+
+                        TextView tvSum =
+                                makeWatchText(
+                                        rtpHolds > 0
+                                                ? ("⚠ "
+                                                        + rtpHolds
+                                                        + " MEDICAL HOLD"
+                                                        + (rtpHolds == 1 ? "" : "S")
+                                                        + " • NO SNAPS")
+                                                : ("IN: "
+                                                        + present
+                                                        + " • EXC: "
+                                                        + excused
+                                                        + " • 0 HOLDS"),
+                                        10.8f,
+                                        rtpHolds > 0 ? 0xFFFF5C6C : 0xFF50E39A,
+                                        true);
+                        ProStudioUi.applyTabularDisplay(tvSum, 0.02f);
+                        tvSum.setGravity(Gravity.CENTER);
+                        box.addView(tvSum);
+
+                        TextView tvSub =
+                                makeWatchText(
+                                        "Tap = +1 headcount • Hold = -1",
+                                        9f,
+                                        0xFF9FB0BF,
+                                        false);
+                        tvSub.setGravity(Gravity.CENTER);
+                        box.addView(tvSub);
+                        col.addView(box);
+                        col.addView(spaceV(5));
+
+                        final String[][] rows = {
+                            {"v82_prac_present", "+1 Practice Present (" + present + ")"},
+                            {"v82_prac_excused", "+1 Excused Absence (" + excused + ")"},
+                            {"v82_rtp_holds", "+1 Medical RTP Hold (" + rtpHolds + ")"},
+                            {"v82_gear_repairs", "+1 Jersey / Snap Repair (" + gearAlerts + ")"}
+                        };
+                        final int[] bgs = {0xCC142B22, 0xCC241F10, 0xCC2E141C, 0xCC152736};
+                        final int[] fgs = {0xFF50E39A, GOLD_BG, 0xFFFF5C6C, 0xFF38BDF8};
+
+                        for (int i = 0; i < rows.length; i++) {
+                            final String key = rows[i][0];
+                            final int curVal = sp.getInt(key, 0);
+                            TextView btn =
+                                    makeWatchPill(
+                                            rows[i][1],
+                                            bgs[i],
+                                            fgs[i],
+                                            10.2f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit().putInt(key, curVal + 1).apply();
+                                                    haptics.crownTick();
+                                                    rebuild[0].run();
+                                                }
+                                            });
+                            btn.setOnLongClickListener(
+                                    new View.OnLongClickListener() {
+                                        @Override
+                                        public boolean onLongClick(View v) {
+                                            sp.edit()
+                                                    .putInt(key, Math.max(0, curVal - 1))
+                                                    .apply();
+                                            haptics.buttonClick();
+                                            rebuild[0].run();
+                                            return true;
+                                        }
+                                    });
+                            ProStudioUi.applyTabularDisplay(btn, 0.01f);
+                            col.addView(btn);
+                            col.addView(spaceV(4));
+                        }
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Reset Roll-Call & Holds (0)",
+                                        0xCC2B161E,
+                                        0xFFFF5C6C,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putInt("v82_prac_present", 0)
+                                                        .putInt("v82_prac_excused", 0)
+                                                        .putInt("v82_rtp_holds", 0)
+                                                        .putInt("v82_gear_repairs", 0)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                toast("Team Ops counters reset to 0");
                                                 rebuild[0].run();
                                             }
                                         }));

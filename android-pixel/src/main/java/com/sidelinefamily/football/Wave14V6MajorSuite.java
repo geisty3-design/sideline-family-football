@@ -646,7 +646,7 @@ public final class Wave14V6MajorSuite {
         modeRow.setGravity(Gravity.CENTER_VERTICAL);
 
         final String[][] modes = {
-            {"all_pro", "V8.1 All-Pro"},
+            {"all_pro", "V8.2 All-Pro"},
             {"family", "Family Fan"},
             {"coach", "Head Coach"},
             {"referee", "Referee"}
@@ -716,6 +716,45 @@ public final class Wave14V6MajorSuite {
         actRow.setPadding(0, dp(activity, 8), 0, 0);
 
         if ("family".equals(mode)) {
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Parent Carpool",
+                    0xFF1A293B,
+                    SKY,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave20TeamOpsAndParentCommsSuite.showParentCarpoolSheet(
+                                    activity, theme, game);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Friday Bulletin",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave20TeamOpsAndParentCommsSuite.showFridayParentBulletinSheet(
+                                    activity, theme, game);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Booster Budget",
+                    0xFF1A293B,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave20TeamOpsAndParentCommsSuite.showBoosterBudgetLedgerSheet(
+                                    activity, theme, game);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,
@@ -818,6 +857,58 @@ public final class Wave14V6MajorSuite {
                         }
                     });
         } else if ("coach".equals(mode)) {
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Practice Roll Call",
+                    0xFF1A293B,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave20TeamOpsAndParentCommsSuite.showPracticeAttendanceSheet(
+                                    activity, theme, game, dbHelper);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Medical RTP Holds",
+                    0xFF2B161C,
+                    CRIMSON,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave20TeamOpsAndParentCommsSuite.showReturnToPlayMedicalSheet(
+                                    activity, theme, dbHelper);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Jersey & Repair",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave20TeamOpsAndParentCommsSuite.showJerseyAndEquipmentWashSheet(
+                                    activity, theme, dbHelper);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Friday Bulletin",
+                    0xFF1A293B,
+                    SKY,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave20TeamOpsAndParentCommsSuite.showFridayParentBulletinSheet(
+                                    activity, theme, game);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,
@@ -1013,7 +1104,46 @@ public final class Wave14V6MajorSuite {
                         }
                     });
         } else {
-            // V8.1 All-Pro Default
+            // V8.2 All-Pro Default
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Practice Roll Call",
+                    0xFF1A293B,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave20TeamOpsAndParentCommsSuite.showPracticeAttendanceSheet(
+                                    activity, theme, game, dbHelper);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Medical RTP Holds",
+                    0xFF2B161C,
+                    CRIMSON,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave20TeamOpsAndParentCommsSuite.showReturnToPlayMedicalSheet(
+                                    activity, theme, dbHelper);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Friday Bulletin",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave20TeamOpsAndParentCommsSuite.showFridayParentBulletinSheet(
+                                    activity, theme, game);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,
