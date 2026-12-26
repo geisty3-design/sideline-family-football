@@ -1640,9 +1640,186 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_stadium_aerial,
                 theme.primary,
-                "SIDELINE STUDIO V7.3  •  LIGHTNING 30M DELAY, QB TIMER & DEF BLITZ",
-                "COMMAND CENTER V7.3",
+                "SIDELINE STUDIO V8.0  •  MERCY RUNNING CLOCK, AED 911 CARD & MULTI-KID",
+                "COMMAND CENTER V8.0",
                 heroStrip));
+        body.addView(spaceV(14));
+
+        // Section V8.0: Wave 18 Priority #1 Live Rule Automation & Emergency Readiness
+        body.addView(makeSectionMicroKicker("V8.0 LIVE RULE AUTOMATION & EMERGENCY"));
+        body.addView(spaceV(6));
+        LinearLayout secV80 = makeGlassCard(theme.glassTileBg);
+
+        addVectorCommandPair(
+                secV80,
+                ProStudioUi.ICON_CLOCK,
+                "Mercy & Running Clock",
+                "By Organization auto",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave18V8MajorSuite.showMercyAndRunningClockSheet(
+                                MainActivity.this,
+                                theme,
+                                game,
+                                new Wave18V8MajorSuite.MercyToggleCallback() {
+                                    @Override
+                                    public void onMercyRunningClockChanged() {
+                                        renderAllChromeAndContent();
+                                    }
+                                });
+                    }
+                },
+                ProStudioUi.ICON_SHIELD,
+                "AED & 911 Gate Card",
+                "2-sec dispatcher read",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave18V8MajorSuite.showStadiumAedEmergencyCardSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        secV80.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV80,
+                ProStudioUi.ICON_STOPWATCH,
+                "10s Runoff & 0:00",
+                "Untimed down referee",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave18V8MajorSuite.showEndOfHalfRunoffAdvisorSheet(
+                                MainActivity.this,
+                                theme,
+                                game,
+                                new Wave18V8MajorSuite.ClockRunoffCallback() {
+                                    @Override
+                                    public void onApplyTenSecondRunoff() {
+                                        pushUndo();
+                                        game.clockSeconds = Math.max(0, game.clockSeconds - 10);
+                                        soundEngine.playEvent("whistle");
+                                        dbHelper.saveActiveDraft(game);
+                                        renderAllChromeAndContent();
+                                    }
+                                });
+                    }
+                },
+                ProStudioUi.ICON_CARD,
+                "Road-Trip & Cleats",
+                "Jersey, turf & SMS",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave18V8MajorSuite.showRoadTripLogisticsSheet(
+                                MainActivity.this, theme, game);
+                    }
+                });
+        secV80.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV80,
+                ProStudioUi.ICON_PLAYERS,
+                "My Athletes Switcher",
+                "Multi-kid 1-tap swap",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave18V8MajorSuite.showMultiKidFamilySwitcherSheet(
+                                MainActivity.this,
+                                theme,
+                                game,
+                                new Wave18V8MajorSuite.MultiKidSwitchCallback() {
+                                    @Override
+                                    public void onSwitchToAthletePreset(
+                                            String athleteName,
+                                            String jersey,
+                                            String teamName,
+                                            String levelId,
+                                            String teamColorHex) {
+                                        pushUndo();
+                                        FootballRulesEngine.LevelSpec nextLvl =
+                                                FootballRulesEngine.getLevelById(levelId);
+                                        game.levelId = nextLvl.id;
+                                        game.totalPeriods = nextLvl.totalPeriods;
+                                        game.periodMinutes = nextLvl.periodMinutes;
+                                        game.fieldLength = nextLvl.fieldLength;
+                                        if (game.plays.isEmpty()) {
+                                            game.clockSeconds = nextLvl.periodMinutes * 60;
+                                            game.awayTimeouts = nextLvl.timeoutsPerHalf;
+                                            game.homeTimeouts = nextLvl.timeoutsPerHalf;
+                                        }
+                                        game.homeName = teamName;
+                                        game.homeColorHex = teamColorHex;
+                                        game.title =
+                                                athleteName + "'s Game — " + nextLvl.shortName;
+                                        soundEngine.triggerTick();
+                                        dbHelper.saveActiveDraft(game);
+                                        renderAllChromeAndContent();
+                                    }
+                                });
+                    }
+                },
+                ProStudioUi.ICON_BOLT,
+                "Warmup Countdown",
+                "5-block turf script",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave18V8MajorSuite.showPreGameWarmupCountdownSheet(
+                                MainActivity.this, theme, soundEngine);
+                    }
+                });
+        secV80.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV80,
+                ProStudioUi.ICON_CHECK,
+                "Pre-Game Sign-Off",
+                "Equip, MPR & captains",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave18V8MajorSuite.showPreGameCertificationSheet(
+                                MainActivity.this, theme, game);
+                    }
+                },
+                ProStudioUi.ICON_RULES,
+                "Rulebook Atlas",
+                "6 Org sections • 19 rules",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        activeTab = "rules";
+                        renderAllChromeAndContent();
+                    }
+                });
+        body.addView(secV80);
         body.addView(spaceV(14));
 
         // Section V7.3: Wave 17 Lightning 30m Delay, QB Stopwatch, Coin Toss, Def Blitz, Decals, Tiebreaker & Potluck
@@ -6420,6 +6597,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean isMercyRunningClockActive(FootballRulesEngine.LevelSpec lvl) {
+        if (Wave18V8MajorSuite.isEffectiveRunningClockActive(this, game)) return true;
         if (lvl.mercyDiff <= 0) return false;
         int diff = Math.abs(game.awayScore - game.homeScore);
         if (BayflLeagueManager.isBayflLevel(lvl.id)) {

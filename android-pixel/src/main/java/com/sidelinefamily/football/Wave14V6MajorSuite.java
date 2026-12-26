@@ -646,7 +646,7 @@ public final class Wave14V6MajorSuite {
         modeRow.setGravity(Gravity.CENTER_VERTICAL);
 
         final String[][] modes = {
-            {"all_pro", "V7.3 All-Pro"},
+            {"all_pro", "V8.0 All-Pro"},
             {"family", "Family Fan"},
             {"coach", "Head Coach"},
             {"referee", "Referee"}
@@ -719,6 +719,31 @@ public final class Wave14V6MajorSuite {
             addDockChip(
                     activity,
                     actRow,
+                    "Road-Trip & Cleats",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave18V8MajorSuite.showRoadTripLogisticsSheet(activity, theme, game);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "AED & 911 Card",
+                    0xFF2B161C,
+                    CRIMSON,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave18V8MajorSuite.showStadiumAedEmergencyCardSheet(
+                                    activity, theme, game);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
                     "⚡ 30m Delay",
                     0xFF2B161C,
                     CRIMSON,
@@ -745,19 +770,6 @@ public final class Wave14V6MajorSuite {
             addDockChip(
                     activity,
                     actRow,
-                    "Season Book",
-                    0xFF1A293B,
-                    GOLD,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            Wave16SeasonAndSidelineOpsSuite.showOrgSeasonDashboardSheet(
-                                    activity, theme, game, dbHelper);
-                        }
-                    });
-            addDockChip(
-                    activity,
-                    actRow,
                     "Scorebug Video",
                     0xFF1A293B,
                     SKY,
@@ -765,18 +777,6 @@ public final class Wave14V6MajorSuite {
                         @Override
                         public void onClick(View v) {
                             showLiveScorebugBroadcastStudioSheet(activity, theme, game, callbacks);
-                        }
-                    });
-            addDockChip(
-                    activity,
-                    actRow,
-                    "Ride-Home Slip",
-                    0xFF1A293B,
-                    GOLD,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            showRideHomePlayerSlipSheet(activity, theme, game, dbHelper);
                         }
                     });
             addDockChip(
@@ -795,53 +795,53 @@ public final class Wave14V6MajorSuite {
             addDockChip(
                     activity,
                     actRow,
-                    "Def Front & Blitz",
-                    0xFF1A293B,
-                    CRIMSON,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            Wave17FieldSafetyAndCoachingSuite.showDefensiveBlitzDesignerSheet(
-                                    activity, theme, game);
-                        }
-                    });
-            addDockChip(
-                    activity,
-                    actRow,
-                    "QB Pocket Timer",
+                    "Warmup Countdown",
                     0xFF1A293B,
                     EMERALD,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
-                            Wave17FieldSafetyAndCoachingSuite.showQbPocketStopwatchSheet(
+                            Wave18V8MajorSuite.showPreGameWarmupCountdownSheet(
+                                    activity, theme, soundEngine);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Pre-Game Sign-Off",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave18V8MajorSuite.showPreGameCertificationSheet(
                                     activity, theme, game);
                         }
                     });
             addDockChip(
                     activity,
                     actRow,
-                    "Helmet Decals",
-                    0xFF1A293B,
-                    GOLD,
+                    "AED & 911 Card",
+                    0xFF2B161C,
+                    CRIMSON,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
-                            Wave17FieldSafetyAndCoachingSuite.showHelmetStickerTrackerSheet(
-                                    activity, theme, dbHelper);
+                            Wave18V8MajorSuite.showStadiumAedEmergencyCardSheet(
+                                    activity, theme, game);
                         }
                     });
             addDockChip(
                     activity,
                     actRow,
-                    "Ironman 3-Platoon",
+                    "Def Front & Blitz",
                     0xFF1A293B,
                     SKY,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
-                            Wave16SeasonAndSidelineOpsSuite.showTwoWayIronmanMatrixSheet(
-                                    activity, theme, game, dbHelper);
+                            Wave17FieldSafetyAndCoachingSuite.showDefensiveBlitzDesignerSheet(
+                                    activity, theme, game);
                         }
                     });
             addDockChip(
@@ -873,6 +873,32 @@ public final class Wave14V6MajorSuite {
             addDockChip(
                     activity,
                     actRow,
+                    "Pre-Game Sign-Off",
+                    0xFF1A293B,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave18V8MajorSuite.showPreGameCertificationSheet(
+                                    activity, theme, game);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Mercy Clock",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave18V8MajorSuite.showMercyAndRunningClockSheet(
+                                    activity, theme, game, null);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
                     "⚡ 30m Delay",
                     0xFF2B161C,
                     CRIMSON,
@@ -888,7 +914,7 @@ public final class Wave14V6MajorSuite {
                     actRow,
                     "Coin-Toss Log",
                     0xFF1A293B,
-                    EMERALD,
+                    SKY,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -922,33 +948,34 @@ public final class Wave14V6MajorSuite {
                                     activity, theme, game, soundEngine, callbacks);
                         }
                     });
-            addDockChip(
-                    activity,
-                    actRow,
-                    "Weigh-In Check",
-                    0xFF1A293B,
-                    EMERALD,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            Wave15V7MajorSuite.showPreGameWeighInInspectorSheet(
-                                    activity, theme, game, dbHelper);
-                        }
-                    });
-            addDockChip(
-                    activity,
-                    actRow,
-                    "Rule Casebook",
-                    0xFF1A293B,
-                    SKY,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            Wave12FlagshipSuite.showRefereeCasebookSheet(activity, theme, game);
-                        }
-                    });
         } else {
-            // V7.3 All-Pro Default
+            // V8.0 All-Pro Default
+            addDockChip(
+                    activity,
+                    actRow,
+                    "AED & 911 Card",
+                    0xFF2B161C,
+                    CRIMSON,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave18V8MajorSuite.showStadiumAedEmergencyCardSheet(
+                                    activity, theme, game);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Mercy Clock",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave18V8MajorSuite.showMercyAndRunningClockSheet(
+                                    activity, theme, game, null);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,
@@ -967,38 +994,12 @@ public final class Wave14V6MajorSuite {
                     actRow,
                     "Def Front & Blitz",
                     0xFF1A293B,
-                    GOLD,
+                    SKY,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
                             Wave17FieldSafetyAndCoachingSuite.showDefensiveBlitzDesignerSheet(
                                     activity, theme, game);
-                        }
-                    });
-            addDockChip(
-                    activity,
-                    actRow,
-                    "QB Pocket Timer",
-                    0xFF1A293B,
-                    SKY,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            Wave17FieldSafetyAndCoachingSuite.showQbPocketStopwatchSheet(
-                                    activity, theme, game);
-                        }
-                    });
-            addDockChip(
-                    activity,
-                    actRow,
-                    "Season Book",
-                    0xFF1A293B,
-                    GOLD,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            Wave16SeasonAndSidelineOpsSuite.showOrgSeasonDashboardSheet(
-                                    activity, theme, game, dbHelper);
                         }
                     });
             addDockChip(

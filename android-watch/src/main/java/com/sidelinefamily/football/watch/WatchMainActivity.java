@@ -1425,7 +1425,35 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
-                "V7.3 Gameday Quick-Tile Card",
+                "Mercy Clock & -10s Runoff",
+                0xCC241F10,
+                GOLD_BG,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchMercyAndRunoffDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "AED & 911 Gate Emergency",
+                0xCC3B141C,
+                0xFFFF5C6C,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchEmergencyAedCardDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "V8.0 Gameday Quick-Tile Card",
                 0xCC1B281E,
                 0xFF50E39A,
                 10.5f,
@@ -4209,6 +4237,36 @@ public final class WatchMainActivity extends Activity {
                                 showWatchQbPocketStopwatchDialog();
                             }
                         }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
+                        "Mercy Clock & -10s Runoff",
+                        0xCC241F10,
+                        GOLD_BG,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchMercyAndRunoffDialog();
+                            }
+                        }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
+                        "AED & 911 Gate Card",
+                        0xCC3B141C,
+                        0xFFFF5C6C,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchEmergencyAedCardDialog();
+                            }
+                        }));
 
         ScrollView sv = wrapInCircularScroll(col);
         sv.setBackgroundColor(Color.BLACK);
@@ -5497,6 +5555,305 @@ public final class WatchMainActivity extends Activity {
                                                 }
                                             }));
                         }
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // V8.0 PIXEL WATCH 4 MERCY RUNNING-CLOCK / 10S RUNOFF & WRIST AED 911 CARD
+    // =========================================================================
+    private void showWatchMercyAndRunoffDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+
+        final android.content.SharedPreferences sp =
+                getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE);
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        FootballRulesEngine.LevelSpec lvl =
+                                FootballRulesEngine.getLevelById(game.levelId);
+                        String lid = lvl.id;
+                        int threshold = lvl.mercyDiff;
+                        if (threshold <= 0) {
+                            if ("bayfl_flag".equals(lid)) threshold = 28;
+                            else if (lid.startsWith("bayfl_")) threshold = 22;
+                            else if (lid.contains("flag")
+                                    || "passing_7v7".equals(lid)
+                                    || "backyard".equals(lid)) threshold = 28;
+                            else if ("youth_tackle".equals(lid) || "middle_school".equals(lid))
+                                threshold = 28;
+                            else if ("six_man".equals(lid)) threshold = 45;
+                            else if ("high_school".equals(lid) || "eight_man".equals(lid))
+                                threshold = 35;
+                        }
+                        int diff = Math.abs(game.awayScore - game.homeScore);
+                        boolean in2H =
+                                game.totalPeriods == 2 ? game.period >= 2 : game.period >= 3;
+                        boolean triggered = threshold > 0 && in2H && diff >= threshold;
+                        final boolean manual = sp.getBoolean("v80_mercy_manual", false);
+                        boolean active = triggered || manual;
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                                renderCurrentFace();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout box = new LinearLayout(WatchMainActivity.this);
+                        box.setOrientation(LinearLayout.VERTICAL);
+                        box.setGravity(Gravity.CENTER_HORIZONTAL);
+                        box.setPadding(dp(8), dp(7), dp(8), dp(7));
+                        box.setBackground(
+                                UiTheme.roundedShape(
+                                        WatchMainActivity.this,
+                                        active ? 0xE629200C : 0xE6101822,
+                                        15f,
+                                        active ? GOLD_BG : 0xFF50E39A,
+                                        1.4f));
+
+                        TextView tvL =
+                                makeWatchText(
+                                        lvl.shortName.toUpperCase(Locale.US)
+                                                + " • DIFF +"
+                                                + diff,
+                                        8.8f,
+                                        0xFFB8C7D9,
+                                        true);
+                        tvL.setGravity(Gravity.CENTER);
+                        box.addView(tvL);
+
+                        TextView tvV =
+                                makeWatchText(
+                                        triggered
+                                                ? ("RUNNING CLOCK (" + threshold + "+)")
+                                                : (manual
+                                                        ? "MANUAL RUNNING CLOCK"
+                                                        : (threshold > 0
+                                                                ? ("CAP: " + threshold + "+ IN 2H")
+                                                                : "NO MERCY CAP")),
+                                        13.2f,
+                                        active ? GOLD_BG : 0xFF50E39A,
+                                        true);
+                        ProStudioUi.applyTabularDisplay(tvV, 0.02f);
+                        tvV.setGravity(Gravity.CENTER);
+                        box.addView(tvV);
+
+                        TextView tvSub =
+                                makeWatchText(
+                                        "0:00 Def Foul = 1 Untimed Down",
+                                        9f,
+                                        0xFF38BDF8,
+                                        true);
+                        tvSub.setGravity(Gravity.CENTER);
+                        box.addView(tvSub);
+                        col.addView(box);
+                        col.addView(spaceV(5));
+
+                        col.addView(
+                                makeWatchPill(
+                                        manual
+                                                ? "Running Clock Override: ON"
+                                                : "Enable Running Clock",
+                                        manual ? GOLD_BG : 0xCC1D2630,
+                                        manual ? GOLD_FG : Color.WHITE,
+                                        10.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putBoolean("v80_mercy_manual", !manual)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Apply -10s Clock Runoff ("
+                                                + GameState.formatClock(game.clockSeconds)
+                                                + ")",
+                                        0xCC3B161E,
+                                        0xFFFF5C6C,
+                                        10.2f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                pushWatchUndo();
+                                                game.clockSeconds =
+                                                        Math.max(0, game.clockSeconds - 10);
+                                                haptics.refereeWhistle();
+                                                persistAndSync();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    private void showWatchEmergencyAedCardDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        sv.setBackgroundColor(Color.BLACK);
+
+        final android.content.SharedPreferences sp =
+                getSharedPreferences(WATCH_V6_PREFS, MODE_PRIVATE);
+        final String[] aedPresets = {
+            "Concession Stand Wall",
+            "Athletic Trainer Tent / Cart",
+            "Press-Box / Ticket Gate Entrance",
+            "Home Team Fieldhouse Door",
+            "Coaching Staff Sideline Med Kit"
+        };
+        final String[] gatePresets = {
+            "Main Stadium South Ambulance Gate",
+            "North Endzone Turf Service Gate",
+            "Visitor Parking Lot Emergency Lane",
+            "School Bus Loop Track Gate"
+        };
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        final int aedIdx = sp.getInt("v80_aed_idx", 0) % aedPresets.length;
+                        final int gateIdx = sp.getInt("v80_gate_idx", 0) % gatePresets.length;
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout box = new LinearLayout(WatchMainActivity.this);
+                        box.setOrientation(LinearLayout.VERTICAL);
+                        box.setGravity(Gravity.CENTER_HORIZONTAL);
+                        box.setPadding(dp(8), dp(7), dp(8), dp(7));
+                        box.setBackground(
+                                UiTheme.roundedShape(
+                                        WatchMainActivity.this,
+                                        0xE62B1218,
+                                        15f,
+                                        0xFFFF5C6C,
+                                        1.5f));
+
+                        TextView tvH =
+                                makeWatchText("SIDELINE AED & 911 EAP", 9.2f, GOLD_BG, true);
+                        tvH.setGravity(Gravity.CENTER);
+                        box.addView(tvH);
+
+                        TextView tvA =
+                                makeWatchText(
+                                        "AED: " + aedPresets[aedIdx],
+                                        10.8f,
+                                        0xFF50E39A,
+                                        true);
+                        tvA.setGravity(Gravity.CENTER);
+                        box.addView(tvA);
+
+                        TextView tvG =
+                                makeWatchText(
+                                        "EMS: " + gatePresets[gateIdx],
+                                        9.8f,
+                                        Color.WHITE,
+                                        false);
+                        tvG.setGravity(Gravity.CENTER);
+                        box.addView(tvG);
+                        col.addView(box);
+                        col.addView(spaceV(5));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "DIAL 911 ON WATCH",
+                                        0xFFD9384A,
+                                        Color.WHITE,
+                                        11f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                try {
+                                                    android.content.Intent dial =
+                                                            new android.content.Intent(
+                                                                    android.content.Intent
+                                                                            .ACTION_DIAL,
+                                                                    android.net.Uri.parse(
+                                                                            "tel:911"));
+                                                    startActivity(dial);
+                                                } catch (Exception e) {
+                                                    toast("Dial 911 on paired phone");
+                                                }
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Cycle AED Spot ↻",
+                                        0xCC182622,
+                                        0xFF50E39A,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putInt("v80_aed_idx", aedIdx + 1)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Cycle EMS Gate ↻",
+                                        0xCC182434,
+                                        0xFF38BDF8,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putInt("v80_gate_idx", gateIdx + 1)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
                     }
                 };
         rebuild[0].run();

@@ -260,41 +260,41 @@ export function renderV6PersonaQuickDock(handlers = {}) {
 
   const docks = {
     all: [
+      { id: 'multi_kid', label: 'My Athletes Switcher' },
+      { id: 'mercy_clock', label: 'Mercy / Running Clock' },
+      { id: 'aed_card', label: '🚨 AED & 911 Card' },
       { id: 'lightning_delay', label: '⚡ 30m Delay Timer' },
       { id: 'def_blitz', label: 'Def Front & Blitz' },
-      { id: 'qb_stopwatch', label: 'QB Pocket Timer' },
-      { id: 'season_book', label: 'Season Record Book' },
       { id: 'anim_playbook', label: 'Animated Playbook' },
-      { id: 'wrist_playcall', label: 'Watch 4 Play-Call' },
     ],
     family: [
+      { id: 'multi_kid', label: 'My Athletes Switcher' },
+      { id: 'road_trip', label: 'Road-Trip & Cleats' },
+      { id: 'aed_card', label: '🚨 AED & 911 Card' },
       { id: 'lightning_delay', label: '⚡ Weather Delay' },
       { id: 'potluck_board', label: 'Tailgate Potluck' },
-      { id: 'helmet_decals', label: 'Helmet Decals' },
-      { id: 'season_book', label: 'Season Record Book' },
-      { id: 'stadium_bell', label: '3rd-Down Bell & PA' },
       { id: 'video_bug', label: 'Live Scorebug Cam' },
     ],
     coach: [
+      { id: 'pregame_warmup', label: 'Warmup Countdown' },
+      { id: 'pregame_cert', label: 'Pre-Game Sign-Off' },
+      { id: 'mercy_clock', label: 'Mercy / Running Clock' },
+      { id: 'aed_card', label: '🚨 AED & 911 Card' },
       { id: 'def_blitz', label: 'Def Front & Blitz' },
-      { id: 'qb_stopwatch', label: 'QB Pocket Timer' },
-      { id: 'helmet_decals', label: 'Helmet Decals' },
-      { id: 'ironman', label: 'Ironman 3-Platoon' },
-      { id: 'anim_playbook', label: 'Animated Playbook' },
       { id: 'wrist_playcall', label: 'Watch 4 Play-Call' },
     ],
     referee: [
+      { id: 'pregame_cert', label: 'Pre-Game Sign-Off' },
+      { id: 'runoff_advisor', label: '10s Runoff & 0:00' },
+      { id: 'mercy_clock', label: 'Mercy / Running Clock' },
       { id: 'lightning_delay', label: '⚡ 30m Delay Timer' },
       { id: 'coin_ceremony', label: 'Coin-Toss Log' },
       { id: 'ref_signals', label: 'Referee Signals' },
-      { id: 'chain_clip', label: 'Chain-Gang Clip' },
-      { id: 'ref_sync', label: '2-Watch Ref Sync' },
-      { id: 'weigh_in', label: 'Pre-Game Check-In' },
     ],
   };
 
   const modes = [
-    ['all', 'V7.3 All-Pro'],
+    ['all', 'V8.0 All-Pro'],
     ['family', 'Family Fan'],
     ['coach', 'Head Coach'],
     ['referee', 'Referee'],
@@ -303,7 +303,7 @@ export function renderV6PersonaQuickDock(handlers = {}) {
   host.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;margin:0 0 8px;border-radius:12px;background:rgba(13,21,32,0.88);border:1px solid rgba(255,255,255,0.09);">
       <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-        <span style="font-size:0.68rem;font-weight:900;letter-spacing:0.1em;color:#fcc934;text-transform:uppercase;margin-right:2px;">V7.3 MODE:</span>
+        <span style="font-size:0.68rem;font-weight:900;letter-spacing:0.1em;color:#fcc934;text-transform:uppercase;margin-right:2px;">V8.0 MODE:</span>
         ${modes
           .map(
             ([mKey, mLbl]) => `

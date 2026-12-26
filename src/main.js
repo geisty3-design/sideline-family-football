@@ -208,6 +208,16 @@ import {
   openQbPocketStopwatchModal,
   openTailgatePotluckBoardModal,
 } from './wave17FieldSafetyAndCoaching.js';
+import {
+  evaluateMercyAndRunningClock,
+  openEndOfHalfRunoffAdvisorModal,
+  openMercyAndRunningClockModal,
+  openMultiKidFamilySwitcherModal,
+  openPreGameCertificationModal,
+  openPreGameWarmupCountdownModal,
+  openRoadTripLogisticsModal,
+  openStadiumAedEmergencyCardModal,
+} from './wave18V8MajorSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -687,6 +697,7 @@ let lastSyncedEspnPlayId = '';
 let liveEspnTimer = null;
 
 function isMercyClockActive(lvl) {
+  if (evaluateMercyAndRunningClock(game).effectiveRunningClock) return true;
   const threshold = Number(lvl.mercyDiff || lvl.mercyRuleDiff || 0);
   if (threshold <= 0) return false;
   const diff = Math.abs(game.awayScore - game.homeScore);
@@ -9438,6 +9449,70 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openTailgatePotluckBoardModal(game, openOverachieverModal, { onNotify: notify });
     },
+    mercy_clock: () => {
+      closeToolbox();
+      openMercyAndRunningClockModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    aed_card: () => {
+      closeToolbox();
+      openStadiumAedEmergencyCardModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    runoff_advisor: () => {
+      closeToolbox();
+      openEndOfHalfRunoffAdvisorModal(game, openOverachieverModal, {
+        onApplyTenSecRunoff: () => {
+          if (isSpectatorReadOnly) return;
+          pushUndoSnapshot();
+          game.clockSeconds = Math.max(0, Number(game.clockSeconds || 0) - 10);
+          playToneSequence('whistle');
+          saveLocalState();
+          renderAll();
+          scheduleCloudAutoSync();
+          notify(`Applied -10s clock runoff (${formatClock(game.clockSeconds)} remaining)`);
+        },
+      });
+    },
+    road_trip: () => {
+      closeToolbox();
+      openRoadTripLogisticsModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    multi_kid: () => {
+      closeToolbox();
+      openMultiKidFamilySwitcherModal(game, openOverachieverModal, {
+        onSwitchToAthletePreset: (preset) => {
+          if (isSpectatorReadOnly || !preset) return;
+          pushUndoSnapshot();
+          const lvl = getLevelById(preset.levelId);
+          game.levelId = lvl.id;
+          game.totalPeriods = lvl.periods;
+          game.periodMinutes = lvl.minutesPerPeriod;
+          game.fieldLength = lvl.fieldLength;
+          if (game.plays.length === 0) {
+            game.clockSeconds = lvl.minutesPerPeriod * 60;
+            game.awayTimeouts = lvl.timeoutsPerHalf;
+            game.homeTimeouts = lvl.timeoutsPerHalf;
+          }
+          game.homeName = preset.teamName;
+          game.homeColor = preset.teamColor || game.homeColor;
+          game.title = `${preset.athleteName}'s Game — ${lvl.shortName}`;
+          saveLocalState();
+          renderAll();
+          scheduleCloudAutoSync();
+          $('modal-overachiever')?.classList.add('hidden');
+          notify(`Switched scoreboard to ${preset.athleteName} (${preset.teamName} • ${lvl.shortName})`);
+        },
+      });
+    },
+    pregame_warmup: () => {
+      closeToolbox();
+      openPreGameWarmupCountdownModal(openOverachieverModal, {
+        onPlayHorn: () => playToneSequence('horn'),
+      });
+    },
+    pregame_cert: () => {
+      closeToolbox();
+      openPreGameCertificationModal(game, openOverachieverModal, { onNotify: notify });
+    },
   };
 
   renderV6PersonaQuickDock(handlers);
@@ -9476,6 +9551,14 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-helmet-decals')?.addEventListener('click', handlers.helmet_decals);
   $('btn-toolbox-tiebreaker-cap')?.addEventListener('click', handlers.tiebreaker_cap);
   $('btn-toolbox-potluck-board')?.addEventListener('click', handlers.potluck_board);
+
+  $('btn-toolbox-mercy-clock')?.addEventListener('click', handlers.mercy_clock);
+  $('btn-toolbox-aed-card')?.addEventListener('click', handlers.aed_card);
+  $('btn-toolbox-runoff-advisor')?.addEventListener('click', handlers.runoff_advisor);
+  $('btn-toolbox-road-trip')?.addEventListener('click', handlers.road_trip);
+  $('btn-toolbox-multi-kid')?.addEventListener('click', handlers.multi_kid);
+  $('btn-toolbox-pregame-warmup')?.addEventListener('click', handlers.pregame_warmup);
+  $('btn-toolbox-pregame-cert')?.addEventListener('click', handlers.pregame_cert);
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);

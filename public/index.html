@@ -1057,14 +1057,14 @@
     <div class="modal-card modal-wide">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <h2 id="modal-toolbox-title">Command Center V7.3</h2>
+        <h2 id="modal-toolbox-title">Command Center V8.0</h2>
         <button id="btn-close-toolbox" type="button" class="modal-close" aria-label="Close Command Center">✕</button>
       </div>
 
       <div class="photo-hero-card photo-hero-card--aerial" style="min-height:126px;">
         <div class="photo-hero-inner">
           <div>
-            <span class="photo-hero-kicker">SIDELINE STUDIO V7.3 • LIGHTNING 30M DELAY, QB POCKET TIMER &amp; DEF BLITZ</span>
+            <span class="photo-hero-kicker">SIDELINE STUDIO V8.0 • MERCY RUNNING CLOCK, AED 911 CARD &amp; MULTI-KID</span>
             <h3 class="photo-hero-title">Gameday Operations</h3>
           </div>
           <div class="photo-hero-actions">
@@ -1074,11 +1074,11 @@
         </div>
       </div>
 
-      <!-- V7.3 Instant Command Center Search & Category Filter -->
+      <!-- V8.0 Instant Command Center Search & Category Filter -->
       <div style="display:flex;flex-direction:column;gap:8px;margin:10px 0 4px;">
-        <input id="inp-v5-toolbox-search" type="search" placeholder="Instant find any V7.3 tool (e.g. Lightning Delay, QB Pocket Timer, Coin Toss, Defensive Blitz, Helmet Decals, Tiebreaker, Potluck)..." style="width:100%;padding:9px 12px;border-radius:10px;background:#09111a;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
+        <input id="inp-v5-toolbox-search" type="search" placeholder="Instant find any V8.0 tool (e.g. Mercy Clock, AED 911 Card, 10s Runoff, Road-Trip Cleats, Multi-Kid Switcher, Warmup, Pre-Game Cert)..." style="width:100%;padding:9px 12px;border-radius:10px;background:#09111a;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="primary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="all">All V7.3 Tools</button>
+          <button type="button" class="primary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="all">All V8.0 Tools</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="broadcast">Broadcast &amp; Live Crew</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="analytics">Analytics &amp; Playbook</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="league">Coaching, Rules &amp; Season</button>
@@ -1628,6 +1628,55 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 11h16a1 1 0 0 1 1 1v2a7 7 0 0 1-7 7h-4a7 7 0 0 1-7-7v-2a1 1 0 0 1 1-1z"/><path d="M8 7V4M12 7V3M16 7V4"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Tailgate Potluck</span><span class="pro-tile-meta">Snacks &amp; Allergy PNG</span></span>
+          </button>
+
+          <button id="btn-toolbox-mercy-clock" type="button" class="pro-command-tile pro-command-tile--accent">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 16 14"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Mercy &amp; Running Clock</span><span class="pro-tile-meta">By Organization Auto</span></span>
+          </button>
+
+          <button id="btn-toolbox-aed-card" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-4.5-9-9a5.5 5.5 0 0 1 9-6 5.5 5.5 0 0 1 9 6c-2 4.5-9 9-9 9z"/><path d="M12 9v5M9.5 11.5h5"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">AED &amp; 911 Gate Card</span><span class="pro-tile-meta">2-Sec Dispatcher Read</span></span>
+          </button>
+
+          <button id="btn-toolbox-runoff-advisor" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l-2.5 2M9 2h6"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">10s Runoff &amp; 0:00</span><span class="pro-tile-meta">Untimed Down Referee</span></span>
+          </button>
+
+          <button id="btn-toolbox-road-trip" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Road-Trip &amp; Cleats</span><span class="pro-tile-meta">Jersey, Turf &amp; SMS</span></span>
+          </button>
+
+          <button id="btn-toolbox-multi-kid" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="7" r="3.5"/><circle cx="17" cy="8" r="2.8"/><path d="M3 20a6 6 0 0 1 12 0M15 20a4.5 4.5 0 0 1 6 0"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">My Athletes Switcher</span><span class="pro-tile-meta">Multi-Kid 1-Tap Swap</span></span>
+          </button>
+
+          <button id="btn-toolbox-pregame-warmup" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 20 9 4 6 12 2 12"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Warmup Countdown</span><span class="pro-tile-meta">5-Block Turf Script</span></span>
+          </button>
+
+          <button id="btn-toolbox-pregame-cert" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Pre-Game Sign-Off</span><span class="pro-tile-meta">Equip, MPR &amp; Captains</span></span>
           </button>
 
           <button id="btn-autopilot-toggle" type="button" class="pro-command-tile" aria-pressed="true">
