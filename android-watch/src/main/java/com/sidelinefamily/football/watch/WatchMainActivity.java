@@ -91,6 +91,7 @@ public final class WatchMainActivity extends Activity {
 
     private String highlightedSide = "away";
     private int activePage = PAGE_SCOREBUG;
+    private String watchToolsCategory = "ref";
 
     private boolean gameClockRunning = false;
     private boolean playClockRunning = false;
@@ -1324,272 +1325,310 @@ public final class WatchMainActivity extends Activity {
                     }
                 }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         col.addView(qtrRow);
-        col.addView(spaceV(5));
+        col.addView(spaceV(6));
 
-        col.addView(makeWatchPill(
-                "Flag / Penalty Yardage Lookup",
-                GOLD_BG,
-                GOLD_FG,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchPenaltyCheatSheetDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+        // 4-Category Wrist Studio Filter Row (Ref • Safety • Coach • Watch)
+        TextView catHeader = makeWatchText("WRIST TOOLS BY ROLE", 9.5f, 0xFF9FB0C2, true);
+        catHeader.setGravity(Gravity.CENTER);
+        col.addView(catHeader);
+        col.addView(spaceV(4));
 
-        col.addView(makeWatchPill(
-                "4th-Down Coach Call (Go / FG / Punt)",
-                0xCC132B21,
-                0xFF50E39A,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchFourthDownCoachDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+        final String[][] catDefs = new String[][] {
+            {"ref", "Ref"},
+            {"safety", "Safety"},
+            {"coach", "Coach"},
+            {"watch", "Watch"}
+        };
+        LinearLayout catRow = new LinearLayout(this);
+        catRow.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < catDefs.length; i++) {
+            final String catId = catDefs[i][0];
+            final String catLabel = catDefs[i][1];
+            boolean active = catId.equals(watchToolsCategory);
+            if (i > 0) {
+                catRow.addView(spaceH(3));
+            }
+            TextView tabPill = makeWatchPill(
+                    catLabel,
+                    active ? GOLD_BG : 0xCC16202B,
+                    active ? GOLD_FG : 0xFFD4DEE8,
+                    10f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            watchToolsCategory = catId;
+                            renderCurrentFace();
+                        }
+                    });
+            catRow.addView(tabPill, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        col.addView(catRow);
+        col.addView(spaceV(6));
 
-        col.addView(makeWatchPill(
-                "Kneel-Down & 2-Min Clock Math",
-                0xCC182536,
-                0xFF38BDF8,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchKneelAndTwoMinDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+        if ("ref".equals(watchToolsCategory)) {
+            col.addView(makeWatchPill(
+                    "Giant 1•2•3•4 Down-Box Mode",
+                    0xCC122D22,
+                    0xFF50E39A,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchGiantDownBoxDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "Chain-Gang Clip & Stake Helper",
-                0xCC132B21,
-                0xFF50E39A,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchChainGangClipDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "Crown Penalty Spot & Half-Dist",
+                    0xCC262010,
+                    GOLD_BG,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchCrownPenaltySpotCalcDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "Silent Huddle Play-Caller",
-                GOLD_BG,
-                GOLD_FG,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchSilentPlayCallerDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "Flag / Penalty Yardage Lookup",
+                    GOLD_BG,
+                    GOLD_FG,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchPenaltyCheatSheetDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "⚡ 30-Min Lightning Delay",
-                0xCC3B161E,
-                0xFFFF5C6C,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchLightningDelayDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "60s / 30s Timeout Huddle Clock",
+                    0xCC162536,
+                    0xFF38BDF8,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchTimeoutHuddleDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "QB Pocket Stopwatch (0.01s)",
-                0xCC142536,
-                0xFF38BDF8,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchQbPocketStopwatchDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "Mercy Clock & -10s Runoff",
+                    0xCC241F10,
+                    GOLD_BG,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchMercyAndRunoffDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "Mercy Clock & -10s Runoff",
-                0xCC241F10,
-                GOLD_BG,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchMercyAndRunoffDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "Chain-Gang Clip & Stake Helper",
+                    0xCC132B21,
+                    0xFF50E39A,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchChainGangClipDialog();
+                        }
+                    }));
+        } else if ("safety".equals(watchToolsCategory)) {
+            col.addView(makeWatchPill(
+                    "AED & 911 Gate Emergency",
+                    0xCC3B141C,
+                    0xFFFF5C6C,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchEmergencyAedCardDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "AED & 911 Gate Emergency",
-                0xCC3B141C,
-                0xFFFF5C6C,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchEmergencyAedCardDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "⚡ 30-Min Lightning Delay",
+                    0xCC3B161E,
+                    0xFFFF5C6C,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchLightningDelayDialog();
+                        }
+                    }));
+        } else if ("coach".equals(watchToolsCategory)) {
+            col.addView(makeWatchPill(
+                    "Silent Huddle Play-Caller",
+                    GOLD_BG,
+                    GOLD_FG,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchSilentPlayCallerDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "Giant 1•2•3•4 Down-Box Mode",
-                0xCC122D22,
-                0xFF50E39A,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchGiantDownBoxDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "Wrist Sub Rotation Auto-Buzzer",
+                    0xCC152B23,
+                    0xFF50E39A,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchSubRotationAutoBuzzerDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "Crown Penalty Spot & Half-Dist",
-                0xCC262010,
-                GOLD_BG,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchCrownPenaltySpotCalcDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "Glove-Tap Rush / Pass Counter",
+                    0xCC152736,
+                    0xFF38BDF8,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchGloveRushPassDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "60s / 30s Timeout Huddle Clock",
-                0xCC162536,
-                0xFF38BDF8,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchTimeoutHuddleDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "4th-Down Coach Call (Go / FG / Punt)",
+                    0xCC132B21,
+                    0xFF50E39A,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchFourthDownCoachDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "Wrist Sub Rotation Auto-Buzzer",
-                0xCC152B23,
-                0xFF50E39A,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchSubRotationAutoBuzzerDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "Kneel-Down & 2-Min Clock Math",
+                    0xCC182536,
+                    0xFF38BDF8,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchKneelAndTwoMinDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "Glove-Tap Rush / Pass Counter",
-                0xCC152736,
-                0xFF38BDF8,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchGloveRushPassDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "QB Pocket Stopwatch (0.01s)",
+                    0xCC142536,
+                    0xFF38BDF8,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchQbPocketStopwatchDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "★ Team Score & Red-Zone Buzz",
-                0xCC262010,
-                GOLD_BG,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchFavoriteTeamHapticsDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "Practice Roll-Call & RTP Holds",
+                    0xCC162B24,
+                    0xFF50E39A,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchTeamOpsAndMedicalDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "⚡ 4-Qtr Marathon Battery Saver",
-                0xCC11281E,
-                0xFF50E39A,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchMarathonBatterySaverDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "Position Unit Logger (OL/DL/K)",
+                    0xCC152736,
+                    0xFF38BDF8,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchPositionUnitQuickLogDialog();
+                        }
+                    }));
+        } else {
+            col.addView(makeWatchPill(
+                    "Gameday Quick-Tile Card",
+                    0xCC1B281E,
+                    0xFF50E39A,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchGamedayQuickTileDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "Practice Roll-Call & RTP Holds",
-                0xCC162B24,
-                0xFF50E39A,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchTeamOpsAndMedicalDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
+            col.addView(makeWatchPill(
+                    "★ Team Score & Red-Zone Buzz",
+                    0xCC262010,
+                    GOLD_BG,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchFavoriteTeamHapticsDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
 
-        col.addView(makeWatchPill(
-                "Position Unit Logger (OL/DL/K)",
-                0xCC152736,
-                0xFF38BDF8,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchPositionUnitQuickLogDialog();
-                    }
-                }));
-        col.addView(spaceV(5));
-
-        col.addView(makeWatchPill(
-                "V8.3 Gameday Quick-Tile Card",
-                0xCC1B281E,
-                0xFF50E39A,
-                10.5f,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        haptics.buttonClick();
-                        showWatchGamedayQuickTileDialog();
-                    }
-                }));
+            col.addView(makeWatchPill(
+                    "⚡ 4-Qtr Marathon Battery Saver",
+                    0xCC11281E,
+                    0xFF50E39A,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchMarathonBatterySaverDialog();
+                        }
+                    }));
+        }
 
         return wrapInCircularScroll(col);
     }
@@ -1691,7 +1730,7 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
-                "V7 Gameday Quick-Tile Card",
+                "Gameday Quick-Tile Card",
                 0xCC182636,
                 0xFF38BDF8,
                 10.5f,

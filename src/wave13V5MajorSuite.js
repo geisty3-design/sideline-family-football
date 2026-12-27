@@ -67,7 +67,8 @@ export function initV5CommandCenterFilter() {
     const sections = modal.querySelectorAll('.pro-command-section');
     sections.forEach((sec, idx) => {
       const secCat =
-        idx === 0 ? 'broadcast' : idx === 1 ? 'analytics' : 'league';
+        sec.getAttribute('data-hub-cat') ||
+        (idx === 0 ? 'officiating' : idx === 1 ? 'safety' : 'leagues');
       const catMatch = activeCat === 'all' || activeCat === secCat;
       let visibleTiles = 0;
       sec.querySelectorAll('.pro-command-tile').forEach((tile) => {
@@ -77,6 +78,13 @@ export function initV5CommandCenterFilter() {
         if (show) visibleTiles += 1;
       });
       sec.style.display = visibleTiles > 0 ? '' : 'none';
+      if (sec.tagName === 'DETAILS' && visibleTiles > 0) {
+        if (q || activeCat !== 'all') {
+          sec.open = true;
+        } else {
+          sec.open = secCat === 'officiating' || secCat === 'safety';
+        }
+      }
     });
   };
 

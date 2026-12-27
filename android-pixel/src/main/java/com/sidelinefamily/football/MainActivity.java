@@ -1595,12 +1595,41 @@ public class MainActivity extends Activity {
         return row;
     }
 
+    private static final class StudioTileSpec {
+        final String hubKey;
+        final int iconId;
+        final String title;
+        final String subtitle;
+        final int bg;
+        final int fg;
+        final View.OnClickListener onClick;
+
+        StudioTileSpec(
+                String hubKey,
+                int iconId,
+                String title,
+                String subtitle,
+                int bg,
+                int fg,
+                View.OnClickListener onClick) {
+            this.hubKey = hubKey;
+            this.iconId = iconId;
+            this.title = title;
+            this.subtitle = subtitle;
+            this.bg = bg;
+            this.fg = fg;
+            this.onClick = onClick;
+        }
+    }
+
+    private String activeStudioHubFilter = "all";
+    private final Map<String, Boolean> studioHubExpanded = new HashMap<>();
+
     private void showSidelineToolboxSheet() {
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         final Dialog dlg = createAndroid18BottomSheet(body);
 
-        // Photographic Editorial Hero Banner (Aerial Stadium + Jumbotron Launch)
         LinearLayout heroStrip = new LinearLayout(this);
         heroStrip.setOrientation(LinearLayout.HORIZONTAL);
         heroStrip.setGravity(Gravity.CENTER_VERTICAL);
@@ -1625,7 +1654,7 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 dlg.dismiss();
-                Wave8ProEcosystemSuite.showAnimatedPlaybookSheet(MainActivity.this, theme);
+                Wave15V7MajorSuite.showAnimatedPlaybookSheet(MainActivity.this, theme, game);
             }
         }));
         heroStrip.addView(spaceH(6));
@@ -1640,1146 +1669,61 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_stadium_aerial,
                 theme.primary,
-                "SIDELINE STUDIO V8.3  •  WATCH 4 GIANT DOWN-BOX, CROWN PENALTY SPOTTER & MARATHON OLED",
-                "COMMAND CENTER V8.3",
+                "ORGANIZED BY DEPARTMENT  •  GAMEPLAY, SAFETY, COACHING, STATS, PARENTS, MEDIA & LEAGUES",
+                "SIDELINE STUDIO",
                 heroStrip));
-        body.addView(spaceV(14));
+        body.addView(spaceV(10));
 
-        // Section V8.3: Wave 21 Priority #4 Pixel Watch 4 Standalone Sideline Superpowers
-        body.addView(makeSectionMicroKicker("V8.3 PIXEL WATCH 4 SIDELINE SUPERPOWERS"));
-        body.addView(spaceV(6));
-        LinearLayout secV83 = makeGlassCard(theme.glassTileBg);
+        // Live Instant Search Box
+        final EditText etSearch = new EditText(this);
+        etSearch.setHint("Search any tool (Down-Box, AED, Playbook, O-Line, Carpool, BAYFL, Watch 4)...");
+        etSearch.setHintTextColor(0x88CBD5E1);
+        etSearch.setTextColor(Color.WHITE);
+        etSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        etSearch.setSingleLine(true);
+        etSearch.setInputType(InputType.TYPE_CLASS_TEXT);
+        etSearch.setPadding(dp(13), dp(10), dp(13), dp(10));
+        etSearch.setBackground(UiTheme.roundedShape(this, 0xFF0B131E, 14f, 0x33FFFFFF, 1f));
+        body.addView(etSearch);
+        body.addView(spaceV(8));
 
-        final Runnable persistAndRenderState =
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        soundEngine.triggerTick();
-                        dbHelper.saveActiveDraft(game);
-                        renderAllChromeAndContent();
-                    }
-                };
+        // 7 Clean Department Hubs
+        final String[][] hubDefs = {
+            {"all", "All 7 Hubs", ""},
+            {"officiating", "1. Game & Referee", "Down-box, chains, penalty spotter, clocks & rulings"},
+            {"safety", "2. Safety & Medical", "AED/911 gate card, 30m lightning timer, medical holds & weather"},
+            {"coaching", "3. Coach & Playbook", "Routes, wristbands, defensive fronts, sub buzzer, MPR & 4th-down AI"},
+            {"positions", "4. Positions & Film", "O-Line, Kickers, DBs, D-Line, spray charts, Film Room & CSV/SMS"},
+            {"teamops", "5. Team & Parents", "My Athletes, practice roll call, Friday bulletin, carpool, budget & gear"},
+            {"broadcast", "6. Media & Watch 4", "PA speaker, Watch 4 sync, QR cast, video scorebug, foil cards & OLED saver"},
+            {"leagues", "7. Leagues & Pro Live", "BAYFL bylaws, standings, brackets, 800+ NFL/NCAA rosters & live scores"}
+        };
 
-        addVectorCommandPair(
-                secV83,
-                ProStudioUi.ICON_JUMBOTRON,
-                "Giant 1•2•3•4 Down-Box",
-                "Sunlight full-screen box",
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave21Watch4SuperpowersSuite.showGiantDownBoxModeSheet(
-                                MainActivity.this, theme, game, persistAndRenderState);
-                    }
-                },
-                ProStudioUi.ICON_STOPWATCH,
-                "Sub Rotation Auto-Buzzer",
-                "Auto-loop Platoon A/B/C",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave21Watch4SuperpowersSuite.showWristSubRotationBuzzerSheet(
-                                MainActivity.this, theme, soundEngine);
-                    }
-                });
-        secV83.addView(spaceV(9));
+        if (studioHubExpanded.isEmpty()) {
+            studioHubExpanded.put("officiating", Boolean.TRUE);
+            studioHubExpanded.put("safety", Boolean.TRUE);
+        }
 
-        addVectorCommandPair(
-                secV83,
-                ProStudioUi.ICON_FLAG,
-                "Penalty Spot Calculator",
-                "Crown + Half-Distance",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave21Watch4SuperpowersSuite.showCrownPenaltySpotCalculatorSheet(
-                                MainActivity.this, theme, game, persistAndRenderState);
-                    }
-                },
-                ProStudioUi.ICON_CLOCK,
-                "60s/30s Timeout Clock",
-                "0:15 first-whistle buzz",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave21Watch4SuperpowersSuite.showTimeoutHuddleCountdownSheet(
-                                MainActivity.this,
-                                theme,
-                                game,
-                                soundEngine,
-                                persistAndRenderState);
-                    }
-                });
-        secV83.addView(spaceV(9));
+        HorizontalScrollView filterScroll = new HorizontalScrollView(this);
+        filterScroll.setHorizontalScrollBarEnabled(false);
+        final LinearLayout filterRow = new LinearLayout(this);
+        filterRow.setOrientation(LinearLayout.HORIZONTAL);
+        filterScroll.addView(filterRow);
+        body.addView(filterScroll);
+        body.addView(spaceV(10));
 
-        addVectorCommandPair(
-                secV83,
-                ProStudioUi.ICON_LIVE_SIGNAL,
-                "★ Team Red-Zone Haptics",
-                "Live score & RZ buzz",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave21Watch4SuperpowersSuite.showFavoriteTeamHapticsSheet(
-                                MainActivity.this, theme, soundEngine);
-                    }
-                },
-                ProStudioUi.ICON_FOOTBALL,
-                "Glove Rush / Pass",
-                "Run/Pass % by down",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave21Watch4SuperpowersSuite.showGloveTapRushPassCounterSheet(
-                                MainActivity.this, theme, game, soundEngine);
-                    }
-                });
-        secV83.addView(spaceV(9));
+        final LinearLayout hubsHost = new LinearLayout(this);
+        hubsHost.setOrientation(LinearLayout.VERTICAL);
+        body.addView(hubsHost);
 
-        addVectorCommandPair(
-                secV83,
-                ProStudioUi.ICON_AOD,
-                "Marathon Turf OLED",
-                "4-game battery saver",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave21Watch4SuperpowersSuite.showMarathonTurfBatterySaverSheet(
-                                MainActivity.this,
-                                theme,
-                                new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        renderAllChromeAndContent();
-                                    }
-                                });
-                    }
-                },
-                ProStudioUi.ICON_WATCH,
-                "PA & Watch 4 Sync",
-                "6-digit PIN wrist pair",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showPaAnnouncerAndWatchSheet();
-                    }
-                });
-        body.addView(secV83);
-        body.addView(spaceV(14));
-
-        // Section V8.2: Wave 20 Priority #3 Weekly Team Operations, Practice Attendance & Parent Comms
-        body.addView(makeSectionMicroKicker("V8.2 WEEKLY TEAM OPS & PARENT COMMS"));
-        body.addView(spaceV(6));
-        LinearLayout secV82 = makeGlassCard(theme.glassTileBg);
-
-        addVectorCommandPair(
-                secV82,
-                ProStudioUi.ICON_CHECK,
-                "Practice Roll Call",
-                "Attendance, MPR & CSV",
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave20TeamOpsAndParentCommsSuite.showPracticeAttendanceSheet(
-                                MainActivity.this, theme, game, dbHelper);
-                    }
-                },
-                ProStudioUi.ICON_SHIELD,
-                "Medical RTP Holds",
-                "5-Stage clearance guard",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave20TeamOpsAndParentCommsSuite.showReturnToPlayMedicalSheet(
-                                MainActivity.this, theme, dbHelper);
-                    }
-                });
-        secV82.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV82,
-                ProStudioUi.ICON_PLAYERS,
-                "Parent Carpool",
-                "Drivers & open belt seats",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave20TeamOpsAndParentCommsSuite.showParentCarpoolSheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_VAULT,
-                "Jersey & Repair Log",
-                "Wash, pinnie & snaps",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave20TeamOpsAndParentCommsSuite.showJerseyAndEquipmentWashSheet(
-                                MainActivity.this, theme, dbHelper);
-                    }
-                });
-        secV82.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV82,
-                ProStudioUi.ICON_SHARE,
-                "Friday Parent Bulletin",
-                "SMS text + 1080x1350 PNG",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave20TeamOpsAndParentCommsSuite.showFridayParentBulletinSheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_CARD,
-                "Booster Budget Ledger",
-                "$0.00 treasury & CSV",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave20TeamOpsAndParentCommsSuite.showBoosterBudgetLedgerSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        body.addView(secV82);
-        body.addView(spaceV(14));
-
-        // Section V8.1: Wave 19 Priority #2 Every-Position Recognition
-        body.addView(makeSectionMicroKicker("V8.1 EVERY-POSITION RECOGNITION"));
-        body.addView(spaceV(6));
-        LinearLayout secV81 = makeGlassCard(theme.glassTileBg);
-
-        addVectorCommandPair(
-                secV81,
-                ProStudioUi.ICON_SHIELD,
-                "O-Line Trench Ledger",
-                "LT-TE grades & pancakes",
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave19PositionRecognitionSuite.showOLineTrenchWarfareSheet(
-                                MainActivity.this, theme, game, dbHelper);
-                    }
-                },
-                ProStudioUi.ICON_FOOTBALL,
-                "Kicker FG Hash Map",
-                "L/M/R uprights + green line",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave19PositionRecognitionSuite.showKickerHashRangeMapSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secV81.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV81,
-                ProStudioUi.ICON_RADAR,
-                "DB No-Fly Zone Matrix",
-                "Targets, PBUs, INTs & %",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave19PositionRecognitionSuite.showDbNoFlyZoneSheet(
-                                MainActivity.this, theme);
-                    }
-                },
-                ProStudioUi.ICON_BOLT,
-                "D-Line Pressure & TFL",
-                "Hurries, sacks & contain",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave19PositionRecognitionSuite.showDLinePressureTrackerSheet(
-                                MainActivity.this, theme);
-                    }
-                });
-        secV81.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV81,
-                ProStudioUi.ICON_FORMATION,
-                "Return & Kickoff Lanes",
-                "L/M/R coverage stops",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave19PositionRecognitionSuite.showSpecialTeamsLaneChartSheet(
-                                MainActivity.this, theme);
-                    }
-                },
-                ProStudioUi.ICON_PLAYERS,
-                "Zero-Drop Hands & YAC",
-                "Hands %, contested & YAC",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave19PositionRecognitionSuite.showReceiverHandsAndYacSheet(
-                                MainActivity.this, theme, dbHelper);
-                    }
-                });
-        secV81.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV81,
-                ProStudioUi.ICON_TROPHY,
-                "Position-Group MVP",
-                "1080x1350 unit PNG pack",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave19PositionRecognitionSuite.showPositionGroupMvpStudioSheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_PLAYERS,
-                "Players & Rosters",
-                "Family, NFL & D1-D3",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        activeTab = "roster";
-                        renderAllChromeAndContent();
-                    }
-                });
-        body.addView(secV81);
-        body.addView(spaceV(14));
-
-        // Section V8.0: Wave 18 Priority #1 Live Rule Automation & Emergency Readiness
-        body.addView(makeSectionMicroKicker("V8.0 LIVE RULE AUTOMATION & EMERGENCY"));
-        body.addView(spaceV(6));
-        LinearLayout secV80 = makeGlassCard(theme.glassTileBg);
-
-        addVectorCommandPair(
-                secV80,
-                ProStudioUi.ICON_CLOCK,
-                "Mercy & Running Clock",
-                "By Organization auto",
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave18V8MajorSuite.showMercyAndRunningClockSheet(
-                                MainActivity.this,
-                                theme,
-                                game,
-                                new Wave18V8MajorSuite.MercyToggleCallback() {
-                                    @Override
-                                    public void onMercyRunningClockChanged() {
-                                        renderAllChromeAndContent();
-                                    }
-                                });
-                    }
-                },
-                ProStudioUi.ICON_SHIELD,
-                "AED & 911 Gate Card",
-                "2-sec dispatcher read",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave18V8MajorSuite.showStadiumAedEmergencyCardSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secV80.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV80,
-                ProStudioUi.ICON_STOPWATCH,
-                "10s Runoff & 0:00",
-                "Untimed down referee",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave18V8MajorSuite.showEndOfHalfRunoffAdvisorSheet(
-                                MainActivity.this,
-                                theme,
-                                game,
-                                new Wave18V8MajorSuite.ClockRunoffCallback() {
-                                    @Override
-                                    public void onApplyTenSecondRunoff() {
-                                        pushUndo();
-                                        game.clockSeconds = Math.max(0, game.clockSeconds - 10);
-                                        soundEngine.playEvent("whistle");
-                                        dbHelper.saveActiveDraft(game);
-                                        renderAllChromeAndContent();
-                                    }
-                                });
-                    }
-                },
-                ProStudioUi.ICON_CARD,
-                "Road-Trip & Cleats",
-                "Jersey, turf & SMS",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave18V8MajorSuite.showRoadTripLogisticsSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secV80.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV80,
-                ProStudioUi.ICON_PLAYERS,
-                "My Athletes Switcher",
-                "Multi-kid 1-tap swap",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave18V8MajorSuite.showMultiKidFamilySwitcherSheet(
-                                MainActivity.this,
-                                theme,
-                                game,
-                                new Wave18V8MajorSuite.MultiKidSwitchCallback() {
-                                    @Override
-                                    public void onSwitchToAthletePreset(
-                                            String athleteName,
-                                            String jersey,
-                                            String teamName,
-                                            String levelId,
-                                            String teamColorHex) {
-                                        pushUndo();
-                                        FootballRulesEngine.LevelSpec nextLvl =
-                                                FootballRulesEngine.getLevelById(levelId);
-                                        game.levelId = nextLvl.id;
-                                        game.totalPeriods = nextLvl.totalPeriods;
-                                        game.periodMinutes = nextLvl.periodMinutes;
-                                        game.fieldLength = nextLvl.fieldLength;
-                                        if (game.plays.isEmpty()) {
-                                            game.clockSeconds = nextLvl.periodMinutes * 60;
-                                            game.awayTimeouts = nextLvl.timeoutsPerHalf;
-                                            game.homeTimeouts = nextLvl.timeoutsPerHalf;
-                                        }
-                                        game.homeName = teamName;
-                                        game.homeColorHex = teamColorHex;
-                                        game.title =
-                                                athleteName + "'s Game — " + nextLvl.shortName;
-                                        soundEngine.triggerTick();
-                                        dbHelper.saveActiveDraft(game);
-                                        renderAllChromeAndContent();
-                                    }
-                                });
-                    }
-                },
-                ProStudioUi.ICON_BOLT,
-                "Warmup Countdown",
-                "5-block turf script",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave18V8MajorSuite.showPreGameWarmupCountdownSheet(
-                                MainActivity.this, theme, soundEngine);
-                    }
-                });
-        secV80.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV80,
-                ProStudioUi.ICON_CHECK,
-                "Pre-Game Sign-Off",
-                "Equip, MPR & captains",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave18V8MajorSuite.showPreGameCertificationSheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_RULES,
-                "Rulebook Atlas",
-                "6 Org sections • 19 rules",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        activeTab = "rules";
-                        renderAllChromeAndContent();
-                    }
-                });
-        body.addView(secV80);
-        body.addView(spaceV(14));
-
-        // Section V7.3: Wave 17 Lightning 30m Delay, QB Stopwatch, Coin Toss, Def Blitz, Decals, Tiebreaker & Potluck
-        body.addView(makeSectionMicroKicker("V7.3 WEATHER DELAY, QB TIMER & DEF BLITZ"));
-        body.addView(spaceV(6));
-        LinearLayout secV73 = makeGlassCard(theme.glassTileBg);
-
-        addVectorCommandPair(
-                secV73,
-                ProStudioUi.ICON_BOLT,
-                "Lightning 30m Timer",
-                "Mandatory delay & SMS",
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave17FieldSafetyAndCoachingSuite.showLightningDelayTimerSheet(
-                                MainActivity.this,
-                                theme,
-                                game,
-                                new Wave17FieldSafetyAndCoachingSuite.WeatherDelayCallback() {
-                                    @Override
-                                    public void onPauseGameClockForWeather() {
-                                        gameClockRunning = false;
-                                        soundEngine.playEvent("horn");
-                                        renderAllChromeAndContent();
-                                    }
-                                });
-                    }
-                },
-                ProStudioUi.ICON_STOPWATCH,
-                "QB Pocket Timer",
-                "Snap-to-throw & 7s flag",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave17FieldSafetyAndCoachingSuite.showQbPocketStopwatchSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secV73.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV73,
-                ProStudioUi.ICON_CLOCK,
-                "Coin-Toss Ceremony",
-                "Deferral & 2H ball lock",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave17FieldSafetyAndCoachingSuite.showCoinTossCeremonySheet(
-                                MainActivity.this,
-                                theme,
-                                game,
-                                new Wave17FieldSafetyAndCoachingSuite.CoinTossApplyCallback() {
-                                    @Override
-                                    public void onApplyCoinToss(
-                                            String winnerSide,
-                                            boolean deferred,
-                                            String openingReceiver,
-                                            String defendGoal) {
-                                        pushUndo();
-                                        game.coinTossWinner =
-                                                "home".equals(winnerSide) ? "home" : "away";
-                                        game.coinTossDeferred = deferred;
-                                        game.openingReceiver =
-                                                "home".equals(openingReceiver) ? "home" : "away";
-                                        if (game.period == 1 && game.plays.isEmpty()) {
-                                            game.possession = game.openingReceiver;
-                                        }
-                                        soundEngine.playEvent("whistle");
-                                        dbHelper.saveActiveDraft(game);
-                                        renderAllChromeAndContent();
-                                    }
-                                });
-                    }
-                },
-                ProStudioUi.ICON_SHIELD,
-                "Def Front & Blitz",
-                "4-3 / 3-4 / Nickel / Flag",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave17FieldSafetyAndCoachingSuite.showDefensiveBlitzDesignerSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secV73.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV73,
-                ProStudioUi.ICON_TROPHY,
-                "Helmet Pride Decals",
-                "Coach sticker board PNG",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave17FieldSafetyAndCoachingSuite.showHelmetStickerTrackerSheet(
-                                MainActivity.this, theme, dbHelper);
-                    }
-                },
-                ProStudioUi.ICON_RADAR,
-                "Tiebreaker & Cap",
-                "By Organization H2H",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave17FieldSafetyAndCoachingSuite.showOrgTiebreakerCalculatorSheet(
-                                MainActivity.this, theme, dbHelper);
-                    }
-                });
-        secV73.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV73,
-                ProStudioUi.ICON_CARD,
-                "Tailgate Potluck",
-                "Snacks & allergy PNG",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave17FieldSafetyAndCoachingSuite.showTailgatePotluckBoardSheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_WATCH,
-                "Watch 4 Pair & OTA",
-                "Wrist sync & self-update",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showPaAnnouncerAndWatchSheet();
-                    }
-                });
-        body.addView(secV73);
-        body.addView(spaceV(14));
-
-        // Section V7.2: Wave 16 Season Record Book, Referee Signals, Ironman & Sideline Ops
-        body.addView(makeSectionMicroKicker("V7.2 SEASON, SIGNALS & SIDELINE OPS"));
-        body.addView(spaceV(6));
-        LinearLayout secV72 = makeGlassCard(theme.glassTileBg);
-
-        addVectorCommandPair(
-                secV72,
-                ProStudioUi.ICON_TROPHY,
-                "Season Record Book",
-                "By Organization W-L-T",
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave16SeasonAndSidelineOpsSuite.showOrgSeasonDashboardSheet(
-                                MainActivity.this, theme, game, dbHelper);
-                    }
-                },
-                ProStudioUi.ICON_FLAG,
-                "Referee Signals",
-                "Visual foul decoder",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave16SeasonAndSidelineOpsSuite.showRefereeHandSignalDecoderSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secV72.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV72,
-                ProStudioUi.ICON_PLAYERS,
-                "Ironman 3-Platoon",
-                "OFF / DEF / ST fatigue",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave16SeasonAndSidelineOpsSuite.showTwoWayIronmanMatrixSheet(
-                                MainActivity.this, theme, game, dbHelper);
-                    }
-                },
-                ProStudioUi.ICON_STOPWATCH,
-                "Chain-Gang Helper",
-                "Stake clip & line-to-gain",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave16SeasonAndSidelineOpsSuite.showChainGangClipHelperSheet(
-                                MainActivity.this,
-                                theme,
-                                game,
-                                new Wave16SeasonAndSidelineOpsSuite.ChainSpotCallback() {
-                                    @Override
-                                    public void onApplyChainSpot(
-                                            int down, int yardsToGo, int ballOn) {
-                                        pushUndo();
-                                        game.down = down;
-                                        game.yardsToGo = yardsToGo;
-                                        game.ballOn = ballOn;
-                                        soundEngine.playEvent("whistle");
-                                        dbHelper.saveActiveDraft(game);
-                                        renderAllChromeAndContent();
-                                    }
-                                });
-                    }
-                });
-        secV72.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV72,
-                ProStudioUi.ICON_RADAR,
-                "Hidden Yardage",
-                "Field pos & TO margin",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave16SeasonAndSidelineOpsSuite.showHiddenYardageAndTurnoverSheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_CARD,
-                "Volunteer Shifts",
-                "Concession & gate PNG",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave16SeasonAndSidelineOpsSuite.showVolunteerConcessionShiftSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secV72.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV72,
-                ProStudioUi.ICON_SPEAKER_ON,
-                "3rd-Down Bell & PA",
-                "Speaker stingers & intros",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave16SeasonAndSidelineOpsSuite.showStadiumBellAndPaSoundboardSheet(
-                                MainActivity.this, theme, game, dbHelper, paAnnouncer);
-                    }
-                },
-                ProStudioUi.ICON_RULES,
-                "BAYFL League Hub",
-                "7 Divisions & 12 Orgs",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showBayflYouthHubSheet();
-                    }
-                });
-        body.addView(secV72);
-        body.addView(spaceV(14));
-
-        // Section V7: V7.0 Major Sideline Suite (All 7 Next-Gen Pillars)
-        body.addView(makeSectionMicroKicker("V7.0 MAJOR SIDELINE SUITE"));
-        body.addView(spaceV(6));
-        LinearLayout secV7 = makeGlassCard(theme.glassTileBg);
-
-        addVectorCommandPair(
-                secV7,
-                ProStudioUi.ICON_FORMATION,
-                "Animated Playbook",
-                "Route motion & PNG",
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave15V7MajorSuite.showAnimatedPlaybookSheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_WATCH,
-                "Watch 4 Play-Call",
-                "Silent wristband beam",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave15V7MajorSuite.showSilentWristPlayCallerSheet(
-                                MainActivity.this, theme, game, "", "", "");
-                    }
-                });
-        secV7.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV7,
-                ProStudioUi.ICON_CHECK,
-                "Weigh-In Inspector",
-                "Striper & jersey check",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave15V7MajorSuite.showPreGameWeighInInspectorSheet(
-                                MainActivity.this, theme, game, dbHelper);
-                    }
-                },
-                ProStudioUi.ICON_RADAR,
-                "Drive & Passer Rtg",
-                "NFL 158.3 & Red-Zone",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave15V7MajorSuite.showDriveLedgerAndPasserRatingSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secV7.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV7,
-                ProStudioUi.ICON_TROPHY,
-                "Live Standings Hub",
-                "NFL seeds & NCAA conf",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave15V7MajorSuite.showLiveStandingsCenterSheet(
-                                MainActivity.this, theme);
-                    }
-                },
-                ProStudioUi.ICON_MIC,
-                "Glove Voice Mic",
-                "Hands-free scorekeeper",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave15V7MajorSuite.showWinterGloveVoiceScorekeeperSheet(
-                                MainActivity.this, theme, game, buildV7VoiceGloveCallbacks());
-                    }
-                });
-        secV7.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV7,
-                ProStudioUi.ICON_SHIELD,
-                "Helmet & Gear Vault",
-                "NOCSAE & return CSV",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave15V7MajorSuite.showEquipmentInventoryVaultSheet(
-                                MainActivity.this, theme, dbHelper);
-                    }
-                },
-                ProStudioUi.ICON_BOLT,
-                "Signal Flash",
-                "Full-screen flash cards",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave14V6MajorSuite.showSignalFlashEncoderSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        body.addView(secV7);
-        body.addView(spaceV(14));
-
-        // Section V6: V6.0 Next-Gen Sideline Suite (All 10 Major Tools)
-        body.addView(makeSectionMicroKicker("V6.0 NEXT-GEN SIDELINE SUITE"));
-        body.addView(spaceV(6));
-        LinearLayout secV6 = makeGlassCard(theme.glassTileBg);
-
-        addVectorCommandPair(
-                secV6,
-                ProStudioUi.ICON_VAULT,
-                "Career Vault",
-                "Multi-season PRs & QR",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave14V6MajorSuite.showAthleteCareerVaultSheet(
-                                MainActivity.this, theme, game, dbHelper);
-                    }
-                },
-                ProStudioUi.ICON_CAM,
-                "Video Scorebug",
-                "Live MP4 & 720p bug",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave14V6MajorSuite.showLiveScorebugBroadcastStudioSheet(
-                                MainActivity.this, theme, game, buildV6PersonaCallbacks());
-                    }
-                });
-        secV6.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV6,
-                ProStudioUi.ICON_WATCH,
-                "Ref Crew Sync",
-                "Dual-wrist Watch 4 PIN",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave14V6MajorSuite.showRefereeCrewSyncSheet(
-                                MainActivity.this,
-                                theme,
-                                game,
-                                soundEngine,
-                                buildV6PersonaCallbacks());
-                    }
-                },
-                ProStudioUi.ICON_TROPHY,
-                "League Portal",
-                "Verified club standings",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave14V6MajorSuite.showLeagueCommissionerPortalSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secV6.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV6,
-                ProStudioUi.ICON_FORMATION,
-                "Halftime Brief",
-                "1st-half self-scout & MPR",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave14V6MajorSuite.showHalftimeAdjustmentSheet(
-                                MainActivity.this, theme, game, dbHelper);
-                    }
-                },
-                ProStudioUi.ICON_BOLT,
-                "Signal Flash",
-                "Wristband codes & boards",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave14V6MajorSuite.showSignalFlashEncoderSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secV6.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secV6,
-                ProStudioUi.ICON_PLAYERS,
-                "Tale of the Tape",
-                "Roster & ESPN vs lab",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave14V6MajorSuite.showTaleOfTheTapeSheet(
-                                MainActivity.this, theme, game, dbHelper);
-                    }
-                },
-                ProStudioUi.ICON_SHIELD,
-                "CDC & Heat",
-                "Concussion & NOAA index",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave14V6MajorSuite.showConcussionAndHeatSheet(MainActivity.this, theme);
-                    }
-                });
-        secV6.addView(spaceV(9));
-
-        int dzQueued = Wave14V6MajorSuite.getDeadZoneQueueCount(this);
-        addVectorCommandPair(
-                secV6,
-                ProStudioUi.ICON_CARD,
-                "Ride-Home Slip",
-                "Athlete & O-Line PNG",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave14V6MajorSuite.showRideHomePlayerSlipSheet(
-                                MainActivity.this, theme, game, dbHelper);
-                    }
-                },
-                ProStudioUi.ICON_SYNC,
-                dzQueued > 0 ? ("Dead-Zone (" + dzQueued + ")") : "Dead-Zone Sync",
-                "Offline stadium queue",
-                dzQueued > 0 ? theme.primaryContainer : theme.glassCardBg,
-                dzQueued > 0 ? theme.onPrimaryContainer : theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave14V6MajorSuite.showDeadZoneQueueSheet(
-                                MainActivity.this,
-                                theme,
-                                new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        renderCurrentTab();
-                                    }
-                                });
-                    }
-                });
-        body.addView(secV6);
-        body.addView(spaceV(14));
+        final Runnable persistAndRenderState = new Runnable() {
+            @Override
+            public void run() {
+                soundEngine.triggerTick();
+                dbHelper.saveActiveDraft(game);
+                renderAllChromeAndContent();
+            }
+        };
 
         boolean paActive = paAnnouncer != null && paAnnouncer.getPaMode() != StadiumPaAnnouncer.MODE_OFF;
         boolean castOn = safetyCastMgr != null && safetyCastMgr.isBleacherCastEnabled();
@@ -2792,830 +1736,1044 @@ public class MainActivity extends Activity {
                 ? "30m Delay Active"
                 : (cachedWx != null ? (cachedWx.tempF + "°F • " + cachedWx.windMph + " mph") : "Wind & 30m PIAA");
         String activeMatchId = PlayoffGazetteAndAwards.getActiveBracketMatchId(this);
+        int dzQueued = Wave14V6MajorSuite.getDeadZoneQueueCount(this);
 
-        // Section A: Broadcast & Live Crew
-        body.addView(makeSectionMicroKicker("BROADCAST & LIVE CREW"));
-        body.addView(spaceV(6));
-        LinearLayout secBroadcast = makeGlassCard(theme.glassTileBg);
+        final List<StudioTileSpec> tiles = new ArrayList<>();
 
-        addVectorCommandPair(
-                secBroadcast,
-                ProStudioUi.ICON_HEADSET,
-                crewOn ? ("Crew " + safetyCastMgr.getCrewCode()) : "Crew & Headset",
-                crewOn ? ("LIVE • " + safetyCastMgr.getCrewMemberName()) : "2-Phone Co-Op & PTT",
-                crewOn ? theme.primary : theme.primaryContainer,
-                crewOn ? theme.onPrimary : theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showTwoParentCrewCoOpSheet();
-                    }
-                },
-                ProStudioUi.ICON_FILM,
-                "9:16 Game Story",
-                "8s HD vertical MP4",
-                GOLD_BANNER_BG,
-                GOLD_BANNER_FG,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showGameStoryReelGeneratorSheet();
-                    }
-                });
-        secBroadcast.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secBroadcast,
-                ProStudioUi.ICON_QR,
-                castOn ? ("Cast " + safetyCastMgr.getCastRoomCode()) : "Bleacher QR Cast",
-                "Live stands scoreboard",
-                castOn ? theme.secondary : theme.glassCardBg,
-                castOn ? theme.onSecondary : theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showBleacherCastSheet();
-                    }
-                },
-                ProStudioUi.ICON_WATCH,
-                "PA & Watch 4",
-                paActive ? "Speaker & wrist live" : "Voice PA & Watch PIN",
-                paActive ? theme.secondary : theme.secondaryContainer,
-                paActive ? theme.onSecondary : theme.onSecondaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showPaAnnouncerAndWatchSheet();
-                    }
-                });
-        secBroadcast.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secBroadcast,
-                ProStudioUi.ICON_CAM,
-                "Telestrator Cam",
-                "0.5× slow-mo & routes",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showBroadcastHighlightCamSheet();
-                    }
-                },
-                ProStudioUi.ICON_SHARE,
-                "Score Card PNG",
-                "Broadcast graphic",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        try {
-                            soundEngine.triggerTick();
-                            ProSidelineAnalyticsAndCards.renderAndShareScoreCardPng(
-                                    MainActivity.this, game);
-                        } catch (Exception e) {
-                            toast("Could not generate score card: " + e.getMessage());
-                        }
-                    }
-                });
-        secBroadcast.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secBroadcast,
-                ProStudioUi.ICON_SHIELD,
-                "Home Widget",
-                "Pin live Pixel scorebug",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        SidelineHomeWidgetProvider.refreshAllWidgets(MainActivity.this, game);
-                        boolean ok = SidelineHomeWidgetProvider.requestPinToHomeScreen(MainActivity.this);
-                        soundEngine.triggerTick();
-                        if (ok) {
-                            toast("Confirm widget pin on Pixel prompt");
-                        } else {
-                            toast("Long-press Pixel Home Screen → Widgets → Sideline Family");
-                        }
-                    }
-                },
-                ProStudioUi.ICON_AOD,
-                lockBugOn ? "Lock-Screen ON" : "Lock-Screen Bug",
-                "1-tap lock & Watch TD",
-                lockBugOn ? theme.secondary : theme.glassCardBg,
-                lockBugOn ? theme.onSecondary : theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        toggleLockScreenScorebug();
-                    }
-                });
-        body.addView(secBroadcast);
-        body.addView(spaceV(14));
-
-        // Section B: Analytics, Combine & Playbook
-        body.addView(makeSectionMicroKicker("ANALYTICS, COMBINE & PLAYBOOK"));
-        body.addView(spaceV(6));
-        LinearLayout secAnalytics = makeGlassCard(theme.glassTileBg);
-
-        addVectorCommandPair(
-                secAnalytics,
-                ProStudioUi.ICON_FORMATION,
-                "Depth Chart",
-                "Turf formations & MPR",
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showDepthChartBoardSheet();
-                    }
-                },
-                ProStudioUi.ICON_STOPWATCH,
-                "40-Yd Combine",
-                "Laser reaction & OVR",
-                theme.secondaryContainer,
-                theme.onSecondaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showCombineLabSheet();
-                    }
-                });
-        secAnalytics.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secAnalytics,
-                ProStudioUi.ICON_RADAR,
-                "Tendency Radar",
-                "9-zone pass/rush heat",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showSprayTendencyRadarSheet();
-                    }
-                },
-                ProStudioUi.ICON_BOLT,
-                "Win-Prob & 4th AI",
-                "WP% curve & Go/FG",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showWinProbAndAnalyticsCoachSheet();
-                    }
-                });
-        secAnalytics.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secAnalytics,
-                ProStudioUi.ICON_CARD,
-                "Foil Cards",
-                "3D tilt athlete PNG",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showHolographicTradingCardSheet(null);
-                    }
-                },
-                ProStudioUi.ICON_RULES,
-                "QB Wristband",
-                "Color-coded 6-play PNG",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showWristbandPlayDesignerSheet();
-                    }
-                });
-        body.addView(secAnalytics);
-        body.addView(spaceV(14));
-
-        // Section C: League, Season & Field Ops
-        body.addView(makeSectionMicroKicker("LEAGUE, SEASON & FIELD OPS"));
-        body.addView(spaceV(6));
-        LinearLayout secLeague = makeGlassCard(theme.glassTileBg);
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_CALENDAR,
-                "Schedule & .ics",
-                "Weekly slate & duties",
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showSeasonScheduleAndDutiesSheet();
-                    }
-                },
-                ProStudioUi.ICON_VAULT,
-                "Backup Vault",
-                "Export .sideline.json",
-                theme.secondaryContainer,
-                theme.onSecondaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showSeasonBackupVaultSheet();
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_SHARE,
-                "Export .CSV",
-                "Sheets & MaxPreps stats",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave9UtilitySuite.showCsvExporterSheet(
-                                MainActivity.this, theme, game, dbHelper.listSavedGames());
-                    }
-                },
-                ProStudioUi.ICON_RADAR,
-                "Scout Book",
-                "Opponent counter sheet",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave9UtilitySuite.showOpponentScoutNotebookSheet(
-                                MainActivity.this,
-                                theme,
-                                game,
-                                new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        renderCurrentTab();
-                                    }
-                                });
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_SHIELD,
-                "Safety & Hit Log",
-                "Incident & emergency",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave9UtilitySuite.showSidelineInjuryAndEmergencySheet(
-                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
-                    }
-                },
-                ProStudioUi.ICON_CHECK,
-                "Gear & Forms",
-                "Jerseys & physicals",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave9UtilitySuite.showEquipmentAndPaperworkVaultSheet(
-                                MainActivity.this, theme, dbHelper.listFamilyPlayers());
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_SUN,
-                "Kickoff Forecast",
-                "Hourly wind, rain & FG",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave9UtilitySuite.showKickoffWeatherForecastSheet(
-                                MainActivity.this, theme, "", "", "", false, "");
-                    }
-                },
-                ProStudioUi.ICON_FOOTBALL,
-                "BAYFL Hub",
-                "7 divisions & 12 clubs",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showBayflYouthHubSheet();
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_RULES,
-                "2027 Rule Editor",
-                "BAYFL & bylaw overrides",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        openWave10RuleOverrideEditor();
-                    }
-                },
-                ProStudioUi.ICON_SYNC,
-                "2027 Rollover",
-                "Season Vault & age-up",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        openWave10SeasonRolloverWizard();
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_STOPWATCH,
-                "Offseason Log",
-                "Real camp progression",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave10Season2027Suite.showOffseasonProgressionSheet(
-                                MainActivity.this, theme, dbHelper.listFamilyPlayers(), 0.0);
-                    }
-                },
-                ProStudioUi.ICON_CLOCK,
-                "Practice Horn",
-                "Multi-period PA timer",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave10Season2027Suite.showPracticeScriptTimerSheet(
-                                MainActivity.this, theme, soundEngine);
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_PLAYERS,
-                "Volunteer Crew",
-                "Chain gang & SMS sheet",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave10Season2027Suite.showVolunteerDutySheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_BOLT,
-                "Injury & Tx Wire",
-                "Live NFL & NCAA wire",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave10Season2027Suite.showLiveInjuryAndTransactionsSheet(
-                                MainActivity.this, theme);
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_SHARE,
-                "Google Dreambeans",
-                "2-way story & Photos bridge",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        openDreambeansBridgeSheet(false);
-                    }
-                },
-                ProStudioUi.ICON_SUN,
-                "Open Dreambeans",
-                "Launch Google Labs app",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        DreambeansBridgeSuite.openGoogleDreambeansApp(MainActivity.this);
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_FILM,
-                "Film Room",
-                "Slow-mo & telestrator",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave12FlagshipSuite.showFilmRoomTelestratorSheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_RADAR,
-                "2D Spray & Gaps",
-                "12 pass zones + O-Line",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave12FlagshipSuite.showNextGenSprayAndRunGapSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_BOLT,
-                "Division 4th Bot",
-                "19-league Go / FG / Punt",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave12FlagshipSuite.showDivisionFourthDownBotSheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_RULES,
-                "What's the Ruling?",
-                "19-division ref casebook",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave12FlagshipSuite.showRefereeCasebookSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_QR,
-                "Tourney Director",
-                "Multi-field & live QR",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        openWave12TournamentDirector();
-                    }
-                },
-                ProStudioUi.ICON_SPEAKER_ON,
-                "Car Audio Mode",
-                "Drive home ★ My Teams",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        openCarAudioMode();
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_CLOCK,
-                "2-Min & Kneel Math",
-                "Victory clinch & TOs",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave13V5MajorSuite.showTwoMinuteAndKneelSheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_STOPWATCH,
-                "Special Teams Lab",
-                "Hang-time & coffin map",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave13V5MajorSuite.showSpecialTeamsLabSheet(
-                                MainActivity.this, theme, game);
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_SHIELD,
-                "Coverage Board",
-                "Shells & QB hot-reads",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave13V5MajorSuite.showDefensiveCoverageBoardSheet(
-                                MainActivity.this, theme, game);
-                    }
-                },
-                ProStudioUi.ICON_PLAYERS,
-                "Press-Box Crew",
-                "Split offense + tackles",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave13V5MajorSuite.showPressBoxStatCrewSheet(
-                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_CARD,
-                "Call Sheet & Spotter",
-                "Situations + jersey #s",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave13V5MajorSuite.showCoordinatorCallSheetDialog(
-                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
-                    }
-                },
-                ProStudioUi.ICON_TROPHY,
-                "Bowls & Playoffs",
-                "Live TV & pairings",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        Wave13V5MajorSuite.showPostseasonBowlCenterSheet(
-                                MainActivity.this, theme, rosterClient);
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_PLAYERS,
-                "NFL & NCAA",
-                "32 NFL & 750+ colleges",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showRosterDirectorySheet();
-                    }
-                },
-                ProStudioUi.ICON_TROPHY,
-                "Team Schedules",
-                "NFL/NCAA TV & kickoffs",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showRosterDirectorySheet();
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_TROPHY,
-                activeMatchId.isEmpty() ? "Playoff Bracket" : ("Bracket " + activeMatchId),
-                "Standings & Jamboree",
-                activeMatchId.isEmpty() ? theme.glassCardBg : theme.primaryContainer,
-                activeMatchId.isEmpty() ? theme.textPrimary : theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showPlayoffBracketSheet();
-                    }
-                },
-                ProStudioUi.ICON_SAVE,
-                "Gazette & Awards",
-                "Press recap & awards",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showGazetteAndAwardsSheet();
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_SYNC,
-                liveEspnSyncActive ? "ESPN Sync ON" : "ESPN Live Sync",
-                "20s live NFL/NCAA feed",
-                liveEspnSyncActive ? theme.secondary : theme.glassCardBg,
-                liveEspnSyncActive ? theme.onSecondary : theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showLiveEspnSyncSheet();
-                    }
-                },
-                ProStudioUi.ICON_SUN,
-                "Turf Weather",
-                wxSub,
-                ltgActive ? theme.errorContainer : theme.glassCardBg,
-                ltgActive ? theme.onErrorContainer : theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showSafetyAndWeatherSheet();
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_CHECK,
-                "6-Play MPR",
-                "Minimum snap tracker",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showMinimumPlayComplianceSheet();
-                    }
-                },
-                ProStudioUi.ICON_CLOCK,
-                "Teams & Clocks",
-                "Colors, quarters & toss",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showSetupSheet();
-                    }
-                });
-        secLeague.addView(spaceV(9));
-
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_SHIELD,
-                game.coinTossWinner.isEmpty()
-                        ? "Coin Toss"
-                        : ("Toss (" + ("away".equals(game.getSecondHalfReceiver()) ? game.awayName : game.homeName) + " 2H)"),
-                "Flip & 2nd-half defer",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        showCoinTossSheet();
-                    }
-                },
-                ProStudioUi.ICON_BOLT,
-                sidelineAutopilotEnabled ? "Autopilot ON" : "Autopilot OFF",
-                "Auto-chains downs/clocks",
+        // --- HUB 1: GAME CONTROL, CLOCKS & OFFICIATING ---
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_JUMBOTRON, "Giant 1•2•3•4 Down-Box", "Sunlight full-screen box",
+                theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave21Watch4SuperpowersSuite.showGiantDownBoxModeSheet(MainActivity.this, theme, game, persistAndRenderState);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_STOPWATCH, "Chain-Gang Helper", "Stake clip & line-to-gain",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave16SeasonAndSidelineOpsSuite.showChainGangClipHelperSheet(MainActivity.this, theme, game,
+                        new Wave16SeasonAndSidelineOpsSuite.ChainSpotCallback() {
+                            @Override public void onApplyChainSpot(int down, int yardsToGo, int ballOn) {
+                                pushUndo();
+                                game.down = down;
+                                game.yardsToGo = yardsToGo;
+                                game.ballOn = ballOn;
+                                soundEngine.playEvent("whistle");
+                                dbHelper.saveActiveDraft(game);
+                                renderAllChromeAndContent();
+                            }
+                        });
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_FLAG, "Penalty Spot Calculator", "Crown + Half-Distance",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave21Watch4SuperpowersSuite.showCrownPenaltySpotCalculatorSheet(MainActivity.this, theme, game, persistAndRenderState);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_CLOCK, "60s/30s Timeout Clock", "0:15 first-whistle buzz",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave21Watch4SuperpowersSuite.showTimeoutHuddleCountdownSheet(MainActivity.this, theme, game, soundEngine, persistAndRenderState);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_CLOCK, "Mercy & Running Clock", "By Organization auto",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave18V8MajorSuite.showMercyAndRunningClockSheet(MainActivity.this, theme, game,
+                        new Wave18V8MajorSuite.MercyToggleCallback() {
+                            @Override public void onMercyRunningClockChanged() {
+                                renderAllChromeAndContent();
+                            }
+                        });
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_STOPWATCH, "10s Runoff & 0:00", "Untimed down referee",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave18V8MajorSuite.showEndOfHalfRunoffAdvisorSheet(MainActivity.this, theme, game,
+                        new Wave18V8MajorSuite.ClockRunoffCallback() {
+                            @Override public void onApplyTenSecondRunoff() {
+                                pushUndo();
+                                game.clockSeconds = Math.max(0, game.clockSeconds - 10);
+                                soundEngine.playEvent("whistle");
+                                dbHelper.saveActiveDraft(game);
+                                renderAllChromeAndContent();
+                            }
+                        });
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_SHIELD, "Coin-Toss Ceremony", "Deferral & 2H ball lock",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave17FieldSafetyAndCoachingSuite.showCoinTossCeremonySheet(MainActivity.this, theme, game,
+                        new Wave17FieldSafetyAndCoachingSuite.CoinTossApplyCallback() {
+                            @Override public void onApplyCoinToss(String winnerSide, boolean deferred, String openingReceiver, String defendGoal) {
+                                pushUndo();
+                                game.coinTossWinner = "home".equals(winnerSide) ? "home" : "away";
+                                game.coinTossDeferred = deferred;
+                                game.openingReceiver = "home".equals(openingReceiver) ? "home" : "away";
+                                if (game.period == 1 && game.plays.isEmpty()) {
+                                    game.possession = game.openingReceiver;
+                                }
+                                soundEngine.playEvent("whistle");
+                                dbHelper.saveActiveDraft(game);
+                                renderAllChromeAndContent();
+                            }
+                        });
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_CHECK, "Pre-Game Sign-Off", "Equip, MPR & captains",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave18V8MajorSuite.showPreGameCertificationSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_FLAG, "Referee Signals", "Visual foul decoder",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave16SeasonAndSidelineOpsSuite.showRefereeHandSignalDecoderSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_RULES, "What's the Ruling?", "19-division ref casebook",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave12FlagshipSuite.showRefereeCasebookSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_WATCH, "2-Watch Ref Crew Sync", "Dual-wrist Watch 4 PIN",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave14V6MajorSuite.showRefereeCrewSyncSheet(MainActivity.this, theme, game, soundEngine, buildV6PersonaCallbacks());
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_RULES, "Rulebook Atlas", "6 Org sections • 19 rules",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                activeTab = "rules";
+                renderAllChromeAndContent();
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_TOOLS, "Teams & Clocks Setup", "Colors, quarters & toss",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showSetupSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_BOLT,
+                sidelineAutopilotEnabled ? "Autopilot: ON" : "Autopilot: OFF", "Auto-chains downs/clocks",
                 sidelineAutopilotEnabled ? theme.secondary : theme.glassCardBg,
-                sidelineAutopilotEnabled ? theme.onSecondary : theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        sidelineAutopilotEnabled = !sidelineAutopilotEnabled;
-                        prefs.edit().putBoolean(KEY_AUTOPILOT, sidelineAutopilotEnabled).apply();
-                        soundEngine.triggerTick();
-                        toast(sidelineAutopilotEnabled ? "Sideline Autopilot ON" : "Sideline Autopilot OFF");
-                        dlg.dismiss();
-                        renderAllChromeAndContent();
-                    }
-                });
-        secLeague.addView(spaceV(9));
+                sidelineAutopilotEnabled ? theme.onSecondary : theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sidelineAutopilotEnabled = !sidelineAutopilotEnabled;
+                prefs.edit().putBoolean(KEY_AUTOPILOT, sidelineAutopilotEnabled).apply();
+                soundEngine.triggerTick();
+                toast(sidelineAutopilotEnabled ? "Sideline Autopilot ON" : "Sideline Autopilot OFF");
+                dlg.dismiss();
+                renderAllChromeAndContent();
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_RESET, "Reset Matchup", "Fresh kickoff slate",
+                theme.errorContainer, theme.onErrorContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                stopLiveEspnAutoSync(false);
+                startFreshGame();
+            }
+        }));
 
-        addVectorCommandPair(
-                secLeague,
-                ProStudioUi.ICON_SHARE,
-                "SMS Box Recap",
-                "Plain-text score log",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        shareGameRecapNative();
-                    }
-                },
-                ProStudioUi.ICON_RESET,
-                "Reset Matchup",
-                "Fresh kickoff slate",
-                theme.errorContainer,
-                theme.onErrorContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        dlg.dismiss();
-                        stopLiveEspnAutoSync(false);
-                        startFreshGame();
-                    }
-                });
+        // --- HUB 2: EMERGENCY, WEATHER & MEDICAL SAFETY ---
+        tiles.add(new StudioTileSpec("safety", ProStudioUi.ICON_SHIELD, "AED & 911 Gate Card", "2-sec dispatcher read",
+                theme.errorContainer, theme.onErrorContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave18V8MajorSuite.showStadiumAedEmergencyCardSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("safety", ProStudioUi.ICON_BOLT, "Lightning 30m Timer", "Mandatory delay & SMS",
+                theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave17FieldSafetyAndCoachingSuite.showLightningDelayTimerSheet(MainActivity.this, theme, game,
+                        new Wave17FieldSafetyAndCoachingSuite.WeatherDelayCallback() {
+                            @Override public void onPauseGameClockForWeather() {
+                                gameClockRunning = false;
+                                soundEngine.playEvent("horn");
+                                renderAllChromeAndContent();
+                            }
+                        });
+            }
+        }));
+        tiles.add(new StudioTileSpec("safety", ProStudioUi.ICON_CHECK, "Medical RTP Holds", "5-Stage clearance guard",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave20TeamOpsAndParentCommsSuite.showReturnToPlayMedicalSheet(MainActivity.this, theme, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("safety", ProStudioUi.ICON_SUN, "Turf Weather", wxSub,
+                ltgActive ? theme.errorContainer : theme.glassCardBg,
+                ltgActive ? theme.onErrorContainer : theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showSafetyAndWeatherSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("safety", ProStudioUi.ICON_SUN, "Kickoff Forecast", "Hourly wind, rain & FG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave9UtilitySuite.showKickoffWeatherForecastSheet(MainActivity.this, theme, "", "", "", false, "");
+            }
+        }));
+        tiles.add(new StudioTileSpec("safety", ProStudioUi.ICON_SHIELD, "CDC & Heat Safety", "Concussion & NOAA index",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave14V6MajorSuite.showConcussionAndHeatSheet(MainActivity.this, theme);
+            }
+        }));
+        tiles.add(new StudioTileSpec("safety", ProStudioUi.ICON_SHIELD, "Safety & Hit Log", "Incident & emergency",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave9UtilitySuite.showSidelineInjuryAndEmergencySheet(MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+            }
+        }));
 
-        body.addView(secLeague);
+        // --- HUB 3: COACHING, PLAYBOOK & SUBSTITUTIONS ---
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FORMATION, "Animated Playbook", "Route motion & PNG",
+                theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave15V7MajorSuite.showAnimatedPlaybookSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_RULES, "QB Wristband", "Color-coded 6-play PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showWristbandPlayDesignerSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_WATCH, "Watch 4 Play-Caller", "Silent wristband beam",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave15V7MajorSuite.showSilentWristPlayCallerSheet(MainActivity.this, theme, game, "", "", "");
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_BOLT, "Signal Flash Cards", "No-huddle code board",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave14V6MajorSuite.showSignalFlashEncoderSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_CARD, "Call Sheet & Spotter", "Situations + jersey #s",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave13V5MajorSuite.showCoordinatorCallSheetDialog(MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FORMATION, "Depth Chart", "Turf formations & MPR",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showDepthChartBoardSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_SHIELD, "Def Front & Blitz", "4-3 / 3-4 / Nickel / Flag",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave17FieldSafetyAndCoachingSuite.showDefensiveBlitzDesignerSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_SHIELD, "Coverage Board", "Shells & QB hot-reads",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave13V5MajorSuite.showDefensiveCoverageBoardSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_STOPWATCH, "Sub Rotation Buzzer", "Auto-loop Platoon A/B/C",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave21Watch4SuperpowersSuite.showWristSubRotationBuzzerSheet(MainActivity.this, theme, soundEngine);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_CHECK, "6-Play MPR", "Minimum snap tracker",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showMinimumPlayComplianceSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_PLAYERS, "Ironman 3-Platoon", "OFF / DEF / ST fatigue",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave16SeasonAndSidelineOpsSuite.showTwoWayIronmanMatrixSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_BOLT, "Warmup Countdown", "5-block turf script",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave18V8MajorSuite.showPreGameWarmupCountdownSheet(MainActivity.this, theme, soundEngine);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_CLOCK, "Practice Horn", "Multi-period PA timer",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave10Season2027Suite.showPracticeScriptTimerSheet(MainActivity.this, theme, soundEngine);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FORMATION, "Halftime Self-Scout", "1st-half tendencies & MPR",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave14V6MajorSuite.showHalftimeAdjustmentSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FOOTBALL, "Glove Rush / Pass", "Run/Pass % by down",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave21Watch4SuperpowersSuite.showGloveTapRushPassCounterSheet(MainActivity.this, theme, game, soundEngine);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_RADAR, "Scout Book", "Opponent counter sheet",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave9UtilitySuite.showOpponentScoutNotebookSheet(MainActivity.this, theme, game, new Runnable() {
+                    @Override public void run() { renderCurrentTab(); }
+                });
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_BOLT, "Win-Prob & 4th AI", "WP% curve & Go/FG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showWinProbAndAnalyticsCoachSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_BOLT, "Division 4th Bot", "19-league Go / FG / Punt",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave12FlagshipSuite.showDivisionFourthDownBotSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_CLOCK, "2-Min & Kneel Math", "Victory clinch & TOs",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave13V5MajorSuite.showTwoMinuteAndKneelSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_STOPWATCH, "QB Pocket Timer", "Snap-to-throw & 7s flag",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave17FieldSafetyAndCoachingSuite.showQbPocketStopwatchSheet(MainActivity.this, theme, game);
+            }
+        }));
+
+        // --- HUB 4: POSITION UNITS, STATS, FILM & COMBINE ---
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_SHIELD, "O-Line Trench Ledger", "LT-TE grades & pancakes",
+                theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave19PositionRecognitionSuite.showOLineTrenchWarfareSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_FOOTBALL, "Kicker FG Hash Map", "L/M/R uprights + green line",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave19PositionRecognitionSuite.showKickerHashRangeMapSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_RADAR, "DB No-Fly Zone Matrix", "Targets, PBUs, INTs & %",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave19PositionRecognitionSuite.showDbNoFlyZoneSheet(MainActivity.this, theme);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_BOLT, "D-Line Pressure & TFL", "Hurries, sacks & contain",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave19PositionRecognitionSuite.showDLinePressureTrackerSheet(MainActivity.this, theme);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_FORMATION, "Return & Kickoff Lanes", "L/M/R coverage stops",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave19PositionRecognitionSuite.showSpecialTeamsLaneChartSheet(MainActivity.this, theme);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_PLAYERS, "Zero-Drop Hands & YAC", "Hands %, contested & YAC",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave19PositionRecognitionSuite.showReceiverHandsAndYacSheet(MainActivity.this, theme, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_STOPWATCH, "Special Teams Lab", "Hang-time & coffin map",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave13V5MajorSuite.showSpecialTeamsLabSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_TROPHY, "Position-Group MVP", "1080x1350 unit PNG pack",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave19PositionRecognitionSuite.showPositionGroupMvpStudioSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_RADAR, "Drive & Passer Rtg", "NFL 158.3 & Red-Zone",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave15V7MajorSuite.showDriveLedgerAndPasserRatingSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_RADAR, "Hidden Yardage", "Field pos & TO margin",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave16SeasonAndSidelineOpsSuite.showHiddenYardageAndTurnoverSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_RADAR, "Tendency Radar", "9-zone pass/rush heat",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showSprayTendencyRadarSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_RADAR, "2D Spray & Gaps", "12 pass zones + O-Line",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave12FlagshipSuite.showNextGenSprayAndRunGapSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_PLAYERS, "Press-Box Crew", "Split offense + tackles",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave13V5MajorSuite.showPressBoxStatCrewSheet(MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_FILM, "Film Room", "Slow-mo & telestrator",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave12FlagshipSuite.showFilmRoomTelestratorSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_STOPWATCH, "40-Yd Combine", "Laser reaction & OVR",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showCombineLabSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_STOPWATCH, "Offseason Log", "Real camp progression",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave10Season2027Suite.showOffseasonProgressionSheet(MainActivity.this, theme, dbHelper.listFamilyPlayers(), 0.0);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_VAULT, "Career Vault", "Multi-season PRs & QR",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave14V6MajorSuite.showAthleteCareerVaultSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_SHARE, "SMS Box Recap", "Plain-text score log",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                shareGameRecapNative();
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_SHARE, "Export .CSV", "Sheets & MaxPreps stats",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave9UtilitySuite.showCsvExporterSheet(MainActivity.this, theme, game, dbHelper.listSavedGames());
+            }
+        }));
+
+        // --- HUB 5: TEAM OPERATIONS, PARENTS & EQUIPMENT ---
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_PLAYERS, "My Athletes Switcher", "Multi-kid 1-tap swap",
+                theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave18V8MajorSuite.showMultiKidFamilySwitcherSheet(MainActivity.this, theme, game,
+                        new Wave18V8MajorSuite.MultiKidSwitchCallback() {
+                            @Override public void onSwitchToAthletePreset(String athleteName, String jersey, String teamName, String levelId, String teamColorHex) {
+                                pushUndo();
+                                FootballRulesEngine.LevelSpec nextLvl = FootballRulesEngine.getLevelById(levelId);
+                                game.levelId = nextLvl.id;
+                                game.totalPeriods = nextLvl.totalPeriods;
+                                game.periodMinutes = nextLvl.periodMinutes;
+                                game.fieldLength = nextLvl.fieldLength;
+                                if (game.plays.isEmpty()) {
+                                    game.clockSeconds = nextLvl.periodMinutes * 60;
+                                    game.awayTimeouts = nextLvl.timeoutsPerHalf;
+                                    game.homeTimeouts = nextLvl.timeoutsPerHalf;
+                                }
+                                game.homeName = teamName;
+                                game.homeColorHex = teamColorHex;
+                                game.title = athleteName + "'s Game — " + nextLvl.shortName;
+                                soundEngine.triggerTick();
+                                dbHelper.saveActiveDraft(game);
+                                renderAllChromeAndContent();
+                            }
+                        });
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_CHECK, "Practice Roll Call", "Attendance, MPR & CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave20TeamOpsAndParentCommsSuite.showPracticeAttendanceSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_SHARE, "Friday Parent Bulletin", "SMS text + 1080x1350 PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave20TeamOpsAndParentCommsSuite.showFridayParentBulletinSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_PLAYERS, "Parent Carpool", "Drivers & open belt seats",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave20TeamOpsAndParentCommsSuite.showParentCarpoolSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_CARD, "Road-Trip & Cleats", "Jersey, turf & SMS",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave18V8MajorSuite.showRoadTripLogisticsSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_CALENDAR, "Schedule & .ics", "Weekly slate & duties",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showSeasonScheduleAndDutiesSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_CARD, "Tailgate Potluck", "Snacks & allergy PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave17FieldSafetyAndCoachingSuite.showTailgatePotluckBoardSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_PLAYERS, "Volunteer Crew", "Chain gang & SMS sheet",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave10Season2027Suite.showVolunteerDutySheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_CARD, "Concession Shifts", "Volunteer & gate PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave16SeasonAndSidelineOpsSuite.showVolunteerConcessionShiftSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_CARD, "Booster Budget Ledger", "$0.00 treasury & CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave20TeamOpsAndParentCommsSuite.showBoosterBudgetLedgerSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_CHECK, "Weigh-In Inspector", "Striper & jersey check",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave15V7MajorSuite.showPreGameWeighInInspectorSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_VAULT, "Jersey & Repair Log", "Wash, pinnie & snaps",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave20TeamOpsAndParentCommsSuite.showJerseyAndEquipmentWashSheet(MainActivity.this, theme, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_SHIELD, "Helmet & Gear Vault", "NOCSAE & return CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave15V7MajorSuite.showEquipmentInventoryVaultSheet(MainActivity.this, theme, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_CHECK, "Gear & Forms", "Jerseys & physicals",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave9UtilitySuite.showEquipmentAndPaperworkVaultSheet(MainActivity.this, theme, dbHelper.listFamilyPlayers());
+            }
+        }));
+
+        // --- HUB 6: BROADCAST MEDIA, CARDS & WATCH 4 ---
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_WATCH, "PA & Watch 4 Sync",
+                paActive ? "Speaker & wrist live" : "Voice PA & Watch PIN",
+                paActive ? theme.secondary : theme.primaryContainer,
+                paActive ? theme.onSecondary : theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showPaAnnouncerAndWatchSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_SPEAKER_ON, "3rd-Down Bell & PA", "Speaker stingers & intros",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave16SeasonAndSidelineOpsSuite.showStadiumBellAndPaSoundboardSheet(MainActivity.this, theme, game, dbHelper, paAnnouncer);
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_QR,
+                castOn ? ("Cast " + safetyCastMgr.getCastRoomCode()) : "Bleacher QR Cast", "Live stands scoreboard",
+                castOn ? theme.secondary : theme.glassCardBg,
+                castOn ? theme.onSecondary : theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showBleacherCastSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_HEADSET,
+                crewOn ? ("Crew " + safetyCastMgr.getCrewCode()) : "Crew & Headset", "2-Phone Co-Op & PTT",
+                crewOn ? theme.primary : theme.glassCardBg,
+                crewOn ? theme.onPrimary : theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showTwoParentCrewCoOpSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_CAM, "Video Scorebug", "Live MP4 & 720p bug",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave14V6MajorSuite.showLiveScorebugBroadcastStudioSheet(MainActivity.this, theme, game, buildV6PersonaCallbacks());
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_CAM, "Telestrator Cam", "0.5× slow-mo & routes",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showBroadcastHighlightCamSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_FILM, "9:16 Game Story", "8s HD vertical MP4",
+                GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showGameStoryReelGeneratorSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_SHARE, "Score Card PNG", "Broadcast graphic",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                try {
+                    soundEngine.triggerTick();
+                    ProSidelineAnalyticsAndCards.renderAndShareScoreCardPng(MainActivity.this, game);
+                } catch (Exception e) {
+                    toast("Could not generate score card: " + e.getMessage());
+                }
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_CARD, "Foil Cards", "3D tilt athlete PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showHolographicTradingCardSheet(null);
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_CARD, "Ride-Home Slip", "Athlete & O-Line PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave14V6MajorSuite.showRideHomePlayerSlipSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_TROPHY, "Helmet Pride Decals", "Coach sticker board PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave17FieldSafetyAndCoachingSuite.showHelmetStickerTrackerSheet(MainActivity.this, theme, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_SAVE, "Gazette & Awards", "Press recap & awards",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showGazetteAndAwardsSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_SHARE, "Google Dreambeans", "2-way story & Photos bridge",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                openDreambeansBridgeSheet(false);
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_MIC, "Glove Voice Mic", "Hands-free scorekeeper",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave15V7MajorSuite.showWinterGloveVoiceScorekeeperSheet(MainActivity.this, theme, game, buildV7VoiceGloveCallbacks());
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_AOD, "Marathon Turf OLED", "4-game battery saver",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave21Watch4SuperpowersSuite.showMarathonTurfBatterySaverSheet(MainActivity.this, theme, new Runnable() {
+                    @Override public void run() { renderAllChromeAndContent(); }
+                });
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_SHIELD, "Home Widget", "Pin live Pixel scorebug",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                SidelineHomeWidgetProvider.refreshAllWidgets(MainActivity.this, game);
+                boolean ok = SidelineHomeWidgetProvider.requestPinToHomeScreen(MainActivity.this);
+                soundEngine.triggerTick();
+                toast(ok ? "Confirm widget pin on Pixel prompt" : "Long-press Pixel Home Screen -> Widgets -> Sideline Family");
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_AOD,
+                lockBugOn ? "Lock-Screen ON" : "Lock-Screen Bug", "1-tap lock & Watch TD",
+                lockBugOn ? theme.secondary : theme.glassCardBg,
+                lockBugOn ? theme.onSecondary : theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                toggleLockScreenScorebug();
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_SYNC,
+                dzQueued > 0 ? ("Dead-Zone (" + dzQueued + ")") : "Dead-Zone Sync", "Offline stadium queue",
+                dzQueued > 0 ? theme.primaryContainer : theme.glassCardBg,
+                dzQueued > 0 ? theme.onPrimaryContainer : theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave14V6MajorSuite.showDeadZoneQueueSheet(MainActivity.this, theme, new Runnable() {
+                    @Override public void run() { renderCurrentTab(); }
+                });
+            }
+        }));
+
+        // --- HUB 7: LEAGUES, BAYFL & LIVE NFL / COLLEGE ---
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_FOOTBALL, "BAYFL League Hub", "7 divisions & 12 clubs",
+                theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showBayflYouthHubSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_RULES, "2027 Rule Editor", "BAYFL & bylaw overrides",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                openWave10RuleOverrideEditor();
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_SYNC, "2027 Rollover", "Season Vault & age-up",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                openWave10SeasonRolloverWizard();
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_TROPHY, "Season Record Book", "By Organization W-L-T",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave16SeasonAndSidelineOpsSuite.showOrgSeasonDashboardSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_RADAR, "Tiebreaker & Cap", "By Organization H2H",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave17FieldSafetyAndCoachingSuite.showOrgTiebreakerCalculatorSheet(MainActivity.this, theme, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_TROPHY, "League Portal", "Verified club standings",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave14V6MajorSuite.showLeagueCommissionerPortalSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_TROPHY,
+                activeMatchId.isEmpty() ? "Playoff Bracket" : ("Bracket " + activeMatchId), "Standings & Jamboree",
+                activeMatchId.isEmpty() ? theme.glassCardBg : theme.primaryContainer,
+                activeMatchId.isEmpty() ? theme.textPrimary : theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showPlayoffBracketSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_QR, "Tourney Director", "Multi-field & live QR",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                openWave12TournamentDirector();
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_PLAYERS, "NFL & NCAA Rosters", "32 NFL & 750+ colleges",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showRosterDirectorySheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_PLAYERS, "Players & Family Roster", "Saved athletes & numbers",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                activeTab = "roster";
+                renderAllChromeAndContent();
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_TROPHY, "Live Standings Hub", "NFL seeds & NCAA conf",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave15V7MajorSuite.showLiveStandingsCenterSheet(MainActivity.this, theme);
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_SYNC,
+                liveEspnSyncActive ? "ESPN Sync ON" : "ESPN Live Sync", "20s live NFL/NCAA feed",
+                liveEspnSyncActive ? theme.secondary : theme.glassCardBg,
+                liveEspnSyncActive ? theme.onSecondary : theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showLiveEspnSyncSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_LIVE_SIGNAL, "★ Team Red-Zone Buzz", "Live score & RZ haptics",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave21Watch4SuperpowersSuite.showFavoriteTeamHapticsSheet(MainActivity.this, theme, soundEngine);
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_TROPHY, "Bowls & Playoffs", "Live TV & pairings",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave13V5MajorSuite.showPostseasonBowlCenterSheet(MainActivity.this, theme, rosterClient);
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_BOLT, "Injury & Tx Wire", "Live NFL & NCAA wire",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave10Season2027Suite.showLiveInjuryAndTransactionsSheet(MainActivity.this, theme);
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_PLAYERS, "Tale of the Tape", "Roster & ESPN vs lab",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave14V6MajorSuite.showTaleOfTheTapeSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_SPEAKER_ON, "Car Audio Mode", "Drive home ★ My Teams",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                openCarAudioMode();
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_VAULT, "Backup Vault", "Export .sideline.json",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                showSeasonBackupVaultSheet();
+            }
+        }));
+
+        final Runnable[] renderDirectory = new Runnable[1];
+        renderDirectory[0] = new Runnable() {
+            @Override
+            public void run() {
+                String q = etSearch.getText() == null ? "" : etSearch.getText().toString().trim().toLowerCase(Locale.US);
+
+                filterRow.removeAllViews();
+                for (int i = 0; i < hubDefs.length; i++) {
+                    final String hKey = hubDefs[i][0];
+                    String hLabel = hubDefs[i][1];
+                    boolean active = hKey.equals(activeStudioHubFilter);
+                    TextView chip = makePillButton(
+                            hLabel,
+                            active ? GOLD_BANNER_BG : 0xFF141F2E,
+                            active ? GOLD_BANNER_FG : 0xFFDCE6F2,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    activeStudioHubFilter = hKey;
+                                    soundEngine.triggerTick();
+                                    renderDirectory[0].run();
+                                }
+                            });
+                    chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                    chip.setPadding(dp(11), dp(6), dp(11), dp(6));
+                    filterRow.addView(chip);
+                    if (i < hubDefs.length - 1) {
+                        filterRow.addView(spaceH(6));
+                    }
+                }
+
+                hubsHost.removeAllViews();
+                for (int h = 1; h < hubDefs.length; h++) {
+                    final String hKey = hubDefs[h][0];
+                    String hTitle = hubDefs[h][1];
+                    String hSub = hubDefs[h][2];
+                    if (!"all".equals(activeStudioHubFilter) && !hKey.equals(activeStudioHubFilter)) {
+                        continue;
+                    }
+
+                    List<StudioTileSpec> matched = new ArrayList<>();
+                    for (int t = 0; t < tiles.size(); t++) {
+                        StudioTileSpec spec = tiles.get(t);
+                        if (!hKey.equals(spec.hubKey)) continue;
+                        if (!q.isEmpty()) {
+                            String hay = (spec.title + " " + spec.subtitle).toLowerCase(Locale.US);
+                            if (!hay.contains(q)) continue;
+                        }
+                        matched.add(spec);
+                    }
+                    if (matched.isEmpty()) continue;
+
+                    final boolean isOpen = !q.isEmpty()
+                            || !"all".equals(activeStudioHubFilter)
+                            || Boolean.TRUE.equals(studioHubExpanded.get(hKey));
+
+                    LinearLayout secCard = makeGlassCard(theme.glassTileBg);
+
+                    // Tap-to-Expand / Collapse Department Header
+                    LinearLayout secHdr = new LinearLayout(MainActivity.this);
+                    secHdr.setOrientation(LinearLayout.HORIZONTAL);
+                    secHdr.setGravity(Gravity.CENTER_VERTICAL);
+                    secHdr.setPadding(dp(2), dp(2), dp(2), dp(4));
+
+                    LinearLayout hdrCopy = new LinearLayout(MainActivity.this);
+                    hdrCopy.setOrientation(LinearLayout.VERTICAL);
+                    TextView tvKicker = makeSectionMicroKicker(hTitle.toUpperCase(Locale.US));
+                    tvKicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                    hdrCopy.addView(tvKicker);
+                    TextView tvDesc = makeText(hSub, 11f, 0xFF9FB2C8, false);
+                    tvDesc.setPadding(dp(4), dp(1), dp(4), 0);
+                    hdrCopy.addView(tvDesc);
+                    secHdr.addView(hdrCopy, new LinearLayout.LayoutParams(
+                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    TextView badge = makeText(
+                            matched.size() + (isOpen ? " ▴" : " ▾"),
+                            11f,
+                            GOLD_BANNER_BG,
+                            true);
+                    badge.setPadding(dp(10), dp(4), dp(10), dp(4));
+                    badge.setBackground(UiTheme.roundedShape(MainActivity.this, 0x26FCC934, 999f, 0x55FCC934, 1f));
+                    secHdr.addView(badge);
+
+                    secHdr.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            studioHubExpanded.put(hKey, !isOpen);
+                            soundEngine.triggerTick();
+                            renderDirectory[0].run();
+                        }
+                    });
+                    secCard.addView(secHdr);
+
+                    if (isOpen) {
+                        secCard.addView(spaceV(8));
+                        for (int m = 0; m < matched.size(); m += 2) {
+                            StudioTileSpec a = matched.get(m);
+                            if (m + 1 < matched.size()) {
+                                StudioTileSpec b = matched.get(m + 1);
+                                addVectorCommandPair(
+                                        secCard,
+                                        a.iconId, a.title, a.subtitle, a.bg, a.fg, a.onClick,
+                                        b.iconId, b.title, b.subtitle, b.bg, b.fg, b.onClick);
+                            } else {
+                                LinearLayout singleRow = new LinearLayout(MainActivity.this);
+                                singleRow.setOrientation(LinearLayout.HORIZONTAL);
+                                singleRow.addView(
+                                        buildVectorCommandTile(a.iconId, a.title, a.subtitle, a.bg, a.fg, a.onClick),
+                                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                                singleRow.addView(spaceH(9));
+                                View spacer = new View(MainActivity.this);
+                                singleRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+                                secCard.addView(singleRow);
+                            }
+                            if (m + 2 < matched.size()) {
+                                secCard.addView(spaceV(9));
+                            }
+                        }
+                    }
+
+                    hubsHost.addView(secCard);
+                    hubsHost.addView(spaceV(10));
+                }
+            }
+        };
+
+        etSearch.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                renderDirectory[0].run();
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+
+        renderDirectory[0].run();
         dlg.show();
     }
-
     private TextView makeSectionMicroKicker(String text) {
         TextView tv = makeText(text, 10.5f, GOLD_BANNER_BG, true);
         ProStudioUi.applyMicroLabel(tv);

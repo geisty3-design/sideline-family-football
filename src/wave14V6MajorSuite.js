@@ -260,54 +260,46 @@ export function renderV6PersonaQuickDock(handlers = {}) {
 
   const docks = {
     all: [
-      { id: 'giant_downbox', label: 'Giant 1•2•3•4 Down-Box' },
-      { id: 'sub_buzzer', label: 'Sub Rotation Buzzer' },
-      { id: 'penalty_spot_calc', label: 'Penalty Spot Calc' },
-      { id: 'practice_attendance', label: 'Practice Roll Call' },
-      { id: 'marathon_battery', label: '⚡ Marathon OLED' },
-      { id: 'aed_card', label: '🚨 AED & 911 Card' },
+      { id: 'giant_downbox', label: 'Down-Box' },
+      { id: 'mercy_clock', label: 'Mercy Clock' },
+      { id: 'lightning_delay', label: '⚡ Weather Delay' },
+      { id: 'aed_card', label: '🚨 AED / 911' },
     ],
     family: [
-      { id: 'fav_team_haptics', label: '★ Team Red-Zone Buzz' },
-      { id: 'parent_carpool', label: 'Parent Carpool' },
-      { id: 'friday_bulletin', label: 'Friday Bulletin' },
-      { id: 'marathon_battery', label: '⚡ Marathon OLED' },
-      { id: 'multi_kid', label: 'My Athletes Switcher' },
-      { id: 'aed_card', label: '🚨 AED & 911 Card' },
+      { id: 'multi_kid', label: 'My Athletes' },
+      { id: 'parent_carpool', label: 'Carpool' },
+      { id: 'friday_bulletin', label: 'Gameday Info' },
+      { id: 'video_bug', label: 'Scorebug Cam' },
     ],
     coach: [
-      { id: 'sub_buzzer', label: 'Sub Rotation Buzzer' },
-      { id: 'glove_rush_pass', label: 'Glove Rush/Pass' },
-      { id: 'timeout_huddle', label: '60s/30s Timeout' },
-      { id: 'practice_attendance', label: 'Practice Roll Call' },
-      { id: 'medical_rtp', label: 'Medical RTP Holds' },
-      { id: 'oline_trench', label: 'O-Line Trench Grade' },
+      { id: 'anim_playbook', label: 'Playbook' },
+      { id: 'sub_buzzer', label: 'Sub Timer' },
+      { id: 'oline_trench', label: 'Position Grades' },
+      { id: 'practice_attendance', label: 'Roll Call' },
     ],
     referee: [
-      { id: 'giant_downbox', label: 'Giant 1•2•3•4 Down-Box' },
-      { id: 'penalty_spot_calc', label: 'Penalty Spot Calc' },
+      { id: 'giant_downbox', label: 'Down-Box' },
+      { id: 'penalty_spot_calc', label: 'Penalty Spot' },
       { id: 'timeout_huddle', label: '60s/30s Timeout' },
-      { id: 'runoff_advisor', label: '10s Runoff & 0:00' },
-      { id: 'mercy_clock', label: 'Mercy / Running Clock' },
-      { id: 'lightning_delay', label: '⚡ 30m Delay Timer' },
+      { id: 'runoff_advisor', label: '10s Runoff' },
     ],
   };
 
   const modes = [
-    ['all', 'V8.3 All-Pro'],
-    ['family', 'Family Fan'],
-    ['coach', 'Head Coach'],
+    ['all', 'Gameday'],
+    ['family', 'Family'],
+    ['coach', 'Coach'],
     ['referee', 'Referee'],
   ];
 
   host.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;margin:0 0 8px;border-radius:12px;background:rgba(13,21,32,0.88);border:1px solid rgba(255,255,255,0.09);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 11px;margin:0 0 8px;border-radius:12px;background:rgba(13,21,32,0.88);border:1px solid rgba(255,255,255,0.09);">
       <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-        <span style="font-size:0.68rem;font-weight:900;letter-spacing:0.1em;color:#fcc934;text-transform:uppercase;margin-right:2px;">V8.3 MODE:</span>
+        <span style="font-size:0.68rem;font-weight:900;letter-spacing:0.1em;color:#94a3b8;text-transform:uppercase;margin-right:2px;">ROLE:</span>
         ${modes
           .map(
             ([mKey, mLbl]) => `
-            <button type="button" data-v6-persona="${mKey}" style="padding:4px 9px;border-radius:999px;font-size:0.74rem;font-weight:800;cursor:pointer;border:1px solid ${
+            <button type="button" data-v6-persona="${mKey}" style="padding:4px 10px;border-radius:999px;font-size:0.74rem;font-weight:800;cursor:pointer;border:1px solid ${
               mode === mKey ? '#fcc934' : 'rgba(255,255,255,0.14)'
             };background:${mode === mKey ? '#fcc934' : 'rgba(255,255,255,0.05)'};color:${
               mode === mKey ? '#10161e' : '#dce6f2'

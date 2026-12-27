@@ -1,7 +1,7 @@
 {
   "name": "sideline-family-football",
-  "version": "8.3.0",
-  "description": "Sideline Family V8.3 (Wave 21 — Pixel Watch 4 Standalone Sideline Superpowers) — Wrist Substitution Auto-Buzzer, Giant Full-Screen 1•2•3•4 Down-Box, Crown Penalty Spot & Half-Distance Calculator, 60s/30s Timeout Huddle Countdown, ★ Favorite Team Red-Zone Haptics, Glove-Tap Rush/Pass Counter, and 4-Quarter Marathon Turf OLED Battery-Saver",
+  "version": "8.3.1",
+  "description": "Sideline Family V8.3.1 — Clean 7-Department Sideline Studio Architecture across Web, Pixel Phone & Pixel Watch 4 (Game & Referee, Safety & Medical, Coach & Playbook, Positions & Film, Team & Parents, Media & Watch 4, Leagues & Pro Live)",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
