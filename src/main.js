@@ -235,6 +235,16 @@ import {
   openPracticeAttendanceModal,
   openReturnToPlayMedicalTrackerModal,
 } from './wave20TeamOpsAndParentCommsSuite.js';
+import {
+  applySavedMarathonBatteryMode,
+  openCrownPenaltySpotCalculatorModal,
+  openGiantDownBoxModeModal,
+  openGloveTapRushPassCounterModal,
+  openMarathonTurfBatterySaverModal,
+  openWatchFavoriteTeamHapticsModal,
+  openWristSubRotationBuzzerModal,
+  openWristTimeoutHuddleCountdownModal,
+} from './wave21Watch4SuperpowersSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9582,6 +9592,58 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openBoosterBudgetLedgerModal(game, openOverachieverModal);
     },
+    sub_buzzer: () => {
+      closeToolbox();
+      openWristSubRotationBuzzerModal(openOverachieverModal, {
+        onNotify: notify,
+        onPlayHorn: () => playToneSequence('horn'),
+      });
+    },
+    giant_downbox: () => {
+      closeToolbox();
+      openGiantDownBoxModeModal(game, openOverachieverModal, {
+        onApplyState: () => {
+          saveLocalState();
+          renderAll();
+          scheduleCloudAutoSync();
+        },
+      });
+    },
+    penalty_spot_calc: () => {
+      closeToolbox();
+      openCrownPenaltySpotCalculatorModal(game, openOverachieverModal, {
+        onNotify: notify,
+        onApplyState: () => {
+          saveLocalState();
+          renderAll();
+          scheduleCloudAutoSync();
+        },
+      });
+    },
+    timeout_huddle: () => {
+      closeToolbox();
+      openWristTimeoutHuddleCountdownModal(game, openOverachieverModal, {
+        onNotify: notify,
+        onPlayHorn: () => playToneSequence('horn'),
+        onApplyState: () => {
+          saveLocalState();
+          renderAll();
+          scheduleCloudAutoSync();
+        },
+      });
+    },
+    fav_team_haptics: () => {
+      closeToolbox();
+      openWatchFavoriteTeamHapticsModal(openOverachieverModal, { onNotify: notify });
+    },
+    glove_rush_pass: () => {
+      closeToolbox();
+      openGloveTapRushPassCounterModal(game, openOverachieverModal);
+    },
+    marathon_battery: () => {
+      closeToolbox();
+      openMarathonTurfBatterySaverModal(openOverachieverModal, { onNotify: notify });
+    },
   };
 
   renderV6PersonaQuickDock(handlers);
@@ -9644,6 +9706,14 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-friday-bulletin')?.addEventListener('click', handlers.friday_bulletin);
   $('btn-toolbox-booster-budget')?.addEventListener('click', handlers.booster_budget);
 
+  $('btn-toolbox-giant-downbox')?.addEventListener('click', handlers.giant_downbox);
+  $('btn-toolbox-sub-buzzer')?.addEventListener('click', handlers.sub_buzzer);
+  $('btn-toolbox-penalty-spot-calc')?.addEventListener('click', handlers.penalty_spot_calc);
+  $('btn-toolbox-timeout-huddle')?.addEventListener('click', handlers.timeout_huddle);
+  $('btn-toolbox-fav-haptics')?.addEventListener('click', handlers.fav_team_haptics);
+  $('btn-toolbox-glove-rushpass')?.addEventListener('click', handlers.glove_rush_pass);
+  $('btn-toolbox-marathon-battery')?.addEventListener('click', handlers.marathon_battery);
+
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);
   }, 420);
@@ -9663,6 +9733,7 @@ initDreambeansBridge();
 initWave12FlagshipSuite();
 initWave13V5MajorSuite();
 initWave14V6MajorSuite();
+applySavedMarathonBatteryMode();
 renderAll();
 initAuthAndFirestore();
 initPixelFeaturesAndShortcuts();

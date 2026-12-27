@@ -1057,14 +1057,14 @@
     <div class="modal-card modal-wide">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="modal-header">
-        <h2 id="modal-toolbox-title">Command Center V8.2</h2>
+        <h2 id="modal-toolbox-title">Command Center V8.3</h2>
         <button id="btn-close-toolbox" type="button" class="modal-close" aria-label="Close Command Center">✕</button>
       </div>
 
       <div class="photo-hero-card photo-hero-card--aerial" style="min-height:126px;">
         <div class="photo-hero-inner">
           <div>
-            <span class="photo-hero-kicker">SIDELINE STUDIO V8.2 • PRACTICE ATTENDANCE, RTP MEDICAL HOLDS &amp; PARENT COMMS</span>
+            <span class="photo-hero-kicker">SIDELINE STUDIO V8.3 • WATCH 4 GIANT DOWN-BOX, CROWN PENALTY SPOTTER &amp; MARATHON OLED</span>
             <h3 class="photo-hero-title">Gameday Operations</h3>
           </div>
           <div class="photo-hero-actions">
@@ -1074,11 +1074,11 @@
         </div>
       </div>
 
-      <!-- V8.2 Instant Command Center Search & Category Filter -->
+      <!-- V8.3 Instant Command Center Search & Category Filter -->
       <div style="display:flex;flex-direction:column;gap:8px;margin:10px 0 4px;">
-        <input id="inp-v5-toolbox-search" type="search" placeholder="Instant find any V8.2 tool (e.g. Practice Roll Call, Medical RTP, Carpool, Jersey Wash, Friday Bulletin, Booster Budget)..." style="width:100%;padding:9px 12px;border-radius:10px;background:#09111a;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
+        <input id="inp-v5-toolbox-search" type="search" placeholder="Instant find any V8.3 tool (e.g. Giant Down-Box, Sub Rotation Buzzer, Penalty Spot Calculator, 60s Timeout, Rush/Pass, Marathon OLED)..." style="width:100%;padding:9px 12px;border-radius:10px;background:#09111a;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="primary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="all">All V8.2 Tools</button>
+          <button type="button" class="primary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="all">All V8.3 Tools</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="broadcast">Broadcast &amp; Live Crew</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="analytics">Analytics &amp; Playbook</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.76rem;" data-v5-toolbox-filter="league">Coaching, Rules &amp; Season</button>
@@ -1768,6 +1768,55 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Booster Budget</span><span class="pro-tile-meta">$0.00 Treasury &amp; .CSV</span></span>
+          </button>
+
+          <button id="btn-toolbox-giant-downbox" type="button" class="pro-command-tile pro-command-tile--accent">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M11 9l2-1v8M9 16h6"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Giant 1•2•3•4 Down-Box</span><span class="pro-tile-meta">Watch 4 &amp; Turf Indicator</span></span>
+          </button>
+
+          <button id="btn-toolbox-sub-buzzer" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Sub Rotation Buzzer</span><span class="pro-tile-meta">Auto-Loop Platoon A/B/C</span></span>
+          </button>
+
+          <button id="btn-toolbox-penalty-spot-calc" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Penalty Spot Calc</span><span class="pro-tile-meta">Crown + Half-Distance</span></span>
+          </button>
+
+          <button id="btn-toolbox-timeout-huddle" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4v16M18 4v16M6 12h12"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">60s/30s Timeout Clock</span><span class="pro-tile-meta">0:15 First-Whistle Buzz</span></span>
+          </button>
+
+          <button id="btn-toolbox-fav-haptics" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">★ Team Red-Zone Buzz</span><span class="pro-tile-meta">Live Score Wrist Haptics</span></span>
+          </button>
+
+          <button id="btn-toolbox-glove-rushpass" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Glove Rush / Pass</span><span class="pro-tile-meta">Run/Pass % by Down</span></span>
+          </button>
+
+          <button id="btn-toolbox-marathon-battery" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="7" width="18" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/><polyline points="11 9 9 12 13 12 11 15"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Marathon Turf OLED</span><span class="pro-tile-meta">4-Game Battery Saver</span></span>
           </button>
 
           <button id="btn-autopilot-toggle" type="button" class="pro-command-tile" aria-pressed="true">

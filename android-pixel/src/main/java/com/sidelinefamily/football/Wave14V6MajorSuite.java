@@ -646,7 +646,7 @@ public final class Wave14V6MajorSuite {
         modeRow.setGravity(Gravity.CENTER_VERTICAL);
 
         final String[][] modes = {
-            {"all_pro", "V8.2 All-Pro"},
+            {"all_pro", "V8.3 All-Pro"},
             {"family", "Family Fan"},
             {"coach", "Head Coach"},
             {"referee", "Referee"}
@@ -715,7 +715,42 @@ public final class Wave14V6MajorSuite {
         actRow.setOrientation(LinearLayout.HORIZONTAL);
         actRow.setPadding(0, dp(activity, 8), 0, 0);
 
+        final Runnable refreshCallbackRunnable =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (dbHelper != null) dbHelper.saveActiveDraft(game);
+                        if (callbacks != null) callbacks.onRefreshUi();
+                    }
+                };
+
         if ("family".equals(mode)) {
+            addDockChip(
+                    activity,
+                    actRow,
+                    "★ Team Red-Zone Buzz",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showFavoriteTeamHapticsSheet(
+                                    activity, theme, soundEngine);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "⚡ Marathon OLED",
+                    0xFF142B22,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showMarathonTurfBatterySaverSheet(
+                                    activity, theme, refreshCallbackRunnable);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,
@@ -857,6 +892,45 @@ public final class Wave14V6MajorSuite {
                         }
                     });
         } else if ("coach".equals(mode)) {
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Sub Rotation Buzzer",
+                    0xFF142B22,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showWristSubRotationBuzzerSheet(
+                                    activity, theme, soundEngine);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Glove Rush/Pass",
+                    0xFF1A293B,
+                    SKY,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showGloveTapRushPassCounterSheet(
+                                    activity, theme, game, soundEngine);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "60s/30s Timeout",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showTimeoutHuddleCountdownSheet(
+                                    activity, theme, game, soundEngine, refreshCallbackRunnable);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,
@@ -1028,6 +1102,45 @@ public final class Wave14V6MajorSuite {
             addDockChip(
                     activity,
                     actRow,
+                    "Giant 1•2•3•4 Down-Box",
+                    0xFF142B22,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showGiantDownBoxModeSheet(
+                                    activity, theme, game, refreshCallbackRunnable);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Penalty Spot Calc",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showCrownPenaltySpotCalculatorSheet(
+                                    activity, theme, game, refreshCallbackRunnable);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "60s/30s Timeout",
+                    0xFF1A293B,
+                    SKY,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showTimeoutHuddleCountdownSheet(
+                                    activity, theme, game, soundEngine, refreshCallbackRunnable);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
                     "Pre-Game Sign-Off",
                     0xFF1A293B,
                     EMERALD,
@@ -1104,7 +1217,59 @@ public final class Wave14V6MajorSuite {
                         }
                     });
         } else {
-            // V8.2 All-Pro Default
+            // V8.3 All-Pro Default
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Giant 1•2•3•4 Down-Box",
+                    0xFF142B22,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showGiantDownBoxModeSheet(
+                                    activity, theme, game, refreshCallbackRunnable);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Sub Rotation Buzzer",
+                    0xFF1A293B,
+                    GOLD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showWristSubRotationBuzzerSheet(
+                                    activity, theme, soundEngine);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "Penalty Spot Calc",
+                    0xFF1A293B,
+                    SKY,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showCrownPenaltySpotCalculatorSheet(
+                                    activity, theme, game, refreshCallbackRunnable);
+                        }
+                    });
+            addDockChip(
+                    activity,
+                    actRow,
+                    "⚡ Marathon OLED",
+                    0xFF142B22,
+                    EMERALD,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            Wave21Watch4SuperpowersSuite.showMarathonTurfBatterySaverSheet(
+                                    activity, theme, refreshCallbackRunnable);
+                        }
+                    });
             addDockChip(
                     activity,
                     actRow,

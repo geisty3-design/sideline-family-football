@@ -1640,9 +1640,155 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_stadium_aerial,
                 theme.primary,
-                "SIDELINE STUDIO V8.2  •  PRACTICE ROLL CALL, RTP MEDICAL HOLDS & PARENT COMMS",
-                "COMMAND CENTER V8.2",
+                "SIDELINE STUDIO V8.3  •  WATCH 4 GIANT DOWN-BOX, CROWN PENALTY SPOTTER & MARATHON OLED",
+                "COMMAND CENTER V8.3",
                 heroStrip));
+        body.addView(spaceV(14));
+
+        // Section V8.3: Wave 21 Priority #4 Pixel Watch 4 Standalone Sideline Superpowers
+        body.addView(makeSectionMicroKicker("V8.3 PIXEL WATCH 4 SIDELINE SUPERPOWERS"));
+        body.addView(spaceV(6));
+        LinearLayout secV83 = makeGlassCard(theme.glassTileBg);
+
+        final Runnable persistAndRenderState =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        soundEngine.triggerTick();
+                        dbHelper.saveActiveDraft(game);
+                        renderAllChromeAndContent();
+                    }
+                };
+
+        addVectorCommandPair(
+                secV83,
+                ProStudioUi.ICON_JUMBOTRON,
+                "Giant 1•2•3•4 Down-Box",
+                "Sunlight full-screen box",
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave21Watch4SuperpowersSuite.showGiantDownBoxModeSheet(
+                                MainActivity.this, theme, game, persistAndRenderState);
+                    }
+                },
+                ProStudioUi.ICON_STOPWATCH,
+                "Sub Rotation Auto-Buzzer",
+                "Auto-loop Platoon A/B/C",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave21Watch4SuperpowersSuite.showWristSubRotationBuzzerSheet(
+                                MainActivity.this, theme, soundEngine);
+                    }
+                });
+        secV83.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV83,
+                ProStudioUi.ICON_FLAG,
+                "Penalty Spot Calculator",
+                "Crown + Half-Distance",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave21Watch4SuperpowersSuite.showCrownPenaltySpotCalculatorSheet(
+                                MainActivity.this, theme, game, persistAndRenderState);
+                    }
+                },
+                ProStudioUi.ICON_CLOCK,
+                "60s/30s Timeout Clock",
+                "0:15 first-whistle buzz",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave21Watch4SuperpowersSuite.showTimeoutHuddleCountdownSheet(
+                                MainActivity.this,
+                                theme,
+                                game,
+                                soundEngine,
+                                persistAndRenderState);
+                    }
+                });
+        secV83.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV83,
+                ProStudioUi.ICON_LIVE_SIGNAL,
+                "★ Team Red-Zone Haptics",
+                "Live score & RZ buzz",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave21Watch4SuperpowersSuite.showFavoriteTeamHapticsSheet(
+                                MainActivity.this, theme, soundEngine);
+                    }
+                },
+                ProStudioUi.ICON_FOOTBALL,
+                "Glove Rush / Pass",
+                "Run/Pass % by down",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave21Watch4SuperpowersSuite.showGloveTapRushPassCounterSheet(
+                                MainActivity.this, theme, game, soundEngine);
+                    }
+                });
+        secV83.addView(spaceV(9));
+
+        addVectorCommandPair(
+                secV83,
+                ProStudioUi.ICON_AOD,
+                "Marathon Turf OLED",
+                "4-game battery saver",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave21Watch4SuperpowersSuite.showMarathonTurfBatterySaverSheet(
+                                MainActivity.this,
+                                theme,
+                                new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        renderAllChromeAndContent();
+                                    }
+                                });
+                    }
+                },
+                ProStudioUi.ICON_WATCH,
+                "PA & Watch 4 Sync",
+                "6-digit PIN wrist pair",
+                theme.glassCardBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showPaAnnouncerAndWatchSheet();
+                    }
+                });
+        body.addView(secV83);
         body.addView(spaceV(14));
 
         // Section V8.2: Wave 20 Priority #3 Weekly Team Operations, Practice Attendance & Parent Comms

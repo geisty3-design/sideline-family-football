@@ -334,7 +334,7 @@ public final class WatchMainActivity extends Activity {
         public void run() {
             if (isFinishing() || store == null || !store.isSyncEnabled()) return;
             store.pollFromPhoneOrWebAsync();
-            clockHandler.postDelayed(this, 2200L);
+            clockHandler.postDelayed(this, isWatchMarathonEcoSync() ? 6500L : 2200L);
         }
     };
 
@@ -1453,6 +1453,104 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
+                "Giant 1•2•3•4 Down-Box Mode",
+                0xCC122D22,
+                0xFF50E39A,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchGiantDownBoxDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "Crown Penalty Spot & Half-Dist",
+                0xCC262010,
+                GOLD_BG,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchCrownPenaltySpotCalcDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "60s / 30s Timeout Huddle Clock",
+                0xCC162536,
+                0xFF38BDF8,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchTimeoutHuddleDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "Wrist Sub Rotation Auto-Buzzer",
+                0xCC152B23,
+                0xFF50E39A,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchSubRotationAutoBuzzerDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "Glove-Tap Rush / Pass Counter",
+                0xCC152736,
+                0xFF38BDF8,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchGloveRushPassDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "★ Team Score & Red-Zone Buzz",
+                0xCC262010,
+                GOLD_BG,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchFavoriteTeamHapticsDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
+                "⚡ 4-Qtr Marathon Battery Saver",
+                0xCC11281E,
+                0xFF50E39A,
+                10.5f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        showWatchMarathonBatterySaverDialog();
+                    }
+                }));
+        col.addView(spaceV(5));
+
+        col.addView(makeWatchPill(
                 "Practice Roll-Call & RTP Holds",
                 0xCC162B24,
                 0xFF50E39A,
@@ -1481,7 +1579,7 @@ public final class WatchMainActivity extends Activity {
         col.addView(spaceV(5));
 
         col.addView(makeWatchPill(
-                "V8.2 Gameday Quick-Tile Card",
+                "V8.3 Gameday Quick-Tile Card",
                 0xCC1B281E,
                 0xFF50E39A,
                 10.5f,
@@ -4179,6 +4277,51 @@ public final class WatchMainActivity extends Activity {
 
         col.addView(
                 makeWatchPill(
+                        "Giant 1•2•3•4 Down-Box Mode",
+                        0xCC122D22,
+                        0xFF50E39A,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchGiantDownBoxDialog();
+                            }
+                        }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
+                        "Crown Penalty Spot & Half-Dist",
+                        0xCC262010,
+                        GOLD_BG,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchCrownPenaltySpotCalcDialog();
+                            }
+                        }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
+                        "⚡ 4-Qtr Marathon Battery Saver",
+                        0xCC11281E,
+                        0xFF50E39A,
+                        10.5f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                showWatchMarathonBatterySaverDialog();
+                            }
+                        }));
+        col.addView(spaceV(4));
+
+        col.addView(
+                makeWatchPill(
                         "Practice Roll-Call & RTP Holds",
                         0xCC162B24,
                         0xFF50E39A,
@@ -6229,6 +6372,1268 @@ public final class WatchMainActivity extends Activity {
                                                         .apply();
                                                 haptics.buttonClick();
                                                 toast("Team Ops counters reset to 0");
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // V8.3 (WAVE 21): PIXEL WATCH 4 STANDALONE SIDELINE SUPERPOWERS
+    // =========================================================================
+    private boolean isWatchMarathonEcoSync() {
+        return getSharedPreferences("sideline_watch_v83_superpowers", MODE_PRIVATE)
+                .getBoolean("v83_eco_sync", false);
+    }
+
+    private void applyWatchMarathonRingProfile() {
+        boolean dim =
+                getSharedPreferences("sideline_watch_v83_superpowers", MODE_PRIVATE)
+                        .getBoolean("v83_oled_dim_ring", false);
+        if (ringView != null) {
+            ringView.setAlpha(dim ? 0.46f : 1.0f);
+        }
+    }
+
+    // 1. WRIST SUBSTITUTION ROTATION TIMER & AUTO-BUZZER
+    private void showWatchSubRotationAutoBuzzerDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v83_superpowers", MODE_PRIVATE);
+        final String[] platoons = {"PLATOON A", "PLATOON B", "PLATOON C"};
+        final int[] presetSec = {sp.getInt("v83_sub_preset", 180)};
+        final int[] remSec = {presetSec[0]};
+        final boolean[] autoLoop = {sp.getBoolean("v83_sub_autoloop", true)};
+        final int[] platIdx = {sp.getInt("v83_sub_plat_idx", 0)};
+        final int[] completed = {sp.getInt("v83_sub_completed", 0)};
+        final boolean[] running = {false};
+        final TextView[] clockTvRef = new TextView[1];
+        final Runnable[] rebuild = new Runnable[1];
+
+        final Runnable tick =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!running[0] || !dlg.isShowing() || isFinishing()) return;
+                        if (remSec[0] > 0) {
+                            remSec[0]--;
+                            if (clockTvRef[0] != null) {
+                                clockTvRef[0].setText(GameState.formatClock(remSec[0]));
+                            }
+                        }
+                        if (remSec[0] <= 0) {
+                            completed[0]++;
+                            platIdx[0] = (platIdx[0] + 1) % platoons.length;
+                            sp.edit()
+                                    .putInt("v83_sub_plat_idx", platIdx[0])
+                                    .putInt("v83_sub_completed", completed[0])
+                                    .apply();
+                            haptics.twoMinuteWarningAlert();
+                            toast("🔄 SEND IN " + platoons[platIdx[0]]);
+                            remSec[0] = presetSec[0];
+                            if (autoLoop[0]) {
+                                rebuild[0].run();
+                                clockHandler.postDelayed(this, 1000L);
+                            } else {
+                                running[0] = false;
+                                rebuild[0].run();
+                            }
+                            return;
+                        }
+                        clockHandler.postDelayed(this, 1000L);
+                    }
+                };
+
+        dlg.setOnDismissListener(
+                new android.content.DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(android.content.DialogInterface d) {
+                        running[0] = false;
+                        clockHandler.removeCallbacks(tick);
+                    }
+                });
+
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout card = new LinearLayout(WatchMainActivity.this);
+                        card.setOrientation(LinearLayout.VERTICAL);
+                        card.setGravity(Gravity.CENTER);
+                        card.setPadding(dp(9), dp(7), dp(9), dp(7));
+                        card.setBackground(
+                                UiTheme.roundedShape(
+                                        WatchMainActivity.this,
+                                        0xE60D1A16,
+                                        16f,
+                                        0xFF50E39A,
+                                        1.4f));
+
+                        TextView tvPlat =
+                                makeWatchText(
+                                        "ON FIELD: " + platoons[platIdx[0] % platoons.length],
+                                        10f,
+                                        GOLD_BG,
+                                        true);
+                        tvPlat.setGravity(Gravity.CENTER);
+                        card.addView(tvPlat);
+
+                        TextView tvClk =
+                                makeWatchText(
+                                        GameState.formatClock(remSec[0]),
+                                        26f,
+                                        running[0] ? 0xFF50E39A : Color.WHITE,
+                                        true);
+                        ProStudioUi.applyTabularDisplay(tvClk, 0.02f);
+                        tvClk.setGravity(Gravity.CENTER);
+                        clockTvRef[0] = tvClk;
+                        card.addView(tvClk);
+
+                        TextView tvRot =
+                                makeWatchText(
+                                        "Rotations: " + completed[0],
+                                        9.2f,
+                                        0xFFB8C7D9,
+                                        false);
+                        tvRot.setGravity(Gravity.CENTER);
+                        card.addView(tvRot);
+                        col.addView(card);
+                        col.addView(spaceV(5));
+
+                        LinearLayout pRow = new LinearLayout(WatchMainActivity.this);
+                        pRow.setOrientation(LinearLayout.HORIZONTAL);
+                        final int[] secs = {120, 180, 240};
+                        for (int i = 0; i < secs.length; i++) {
+                            final int sVal = secs[i];
+                            if (i > 0) pRow.addView(spaceH(4));
+                            boolean sel = presetSec[0] == sVal;
+                            pRow.addView(
+                                    makeWatchPill(
+                                            (sVal / 60) + "m",
+                                            sel ? GOLD_BG : 0xCC1A222A,
+                                            sel ? GOLD_FG : Color.WHITE,
+                                            9.8f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    running[0] = false;
+                                                    clockHandler.removeCallbacks(tick);
+                                                    presetSec[0] = sVal;
+                                                    remSec[0] = sVal;
+                                                    sp.edit().putInt("v83_sub_preset", sVal).apply();
+                                                    haptics.crownTick();
+                                                    rebuild[0].run();
+                                                }
+                                            }),
+                                    new LinearLayout.LayoutParams(
+                                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        }
+                        col.addView(pRow);
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        running[0] ? "⏸ Pause Buzzer" : "▶ Start Auto-Buzzer",
+                                        0xFF1F6E43,
+                                        Color.WHITE,
+                                        10.6f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                running[0] = !running[0];
+                                                clockHandler.removeCallbacks(tick);
+                                                if (running[0]) {
+                                                    clockHandler.postDelayed(tick, 1000L);
+                                                }
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Auto-Loop Platoons: " + (autoLoop[0] ? "ON ✓" : "OFF"),
+                                        autoLoop[0] ? 0xCC142B22 : 0xCC1E2730,
+                                        autoLoop[0] ? 0xFF50E39A : Color.WHITE,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                autoLoop[0] = !autoLoop[0];
+                                                sp.edit()
+                                                        .putBoolean("v83_sub_autoloop", autoLoop[0])
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Reset Rotations (0)",
+                                        0xCC2B161E,
+                                        0xFFFF5C6C,
+                                        9.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                running[0] = false;
+                                                clockHandler.removeCallbacks(tick);
+                                                completed[0] = 0;
+                                                platIdx[0] = 0;
+                                                remSec[0] = presetSec[0];
+                                                sp.edit()
+                                                        .putInt("v83_sub_plat_idx", 0)
+                                                        .putInt("v83_sub_completed", 0)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // 2. WATCH 4 GIANT FULL-SCREEN 1 • 2 • 3 • 4 DOWN-BOX MODE (TAP + ROTATING CROWN)
+    private void showWatchGiantDownBoxDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        final FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        root.setFocusable(true);
+        root.setFocusableInTouchMode(true);
+        final float[] crownAcc = {0f};
+        final Runnable[] rebuild = new Runnable[1];
+
+        root.setOnGenericMotionListener(
+                new View.OnGenericMotionListener() {
+                    @Override
+                    public boolean onGenericMotion(View v, MotionEvent event) {
+                        if (event.getAction() == MotionEvent.ACTION_SCROLL
+                                && event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
+                            float delta = -event.getAxisValue(MotionEvent.AXIS_SCROLL);
+                            crownAcc[0] += delta;
+                            if (Math.abs(crownAcc[0]) >= 0.45f) {
+                                int step = crownAcc[0] > 0 ? 1 : -1;
+                                crownAcc[0] = 0f;
+                                pushWatchUndo();
+                                int nextD = game.down + step;
+                                if (nextD > 4) nextD = 1;
+                                if (nextD < 1) nextD = 4;
+                                game.down = nextD;
+                                haptics.crownTick();
+                                persistAndSync();
+                                renderCurrentFace();
+                                rebuild[0].run();
+                            }
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        root.removeAllViews();
+                        int pad = computeCircularSafePad();
+                        int d = Math.max(1, Math.min(4, game.down));
+                        int colAcc = d == 4 ? 0xFFFF5C6C : (d == 3 ? GOLD_BG : 0xFF50E39A);
+
+                        LinearLayout box = new LinearLayout(WatchMainActivity.this);
+                        box.setOrientation(LinearLayout.VERTICAL);
+                        box.setGravity(Gravity.CENTER);
+                        box.setPadding(pad, pad, pad, pad);
+                        box.setBackground(
+                                UiTheme.roundedShape(
+                                        WatchMainActivity.this,
+                                        Color.BLACK,
+                                        999f,
+                                        colAcc,
+                                        2.8f));
+
+                        String poss =
+                                abbreviateTeam(
+                                        "away".equals(game.possession)
+                                                ? game.awayName
+                                                : game.homeName);
+                        TextView tvTop =
+                                makeWatchText(
+                                        poss + "  •  " + shortDownAndSpot(),
+                                        10.2f,
+                                        GOLD_BG,
+                                        true);
+                        tvTop.setGravity(Gravity.CENTER);
+                        box.addView(tvTop);
+
+                        TextView tvGiant =
+                                makeWatchText(String.valueOf(d), 76f, colAcc, true);
+                        ProStudioUi.applyTabularDisplay(tvGiant, 0.0f);
+                        tvGiant.setIncludeFontPadding(false);
+                        tvGiant.setGravity(Gravity.CENTER);
+                        tvGiant.setOnClickListener(
+                                new View.OnClickListener() {
+                                    @Override
+                                    public void onClick(View v) {
+                                        advanceNextDown();
+                                        rebuild[0].run();
+                                    }
+                                });
+                        box.addView(tvGiant);
+
+                        LinearLayout btnRow = new LinearLayout(WatchMainActivity.this);
+                        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+                        btnRow.setGravity(Gravity.CENTER);
+                        btnRow.addView(
+                                makeWatchPill(
+                                        "1ST",
+                                        0xFF1F6E43,
+                                        Color.WHITE,
+                                        9.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                awardFirstDown();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        btnRow.addView(spaceH(4));
+                        btnRow.addView(
+                                makeWatchPill(
+                                        "⇄ FLIP",
+                                        0xCC182636,
+                                        0xFF38BDF8,
+                                        9.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                flipPossession();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        btnRow.addView(spaceH(4));
+                        btnRow.addView(
+                                makeWatchPill(
+                                        "✕",
+                                        0xCC2A1A20,
+                                        Color.WHITE,
+                                        9.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        box.addView(btnRow);
+
+                        root.addView(
+                                box,
+                                new FrameLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT));
+                        root.requestFocus();
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(root);
+        dlg.show();
+    }
+
+    // 3. ROTATING-CROWN PENALTY ENFORCEMENT SPOT & HALF-DISTANCE CALCULATOR
+    private void showWatchCrownPenaltySpotCalcDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final boolean[] againstOff = {true};
+        final int[] penYds = {5};
+        final int[] spotDelta = {0};
+        final boolean[] autoFirst = {false};
+        final boolean[] lossDown = {false};
+        final float[] crownAcc = {0f};
+        final Runnable[] rebuild = new Runnable[1];
+
+        sv.setFocusable(true);
+        sv.setFocusableInTouchMode(true);
+        sv.setOnGenericMotionListener(
+                new View.OnGenericMotionListener() {
+                    @Override
+                    public boolean onGenericMotion(View v, MotionEvent event) {
+                        if (event.getAction() == MotionEvent.ACTION_SCROLL
+                                && event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
+                            float delta = -event.getAxisValue(MotionEvent.AXIS_SCROLL);
+                            crownAcc[0] += delta;
+                            if (Math.abs(crownAcc[0]) >= 0.45f) {
+                                spotDelta[0] += (crownAcc[0] > 0 ? 1 : -1);
+                                crownAcc[0] = 0f;
+                                haptics.crownTick();
+                                rebuild[0].run();
+                            }
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        int fLen = Math.max(40, game.fieldLength);
+                        boolean awayHas = "away".equals(game.possession);
+                        int los = Math.max(1, Math.min(fLen - 1, game.ballOn));
+                        int enfSpot =
+                                Math.max(
+                                        1,
+                                        Math.min(
+                                                fLen - 1,
+                                                awayHas
+                                                        ? (los + spotDelta[0])
+                                                        : (los - spotDelta[0])));
+
+                        int distGoal =
+                                againstOff[0]
+                                        ? (awayHas ? enfSpot : (fLen - enfSpot))
+                                        : (awayHas ? (fLen - enfSpot) : enfSpot);
+                        boolean movePos = againstOff[0] ? !awayHas : awayHas;
+                        final boolean halfDist = (penYds[0] * 2) >= distGoal;
+                        final int applied = halfDist ? Math.max(1, distGoal / 2) : penYds[0];
+                        final int nextSpot =
+                                Math.max(
+                                        1,
+                                        Math.min(
+                                                fLen - 1,
+                                                enfSpot + (movePos ? applied : -applied)));
+
+                        int netGain = awayHas ? (nextSpot - los) : (los - nextSpot);
+                        int cDown = Math.max(1, Math.min(4, game.down));
+                        int cYtg = Math.max(1, game.yardsToGo - netGain);
+                        boolean tod = false;
+                        if (!againstOff[0] && (autoFirst[0] || netGain >= game.yardsToGo)) {
+                            cDown = 1;
+                            int rg = awayHas ? (fLen - nextSpot) : nextSpot;
+                            cYtg = Math.min(10, rg);
+                        } else if (againstOff[0] && lossDown[0]) {
+                            if (cDown >= 4) {
+                                tod = true;
+                                cDown = 1;
+                                cYtg = 10;
+                            } else {
+                                cDown++;
+                            }
+                        }
+                        final int fDown = cDown;
+                        final int fYtg = cYtg;
+                        final boolean fTod = tod;
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout box = new LinearLayout(WatchMainActivity.this);
+                        box.setOrientation(LinearLayout.VERTICAL);
+                        box.setGravity(Gravity.CENTER);
+                        box.setPadding(dp(8), dp(7), dp(8), dp(7));
+                        box.setBackground(
+                                UiTheme.roundedShape(
+                                        WatchMainActivity.this,
+                                        0xE6141B24,
+                                        15f,
+                                        GOLD_BG,
+                                        1.4f));
+
+                        box.addView(
+                                makeWatchText(
+                                        los
+                                                + "y ➔ "
+                                                + nextSpot
+                                                + "y ("
+                                                + (againstOff[0] ? "-" : "+")
+                                                + applied
+                                                + "y)",
+                                        12.2f,
+                                        0xFF50E39A,
+                                        true));
+                        box.addView(
+                                makeWatchText(
+                                        (halfDist ? "HALF-DISTANCE • " : "")
+                                                + (fTod
+                                                        ? "TURNOVER"
+                                                        : ("Down " + fDown + " & " + fYtg)),
+                                        9.4f,
+                                        GOLD_BG,
+                                        true));
+                        box.addView(
+                                makeWatchText(
+                                        "Crown = Foul Spot ("
+                                                + (spotDelta[0] >= 0
+                                                        ? "+" + spotDelta[0]
+                                                        : spotDelta[0])
+                                                + "y)",
+                                        9f,
+                                        0xFFB8C7D9,
+                                        false));
+                        col.addView(box);
+                        col.addView(spaceV(4));
+
+                        LinearLayout sRow = new LinearLayout(WatchMainActivity.this);
+                        sRow.setOrientation(LinearLayout.HORIZONTAL);
+                        sRow.addView(
+                                makeWatchPill(
+                                        "OFF",
+                                        againstOff[0] ? GOLD_BG : 0xCC1A222A,
+                                        againstOff[0] ? GOLD_FG : Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                againstOff[0] = true;
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        sRow.addView(spaceH(4));
+                        sRow.addView(
+                                makeWatchPill(
+                                        "DEF",
+                                        !againstOff[0] ? 0xFF1F6E43 : 0xCC1A222A,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                againstOff[0] = false;
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        col.addView(sRow);
+                        col.addView(spaceV(4));
+
+                        LinearLayout yRow = new LinearLayout(WatchMainActivity.this);
+                        yRow.setOrientation(LinearLayout.HORIZONTAL);
+                        final int[] yds = {5, 10, 15};
+                        for (int i = 0; i < yds.length; i++) {
+                            final int yv = yds[i];
+                            if (i > 0) yRow.addView(spaceH(4));
+                            boolean sel = penYds[0] == yv;
+                            yRow.addView(
+                                    makeWatchPill(
+                                            yv + "y",
+                                            sel ? 0xFF38BDF8 : 0xCC1A222A,
+                                            sel ? GOLD_FG : Color.WHITE,
+                                            10f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    penYds[0] = yv;
+                                                    haptics.crownTick();
+                                                    rebuild[0].run();
+                                                }
+                                            }),
+                                    new LinearLayout.LayoutParams(
+                                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        }
+                        col.addView(yRow);
+                        col.addView(spaceV(4));
+
+                        LinearLayout fRow = new LinearLayout(WatchMainActivity.this);
+                        fRow.setOrientation(LinearLayout.HORIZONTAL);
+                        fRow.addView(
+                                makeWatchPill(
+                                        lossDown[0] ? "LossDn ✓" : "LossDn",
+                                        lossDown[0] ? 0xCC3B161E : 0xCC1A222A,
+                                        Color.WHITE,
+                                        9.3f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                lossDown[0] = !lossDown[0];
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        fRow.addView(spaceH(4));
+                        fRow.addView(
+                                makeWatchPill(
+                                        autoFirst[0] ? "Auto1st ✓" : "Auto1st",
+                                        autoFirst[0] ? 0xFF1F6E43 : 0xCC1A222A,
+                                        Color.WHITE,
+                                        9.3f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                autoFirst[0] = !autoFirst[0];
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        col.addView(fRow);
+                        col.addView(spaceV(5));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Enforce on Chains (" + nextSpot + "y)",
+                                        0xFF1F6E43,
+                                        Color.WHITE,
+                                        10.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                pushWatchUndo();
+                                                game.ballOn = nextSpot;
+                                                if (fTod) {
+                                                    game.possession =
+                                                            "away".equals(game.possession)
+                                                                    ? "home"
+                                                                    : "away";
+                                                    highlightedSide = game.possession;
+                                                }
+                                                game.down = fDown;
+                                                game.yardsToGo = fYtg;
+                                                haptics.refereeWhistle();
+                                                persistAndSync();
+                                                renderCurrentFace();
+                                                dlg.dismiss();
+                                                toast("Enforced -> " + nextSpot + "y");
+                                            }
+                                        }));
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // 4. WRIST 60s / 30s TIMEOUT HUDDLE COUNTDOWN
+    private void showWatchTimeoutHuddleDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final int[] preset = {60};
+        final int[] rem = {60};
+        final boolean[] running = {false};
+        final boolean[] warned15 = {false};
+        final TextView[] tvRef = new TextView[1];
+        final Runnable[] rebuild = new Runnable[1];
+
+        final Runnable tick =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!running[0] || !dlg.isShowing() || isFinishing()) return;
+                        if (rem[0] > 0) {
+                            rem[0]--;
+                            if (tvRef[0] != null) {
+                                tvRef[0].setText(GameState.formatClock(rem[0]));
+                            }
+                            if (rem[0] == 15 && !warned15[0]) {
+                                warned15[0] = true;
+                                haptics.refereeWhistle();
+                                toast("0:15 BREAK HUDDLE!");
+                                rebuild[0].run();
+                            }
+                        }
+                        if (rem[0] <= 0) {
+                            running[0] = false;
+                            haptics.expiredHorn();
+                            toast("0:00 READY FOR PLAY!");
+                            rebuild[0].run();
+                            return;
+                        }
+                        clockHandler.postDelayed(this, 1000L);
+                    }
+                };
+
+        dlg.setOnDismissListener(
+                new android.content.DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(android.content.DialogInterface d) {
+                        running[0] = false;
+                        clockHandler.removeCallbacks(tick);
+                    }
+                });
+
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        boolean urgent = rem[0] <= 15 && rem[0] > 0;
+                        TextView tvClk =
+                                makeWatchText(
+                                        GameState.formatClock(rem[0]),
+                                        32f,
+                                        urgent ? 0xFFFF5C6C : 0xFF50E39A,
+                                        true);
+                        ProStudioUi.applyTabularDisplay(tvClk, 0.02f);
+                        tvClk.setGravity(Gravity.CENTER);
+                        tvRef[0] = tvClk;
+                        col.addView(tvClk);
+
+                        TextView tvNote =
+                                makeWatchText(
+                                        urgent ? "⚠ 15s FIRST WHISTLE" : "0:15 Whistle • 0:00 Horn",
+                                        9.3f,
+                                        GOLD_BG,
+                                        true);
+                        tvNote.setGravity(Gravity.CENTER);
+                        col.addView(tvNote);
+                        col.addView(spaceV(5));
+
+                        LinearLayout pRow = new LinearLayout(WatchMainActivity.this);
+                        pRow.setOrientation(LinearLayout.HORIZONTAL);
+                        pRow.addView(
+                                makeWatchPill(
+                                        "60s Full",
+                                        preset[0] == 60 ? GOLD_BG : 0xCC1A222A,
+                                        preset[0] == 60 ? GOLD_FG : Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                running[0] = false;
+                                                clockHandler.removeCallbacks(tick);
+                                                preset[0] = 60;
+                                                rem[0] = 60;
+                                                warned15[0] = false;
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        pRow.addView(spaceH(4));
+                        pRow.addView(
+                                makeWatchPill(
+                                        "30s Quick",
+                                        preset[0] == 30 ? GOLD_BG : 0xCC1A222A,
+                                        preset[0] == 30 ? GOLD_FG : Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                running[0] = false;
+                                                clockHandler.removeCallbacks(tick);
+                                                preset[0] = 30;
+                                                rem[0] = 30;
+                                                warned15[0] = false;
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        col.addView(pRow);
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        running[0] ? "⏸ Pause Timeout" : "▶ Start Timeout",
+                                        0xFF1F6E43,
+                                        Color.WHITE,
+                                        10.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                running[0] = !running[0];
+                                                clockHandler.removeCallbacks(tick);
+                                                if (running[0]) {
+                                                    clockHandler.postDelayed(tick, 1000L);
+                                                }
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout toRow = new LinearLayout(WatchMainActivity.this);
+                        toRow.setOrientation(LinearLayout.HORIZONTAL);
+                        toRow.addView(
+                                makeWatchPill(
+                                        abbreviateTeam(game.awayName)
+                                                + " TO ("
+                                                + game.awayTimeouts
+                                                + ")",
+                                        0xCC182636,
+                                        0xFF38BDF8,
+                                        9.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                if (game.awayTimeouts > 0) {
+                                                    pushWatchUndo();
+                                                    game.awayTimeouts--;
+                                                    haptics.buttonClick();
+                                                    persistAndSync();
+                                                    renderCurrentFace();
+                                                    rebuild[0].run();
+                                                }
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        toRow.addView(spaceH(4));
+                        toRow.addView(
+                                makeWatchPill(
+                                        abbreviateTeam(game.homeName)
+                                                + " TO ("
+                                                + game.homeTimeouts
+                                                + ")",
+                                        0xCC241F10,
+                                        GOLD_BG,
+                                        9.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                if (game.homeTimeouts > 0) {
+                                                    pushWatchUndo();
+                                                    game.homeTimeouts--;
+                                                    haptics.buttonClick();
+                                                    persistAndSync();
+                                                    renderCurrentFace();
+                                                    rebuild[0].run();
+                                                }
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        col.addView(toRow);
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // 5. WATCH 4 ★ FAVORITE TEAM LIVE SCORE & RED-ZONE HAPTICS
+    private void showWatchFavoriteTeamHapticsDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v83_superpowers", MODE_PRIVATE);
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        final boolean tdBuzz = sp.getBoolean("v83_fav_td", true);
+                        final boolean rzBuzz = sp.getBoolean("v83_fav_rz", true);
+                        final boolean q4Buzz = sp.getBoolean("v83_fav_4q", true);
+                        final boolean starHome = sp.getBoolean("v83_star_active_home", false);
+                        final boolean starAway = sp.getBoolean("v83_star_active_away", false);
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        TextView hdr =
+                                makeWatchText("★ TEAM SCORE & RED-ZONE BUZZ", 9.8f, GOLD_BG, true);
+                        hdr.setGravity(Gravity.CENTER);
+                        col.addView(hdr);
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        (starAway ? "★ " : "☆ ")
+                                                + abbreviateTeam(game.awayName)
+                                                + " Watchlist",
+                                        starAway ? GOLD_BG : 0xCC1A222A,
+                                        starAway ? GOLD_FG : Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putBoolean(
+                                                                "v83_star_active_away", !starAway)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        (starHome ? "★ " : "☆ ")
+                                                + abbreviateTeam(game.homeName)
+                                                + " Watchlist",
+                                        starHome ? GOLD_BG : 0xCC1A222A,
+                                        starHome ? GOLD_FG : Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putBoolean(
+                                                                "v83_star_active_home", !starHome)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "TD Triple-Pulse: " + (tdBuzz ? "ON ✓" : "OFF"),
+                                        tdBuzz ? 0xCC142B22 : 0xCC1E2730,
+                                        tdBuzz ? 0xFF50E39A : Color.WHITE,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putBoolean("v83_fav_td", !tdBuzz)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Red-Zone Alert: " + (rzBuzz ? "ON ✓" : "OFF"),
+                                        rzBuzz ? 0xCC142B22 : 0xCC1E2730,
+                                        rzBuzz ? 0xFF50E39A : Color.WHITE,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putBoolean("v83_fav_rz", !rzBuzz)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "4Q One-Score Buzz: " + (q4Buzz ? "ON ✓" : "OFF"),
+                                        q4Buzz ? 0xCC142B22 : 0xCC1E2730,
+                                        q4Buzz ? 0xFF50E39A : Color.WHITE,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putBoolean("v83_fav_4q", !q4Buzz)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(5));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Test Red-Zone & TD Wrist Buzz",
+                                        0xCC182636,
+                                        0xFF38BDF8,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                haptics.touchdownCelebration();
+                                                toast("★ Wrist Alert Pattern Fired!");
+                                            }
+                                        }));
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // 6. GLOVE-TAP QUICK RUSH / PASS SNAP TENDENCY COUNTER
+    private void showWatchGloveRushPassDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v83_superpowers", MODE_PRIVATE);
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        final int rush = sp.getInt("v83_glove_rush", 0);
+                        final int pass = sp.getInt("v83_glove_pass", 0);
+                        int tot = rush + pass;
+                        String pct =
+                                tot == 0
+                                        ? "0 / 0 SNAPS (—)"
+                                        : (Math.round((rush * 100f) / tot)
+                                                + "% RUN • "
+                                                + (100 - Math.round((rush * 100f) / tot))
+                                                + "% PASS");
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        TextView hdr = makeWatchText(pct, 11.2f, GOLD_BG, true);
+                        ProStudioUi.applyTabularDisplay(hdr, 0.02f);
+                        hdr.setGravity(Gravity.CENTER);
+                        col.addView(hdr);
+                        col.addView(spaceV(5));
+
+                        LinearLayout big = new LinearLayout(WatchMainActivity.this);
+                        big.setOrientation(LinearLayout.HORIZONTAL);
+                        TextView bRush =
+                                makeWatchPill(
+                                        "RUSH\n" + rush,
+                                        0xFF17452F,
+                                        0xFF50E39A,
+                                        13f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putInt("v83_glove_rush", rush + 1)
+                                                        .apply();
+                                                haptics.crownTick();
+                                                rebuild[0].run();
+                                            }
+                                        });
+                        bRush.setSingleLine(false);
+                        bRush.setMinHeight(dp(64));
+                        big.addView(
+                                bRush,
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        big.addView(spaceH(5));
+
+                        TextView bPass =
+                                makeWatchPill(
+                                        "PASS\n" + pass,
+                                        0xFF16324A,
+                                        0xFF38BDF8,
+                                        13f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putInt("v83_glove_pass", pass + 1)
+                                                        .apply();
+                                                haptics.crownTick();
+                                                rebuild[0].run();
+                                            }
+                                        });
+                        bPass.setSingleLine(false);
+                        bPass.setMinHeight(dp(64));
+                        big.addView(
+                                bPass,
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        col.addView(big);
+                        col.addView(spaceV(5));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Reset Rush / Pass (0)",
+                                        0xCC2B161E,
+                                        0xFFFF5C6C,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putInt("v83_glove_rush", 0)
+                                                        .putInt("v83_glove_pass", 0)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // 7. 4-QUARTER MARATHON TURF OLED BATTERY-SAVER MODE
+    private void showWatchMarathonBatterySaverDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v83_superpowers", MODE_PRIVATE);
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        final boolean dimRing = sp.getBoolean("v83_oled_dim_ring", false);
+                        final boolean ecoSync = sp.getBoolean("v83_eco_sync", false);
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        TextView hdr =
+                                makeWatchText(
+                                        (dimRing || ecoSync)
+                                                ? "⚡ MARATHON SAVER ACTIVE"
+                                                : "4-QTR MARATHON OLED SAVER",
+                                        10.2f,
+                                        (dimRing || ecoSync) ? 0xFF50E39A : GOLD_BG,
+                                        true);
+                        hdr.setGravity(Gravity.CENTER);
+                        col.addView(hdr);
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "True-Black Ring Dimmer: " + (dimRing ? "ON ✓" : "OFF"),
+                                        dimRing ? 0xCC142B22 : 0xCC1E2730,
+                                        dimRing ? 0xFF50E39A : Color.WHITE,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putBoolean("v83_oled_dim_ring", !dimRing)
+                                                        .apply();
+                                                applyWatchMarathonRingProfile();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Eco Sync (6.5s Poll): " + (ecoSync ? "ON ✓" : "OFF"),
+                                        ecoSync ? 0xCC142B22 : 0xCC1E2730,
+                                        ecoSync ? 0xFF50E39A : Color.WHITE,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putBoolean("v83_eco_sync", !ecoSync)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Enable Full 4-Game Saver",
+                                        0xFF1F6E43,
+                                        Color.WHITE,
+                                        10.2f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putBoolean("v83_oled_dim_ring", true)
+                                                        .putBoolean("v83_eco_sync", true)
+                                                        .apply();
+                                                store.setAutoAodEnabled(true);
+                                                applyWatchMarathonRingProfile();
+                                                haptics.buttonClick();
+                                                toast("⚡ 4-Game Marathon Mode ON");
                                                 rebuild[0].run();
                                             }
                                         }));
