@@ -1449,6 +1449,20 @@ public final class WatchMainActivity extends Activity {
                             showWatchChainGangClipDialog();
                         }
                     }));
+            col.addView(spaceV(5));
+
+            col.addView(makeWatchPill(
+                    "Protest & Bylaw Citation Card",
+                    0xCC282010,
+                    GOLD_BG,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchProtestCitationDialog();
+                        }
+                    }));
         } else if ("safety".equals(watchToolsCategory)) {
             col.addView(makeWatchPill(
                     "AED & 911 Gate Emergency",
@@ -1501,6 +1515,20 @@ public final class WatchMainActivity extends Activity {
                         public void onClick(View v) {
                             haptics.buttonClick();
                             showWatchSubRotationAutoBuzzerDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
+
+            col.addView(makeWatchPill(
+                    "MPR, Striper & Tweener Guard",
+                    0xCC241E10,
+                    GOLD_BG,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchYouthComplianceGuardDialog();
                         }
                     }));
             col.addView(spaceV(5));
@@ -7676,6 +7704,462 @@ public final class WatchMainActivity extends Activity {
                                                 rebuild[0].run();
                                             }
                                         }));
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // STANDALONE WRIST PROTEST & BYLAW CITATION CARD (Ref Tab)
+    // =========================================================================
+    private void showWatchProtestCitationDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v84_compliance", MODE_PRIVATE);
+
+        final String[][] rules = {
+            {
+                "BAYFL Art. XIV • 24h Protest",
+                "Rule misapplication must be filed within 24 hrs ($100 fee; $250 appeal). Judgment calls not protestable."
+            },
+            {
+                "BAYFL Mighty/JV Mites • No Blitz",
+                "Max 6 on LOS; LBs/DBs stationary until snap/handoff. Illegal blitz = 15-yd foul."
+            },
+            {
+                "BAYFL JV • 20-Yd Walk-Off Punt",
+                "Mighty Mites JV & Mites JV may declare protected 20-yd Walk-Off Punt (half-dist inside opp 40)."
+            },
+            {
+                "BAYFL Mercy (22 Opt / 35 PIAA)",
+                "Running clock option at 22+ pts in 2H; mandatory PIAA running clock at 35+ pts."
+            },
+            {
+                "BAYFL PAT (+2 Kick / +2 5-Yd)",
+                "TD=6; Std Run/Pass=+1; 5-Yd Run/Pass=+2; Kicked PAT=+2; FG=+3."
+            },
+            {
+                "NFHS 3-4 & 10-4 • Untimed/Half",
+                "Period extends on accepted live-ball foul; penalty never exceeds half-distance to goal."
+            }
+        };
+        final int[] ruleIdx = {0};
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        final String snap =
+                                game.getPeriodShortLabel(game.period)
+                                        + " "
+                                        + GameState.formatClock(game.clockSeconds)
+                                        + " • "
+                                        + game.awayScore
+                                        + "-"
+                                        + game.homeScore
+                                        + " • "
+                                        + game.down
+                                        + "&"
+                                        + game.yardsToGo
+                                        + " @"
+                                        + game.ballOn;
+                        TextView tvSnap = makeWatchText(snap, 9.6f, 0xFF50E39A, true);
+                        tvSnap.setGravity(Gravity.CENTER);
+                        col.addView(tvSnap);
+                        col.addView(spaceV(4));
+
+                        final String[] cur = rules[ruleIdx[0] % rules.length];
+                        TextView tvCode = makeWatchText(cur[0], 10.2f, GOLD_BG, true);
+                        tvCode.setGravity(Gravity.CENTER);
+                        col.addView(tvCode);
+                        col.addView(spaceV(3));
+
+                        TextView tvBody = makeWatchText(cur[1], 9.3f, 0xFFE2E8F0, false);
+                        tvBody.setGravity(Gravity.CENTER);
+                        col.addView(tvBody);
+                        col.addView(spaceV(5));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Next Rule (" + (ruleIdx[0] + 1) + "/" + rules.length + ") ›",
+                                        0xCC1A2534,
+                                        0xFF38BDF8,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                ruleIdx[0] = (ruleIdx[0] + 1) % rules.length;
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Bookmark Protest Snapshot",
+                                        GOLD_BG,
+                                        GOLD_FG,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit()
+                                                        .putString(
+                                                                "last_protest_bookmark",
+                                                                snap + " — " + cur[0])
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                toast("Saved Protest Snapshot");
+                                                rebuild[0].run();
+                                            }
+                                        }));
+
+                        String saved = sp.getString("last_protest_bookmark", "");
+                        if (saved != null && !saved.isEmpty()) {
+                            col.addView(spaceV(4));
+                            TextView tvLast =
+                                    makeWatchText("Saved: " + saved, 8.8f, 0xFF9FB0C2, false);
+                            tvLast.setGravity(Gravity.CENTER);
+                            col.addView(tvLast);
+                        }
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // STANDALONE WRIST MPR, STRIPER & BAYFL TWEENER GUARD (Coach Tab)
+    // =========================================================================
+    private void showWatchYouthComplianceGuardDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v84_compliance", MODE_PRIVATE);
+        final String[] mode = {"mpr"}; // "mpr" | "striper" | "tweener"
+        final int[] activeSlot = {0};
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout tabs = new LinearLayout(WatchMainActivity.this);
+                        tabs.setOrientation(LinearLayout.HORIZONTAL);
+                        final String[][] defs = {
+                            {"mpr", "MPR"}, {"striper", "Striper"}, {"tweener", "Tweener"}
+                        };
+                        for (int i = 0; i < defs.length; i++) {
+                            final String id = defs[i][0];
+                            boolean on = id.equals(mode[0]);
+                            if (i > 0) tabs.addView(spaceH(3));
+                            tabs.addView(
+                                    makeWatchPill(
+                                            defs[i][1],
+                                            on ? GOLD_BG : 0xCC16202B,
+                                            on ? GOLD_FG : Color.WHITE,
+                                            9.4f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    mode[0] = id;
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }),
+                                    new LinearLayout.LayoutParams(
+                                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        }
+                        col.addView(tabs);
+                        col.addView(spaceV(5));
+
+                        if ("mpr".equals(mode[0])) {
+                            final int target = game.levelId != null && game.levelId.contains("flag") ? 8 : 6;
+                            int cleared = 0;
+                            for (int s = 0; s < 6; s++) {
+                                if (sp.getInt("mpr_slot_snaps_" + s, 0) >= target) cleared++;
+                            }
+                            TextView hdr =
+                                    makeWatchText(
+                                            "WRIST MPR (" + cleared + "/6 MET • " + target + "-PLAY MIN)",
+                                            9.6f,
+                                            cleared == 6 ? 0xFF50E39A : GOLD_BG,
+                                            true);
+                            hdr.setGravity(Gravity.CENTER);
+                            col.addView(hdr);
+                            col.addView(spaceV(4));
+
+                            for (int s = 0; s < 6; s++) {
+                                final int slot = s;
+                                final int jersey = sp.getInt("mpr_slot_j_" + slot, (slot + 1) * 10);
+                                final int snaps = sp.getInt("mpr_slot_snaps_" + slot, 0);
+                                boolean met = snaps >= target;
+                                LinearLayout row = new LinearLayout(WatchMainActivity.this);
+                                row.setOrientation(LinearLayout.HORIZONTAL);
+                                row.addView(
+                                        makeWatchPill(
+                                                "#" + jersey,
+                                                0xCC182230,
+                                                GOLD_BG,
+                                                9.5f,
+                                                new View.OnClickListener() {
+                                                    @Override
+                                                    public void onClick(View v) {
+                                                        int nextJ = (jersey % 99) + 1;
+                                                        sp.edit()
+                                                                .putInt("mpr_slot_j_" + slot, nextJ)
+                                                                .apply();
+                                                        haptics.crownTick();
+                                                        rebuild[0].run();
+                                                    }
+                                                }),
+                                        new LinearLayout.LayoutParams(
+                                                0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f));
+                                row.addView(spaceH(4));
+                                row.addView(
+                                        makeWatchPill(
+                                                (met ? "✓ " : "+1 • ") + snaps + "/" + target,
+                                                met ? 0xCC143225 : 0xCC1E2836,
+                                                met ? 0xFF50E39A : Color.WHITE,
+                                                9.5f,
+                                                new View.OnClickListener() {
+                                                    @Override
+                                                    public void onClick(View v) {
+                                                        sp.edit()
+                                                                .putInt(
+                                                                        "mpr_slot_snaps_" + slot,
+                                                                        snaps + 1)
+                                                                .apply();
+                                                        haptics.buttonClick();
+                                                        rebuild[0].run();
+                                                    }
+                                                }),
+                                        new LinearLayout.LayoutParams(
+                                                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f));
+                                col.addView(row);
+                                col.addView(spaceV(3));
+                            }
+                            col.addView(
+                                    makeWatchPill(
+                                            "Reset Snaps to 0",
+                                            0xCC35161E,
+                                            0xFFFF5C6C,
+                                            9.4f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    SharedPreferences.Editor ed = sp.edit();
+                                                    for (int s = 0; s < 6; s++) {
+                                                        ed.putInt("mpr_slot_snaps_" + s, 0);
+                                                    }
+                                                    ed.apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                        } else if ("striper".equals(mode[0])) {
+                            final int slot = activeSlot[0] % 4;
+                            final int jersey = sp.getInt("str_j_" + slot, 50 + slot * 5);
+                            final boolean isStr = sp.getBoolean("str_on_" + slot, false);
+                            final int halfTds = sp.getInt("str_tds_" + slot, 0);
+
+                            TextView tvStatus =
+                                    makeWatchText(
+                                            isStr
+                                                    ? ("#" + jersey + " • STRIPER (LINE ONLY)")
+                                                    : (halfTds >= 2
+                                                            ? ("#" + jersey + " • 2-TD HALF CAP MET")
+                                                            : ("#" + jersey + " • ELIGIBLE CARRIER")),
+                                            9.8f,
+                                            (isStr || halfTds >= 2) ? 0xFFFF5C6C : 0xFF50E39A,
+                                            true);
+                            tvStatus.setGravity(Gravity.CENTER);
+                            col.addView(tvStatus);
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "Slot " + (slot + 1) + "/4 • Jersey #" + jersey + " (+1)",
+                                            0xCC1A2432,
+                                            Color.WHITE,
+                                            9.6f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putInt(
+                                                                    "str_j_" + slot,
+                                                                    (jersey % 99) + 1)
+                                                            .apply();
+                                                    haptics.crownTick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            isStr ? "Helmet Striper: ON" : "Set Helmet Striper",
+                                            isStr ? GOLD_BG : 0xCC1D2632,
+                                            isStr ? GOLD_FG : Color.WHITE,
+                                            9.6f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putBoolean("str_on_" + slot, !isStr)
+                                                            .apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "Flag Half TDs: " + halfTds + "/2 (+1)",
+                                            halfTds >= 2 ? 0xCC3B151E : 0xCC142938,
+                                            halfTds >= 2 ? 0xFFFF5C6C : 0xFF38BDF8,
+                                            9.6f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putInt(
+                                                                    "str_tds_" + slot,
+                                                                    (halfTds + 1) % 4)
+                                                            .apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "Switch Checked Slot ›",
+                                            0xCC18222E,
+                                            0xFF9FB0C2,
+                                            9.4f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    activeSlot[0] = (activeSlot[0] + 1) % 4;
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                        } else {
+                            final int vq = sp.getInt("tw_var_qtrs", 0);
+                            final int jq = sp.getInt("tw_jv_qtrs", 0);
+                            final boolean ej = sp.getBoolean("tw_ej_hold", false);
+                            String status =
+                                    ej
+                                            ? "⚠ 7-DAY ART. XV HOLD"
+                                            : (vq >= 3
+                                                    ? "⚠ >50% VARSITY (3+ QTRS)"
+                                                    : "✓ TWEENER ELIGIBLE");
+                            TextView tvTw =
+                                    makeWatchText(
+                                            status,
+                                            9.8f,
+                                            ej ? 0xFFFF5C6C : (vq >= 3 ? GOLD_BG : 0xFF50E39A),
+                                            true);
+                            tvTw.setGravity(Gravity.CENTER);
+                            col.addView(tvTw);
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "Sun Varsity Qtrs: " + vq + "/4 (+)",
+                                            0xCC142E22,
+                                            0xFF50E39A,
+                                            9.6f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putInt("tw_var_qtrs", (vq + 1) % 5)
+                                                            .apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "Sat JV Qtrs: " + jq + "/4 (+)",
+                                            0xCC152738,
+                                            0xFF38BDF8,
+                                            9.6f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putInt("tw_jv_qtrs", (jq + 1) % 5)
+                                                            .apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            ej ? "7-Day Ejection Hold: ON" : "Sat JV Ejection Hold: OFF",
+                                            ej ? 0xCC3B151E : 0xCC1A222E,
+                                            ej ? 0xFFFF5C6C : Color.WHITE,
+                                            9.5f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putBoolean("tw_ej_hold", !ej)
+                                                            .apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                        }
                     }
                 };
         rebuild[0].run();

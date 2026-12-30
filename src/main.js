@@ -245,6 +245,14 @@ import {
   openWristSubRotationBuzzerModal,
   openWristTimeoutHuddleCountdownModal,
 } from './wave21Watch4SuperpowersSuite.js';
+import {
+  openBayflTweenerMonitorModal,
+  openCertifiedRosterExchangeModal,
+  openDobEligibilityVerifierModal,
+  openLiveMprAutoSubSuggestorModal,
+  openOfficialProtestBookmarkModal,
+  openStriperBallCarrierGuardModal,
+} from './wave22YouthComplianceSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9644,6 +9652,30 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openMarathonTurfBatterySaverModal(openOverachieverModal, { onNotify: notify });
     },
+    mpr_autosub: () => {
+      closeToolbox();
+      openLiveMprAutoSubSuggestorModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    bayfl_tweener: () => {
+      closeToolbox();
+      openBayflTweenerMonitorModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    dob_verifier: () => {
+      closeToolbox();
+      openDobEligibilityVerifierModal(openOverachieverModal, { onNotify: notify });
+    },
+    striper_guard: () => {
+      closeToolbox();
+      openStriperBallCarrierGuardModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    protest_card: () => {
+      closeToolbox();
+      openOfficialProtestBookmarkModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    roster_exchange: () => {
+      closeToolbox();
+      openCertifiedRosterExchangeModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
   };
 
   renderV6PersonaQuickDock(handlers);
@@ -9713,6 +9745,13 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-fav-haptics')?.addEventListener('click', handlers.fav_team_haptics);
   $('btn-toolbox-glove-rushpass')?.addEventListener('click', handlers.glove_rush_pass);
   $('btn-toolbox-marathon-battery')?.addEventListener('click', handlers.marathon_battery);
+
+  $('btn-toolbox-mpr-autosub')?.addEventListener('click', handlers.mpr_autosub);
+  $('btn-toolbox-bayfl-tweener')?.addEventListener('click', handlers.bayfl_tweener);
+  $('btn-toolbox-dob-verifier')?.addEventListener('click', handlers.dob_verifier);
+  $('btn-toolbox-striper-guard')?.addEventListener('click', handlers.striper_guard);
+  $('btn-toolbox-protest-card')?.addEventListener('click', handlers.protest_card);
+  $('btn-toolbox-roster-exchange')?.addEventListener('click', handlers.roster_exchange);
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);

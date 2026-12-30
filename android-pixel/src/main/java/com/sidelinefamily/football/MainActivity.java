@@ -1850,6 +1850,13 @@ public class MainActivity extends Activity {
                 Wave12FlagshipSuite.showRefereeCasebookSheet(MainActivity.this, theme, game);
             }
         }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_SAVE, "Protest & Rule Cite", "24-hr bylaw snapshot",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave22YouthComplianceSuite.showOfficialProtestBookmarkSheet(MainActivity.this, theme, game);
+            }
+        }));
         tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_WATCH, "2-Watch Ref Crew Sync", "Dual-wrist Watch 4 PIN",
                 theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2022,6 +2029,20 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 showMinimumPlayComplianceSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_PLAYERS, "MPR Auto-Sub Suggestor", "Next-drive min plays",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave22YouthComplianceSuite.showLiveMprAutoSubSuggestorSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_SHIELD, "Striper & 2-TD Guard", "Lineup & Flag TD cap",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave22YouthComplianceSuite.showStriperBallCarrierGuardSheet(MainActivity.this, theme, game, dbHelper);
             }
         }));
         tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_PLAYERS, "Ironman 3-Platoon", "OFF / DEF / ST fatigue",
@@ -2331,6 +2352,13 @@ public class MainActivity extends Activity {
                 Wave15V7MajorSuite.showPreGameWeighInInspectorSheet(MainActivity.this, theme, game, dbHelper);
             }
         }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_CARD, "Roster Exchange Sheet", "Certified PNG & share",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave22YouthComplianceSuite.showCertifiedRosterExchangeSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
         tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_VAULT, "Jersey & Repair Log", "Wash, pinnie & snaps",
                 theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2509,6 +2537,20 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 showBayflYouthHubSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_PLAYERS, "BAYFL Tweener Monitor", "Varsity/JV cap & 7-day",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave22YouthComplianceSuite.showBayflTweenerMonitorSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_CALENDAR, "DOB & Grade Verifier", "Cutoff age by Org",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave22YouthComplianceSuite.showDobEligibilityVerifierSheet(MainActivity.this, theme);
             }
         }));
         tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_RULES, "2027 Rule Editor", "BAYFL & bylaw overrides",
