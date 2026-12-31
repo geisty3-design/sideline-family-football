@@ -37,6 +37,16 @@ import {
   renderDraftOrderAndClinchingHtml,
 } from './wave10Season2027Suite.js';
 import { renderGameMomentumSparklineSvg } from './wave13V5MajorSuite.js';
+import {
+  isDvrSpoilerShieldEnabled,
+  isGameScoreRevealed,
+  openLiveBoxScoreDrawerModal,
+  openNcaaConferenceScoreboardModal,
+  openNflClinchingTrackerModal,
+  renderInlineRedZoneAndThrillerBannerHtml,
+  toggleDvrSpoilerShield,
+  toggleGameScoreRevealed,
+} from './wave23LiveGamedayProSuite.js';
 
 const FAV_TEAMS_KEY = 'sideline_fav_teams_v43';
 const YOUTH_PORTRAITS_KEY = 'sideline_youth_portraits_v43';
@@ -607,7 +617,9 @@ export function renderRedZoneScoreboardTicker(callbacks = {}) {
               ${g.isRedZone ? '<span class="rz-mini-tag">RZ</span>' : fav ? '<span class="rz-fav-star">★</span>' : ''}
               ${g.awayLogo ? `<img src="${esc(g.awayLogo)}" alt="" class="rz-chip-logo" loading="lazy" />` : ''}
               <strong>${esc(g.awayAbbrev)}</strong>
-              <span class="rz-chip-score">${g.state === 'pre' ? 'vs' : `${g.awayScore}-${g.homeScore}`}</span>
+              <span class="rz-chip-score">${
+                g.state === 'pre' ? 'vs' : isGameScoreRevealed(g.eventId) ? `${g.awayScore}-${g.homeScore}` : '••-••'
+              }</span>
               ${g.homeLogo ? `<img src="${esc(g.homeLogo)}" alt="" class="rz-chip-logo" loading="lazy" />` : ''}
               <strong>${esc(g.homeAbbrev)}</strong>
               <span class="rz-chip-status">${esc(g.statusDetail || g.league.toUpperCase())}</span>
@@ -822,6 +834,7 @@ export function renderLiveFootballHubView(callbacks = {}) {
       : 'Today';
 
   container.innerHTML = `
+    ${renderInlineRedZoneAndThrillerBannerHtml(liveHubGames)}
     <div class="panel-card" style="padding:10px 12px;margin-bottom:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
         <button type="button" class="live-filter-chip ${scoreboardSlateState.preset === 'live' ? 'active' : ''}" data-slate-preset="live">Live / Current</button>
@@ -1059,6 +1072,56 @@ export function renderLiveFootballHubView(callbacks = {}) {
     });
   });
 
+  container.querySelector('#btn-inline-dvr-shield')?.addEventListener('click', () => {
+    toggleDvrSpoilerShield();
+    renderRedZoneScoreboardTicker(callbacks);
+    renderLiveFootballHubView(callbacks);
+  });
+
+  container.querySelector('#btn-inline-ncaa-confs')?.addEventListener('click', () => {
+    openNcaaConferenceScoreboardModal(callbacks.openModal, {
+      onLoadMatchup: (match) => {
+        if (typeof callbacks.onMirrorLiveGame === 'function') callbacks.onMirrorLiveGame(match);
+      },
+      onDvrChanged: () => {
+        renderRedZoneScoreboardTicker(callbacks);
+        renderLiveFootballHubView(callbacks);
+      },
+    });
+  });
+
+  container.querySelector('#btn-inline-nfl-clinch')?.addEventListener('click', () => {
+    openNflClinchingTrackerModal(callbacks.openModal);
+  });
+
+  container.querySelectorAll('[data-hot-box-ev]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const evId = btn.getAttribute('data-hot-box-ev');
+      const lg = btn.getAttribute('data-hot-box-lg');
+      const match = liveHubGames.find((x) => x.eventId === evId && x.league === lg);
+      if (match) {
+        openLiveBoxScoreDrawerModal(match, liveHubGames, callbacks.openModal, {
+          onLoadMatchup: (m) => {
+            if (typeof callbacks.onMirrorLiveGame === 'function') callbacks.onMirrorLiveGame(m);
+          },
+          onDvrChanged: () => {
+            renderRedZoneScoreboardTicker(callbacks);
+            renderLiveFootballHubView(callbacks);
+          },
+        });
+      }
+    });
+  });
+
+  container.querySelectorAll('[data-dvr-rev-ev]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleGameScoreRevealed(btn.getAttribute('data-dvr-rev-ev'));
+      renderRedZoneScoreboardTicker(callbacks);
+      renderLiveFootballHubView(callbacks);
+    });
+  });
+
   container.querySelectorAll('[data-wx-ev]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1087,9 +1150,11 @@ function renderAppleSportsGameCardHtml(g) {
   const homeFav = isFavoriteTeam(g.league, g.homeAbbrev);
   const quadPinned = isPinnedToQuadBox(g.league, g.eventId);
   const isLive = g.state === 'in';
-  const topLeader = g.leaders?.[0] || null;
+  const dvrOn = isDvrSpoilerShieldEnabled();
+  const scoreRevealed = isGameScoreRevealed(g.eventId);
+  const topLeader = scoreRevealed ? g.leaders?.[0] || null : null;
   const situationLine =
-    isLive && g.down
+    isLive && g.down && scoreRevealed
       ? `${g.down}${g.down === 1 ? 'st' : g.down === 2 ? 'nd' : g.down === 3 ? 'rd' : 'th'} & ${g.yardsToGo}${g.possessionText ? ` • ${g.possessionText}` : ''}`
       : g.oddsDetails || g.venue || '';
 
@@ -1129,9 +1194,9 @@ function renderAppleSportsGameCardHtml(g) {
                 teamName: g.awayName,
               })
             )}' title="${esc(g.awayName)} Full Season Schedule &amp; TV">Sched</button>
-            ${isLive && g.possessionSide === 'away' ? '<span class="apple-poss-dot" title="Possession"></span>' : ''}
+            ${isLive && scoreRevealed && g.possessionSide === 'away' ? '<span class="apple-poss-dot" title="Possession"></span>' : ''}
           </div>
-          <span class="apple-team-score">${g.state === 'pre' ? '—' : g.awayScore}</span>
+          <span class="apple-team-score">${g.state === 'pre' ? '—' : scoreRevealed ? g.awayScore : '••'}</span>
         </div>
 
         <div class="apple-team-row">
@@ -1149,9 +1214,9 @@ function renderAppleSportsGameCardHtml(g) {
                 teamName: g.homeName,
               })
             )}' title="${esc(g.homeName)} Full Season Schedule &amp; TV">Sched</button>
-            ${isLive && g.possessionSide === 'home' ? '<span class="apple-poss-dot" title="Possession"></span>' : ''}
+            ${isLive && scoreRevealed && g.possessionSide === 'home' ? '<span class="apple-poss-dot" title="Possession"></span>' : ''}
           </div>
-          <span class="apple-team-score">${g.state === 'pre' ? '—' : g.homeScore}</span>
+          <span class="apple-team-score">${g.state === 'pre' ? '—' : scoreRevealed ? g.homeScore : '••'}</span>
         </div>
       </div>
 
@@ -1170,8 +1235,15 @@ function renderAppleSportsGameCardHtml(g) {
       }
 
       <div class="apple-card-actions">
+        ${
+          dvrOn && g.state !== 'pre'
+            ? `<button type="button" class="photo-glass-btn" data-dvr-rev-ev="${esc(g.eventId)}">${
+                scoreRevealed ? 'Hide Score' : 'Reveal Score'
+              }</button>`
+            : ''
+        }
         <button type="button" class="photo-glass-btn" data-gc-ev="${esc(g.eventId)}" data-gc-lg="${esc(g.league)}">Game Center</button>
-        <button type="button" class="photo-glass-btn photo-glass-btn--gold" data-mirror-ev="${esc(g.eventId)}" data-mirror-lg="${esc(g.league)}">Mirror on Turf</button>
+        <button type="button" class="photo-glass-btn photo-glass-btn--gold" data-mirror-ev="${esc(g.eventId)}" data-mirror-lg="${esc(g.league)}">Load to Scorekeeper</button>
       </div>
     </article>
   `;

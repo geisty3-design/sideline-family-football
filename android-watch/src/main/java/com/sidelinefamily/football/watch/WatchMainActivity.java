@@ -1656,6 +1656,23 @@ public final class WatchMainActivity extends Activity {
                             showWatchMarathonBatterySaverDialog();
                         }
                     }));
+            col.addView(spaceV(5));
+
+            boolean dvrWatchOn = isWatchDvrShieldEnabled();
+            col.addView(makeWatchPill(
+                    dvrWatchOn ? "DVR Spoiler Shield: ON (••-••)" : "Zero-Spoiler DVR Mode: OFF",
+                    dvrWatchOn ? GOLD_BG : 0xCC162536,
+                    dvrWatchOn ? GOLD_FG : 0xFF38BDF8,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            boolean nowOn = toggleWatchDvrShield();
+                            toast(nowOn ? "DVR Spoiler Shield ON" : "DVR Spoiler Shield OFF");
+                            renderCurrentFace();
+                        }
+                    }));
         }
 
         return wrapInCircularScroll(col);
@@ -3784,16 +3801,16 @@ public final class WatchMainActivity extends Activity {
         LinearLayout topHdr = new LinearLayout(this);
         topHdr.setOrientation(LinearLayout.HORIZONTAL);
         topHdr.setGravity(Gravity.CENTER);
-        TextView hdr = makeWatchText("LIVE SCORES", 10f, GOLD_BG, true);
+        TextView hdr = makeWatchText("LIVE", 10f, GOLD_BG, true);
         ProStudioUi.applyMicroLabel(hdr);
         topHdr.addView(hdr);
-        topHdr.addView(spaceH(5));
+        topHdr.addView(spaceH(4));
         boolean buzzOn = isWatchAlertsEnabled();
         topHdr.addView(makeWatchPill(
-                buzzOn ? "BUZZ ON" : "MUTE",
+                buzzOn ? "BUZZ" : "MUTE",
                 buzzOn ? 0x3350E39A : 0xCC1B2430,
                 buzzOn ? 0xFF50E39A : 0xFFB0BEC5,
-                8.8f,
+                8.6f,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -3803,10 +3820,26 @@ public final class WatchMainActivity extends Activity {
                         renderCurrentFace();
                     }
                 }));
+        topHdr.addView(spaceH(4));
+        final boolean dvrOn = isWatchDvrShieldEnabled();
+        topHdr.addView(makeWatchPill(
+                dvrOn ? "DVR ON" : "DVR",
+                dvrOn ? GOLD_BG : 0xCC1B2430,
+                dvrOn ? GOLD_FG : 0xFFB0BEC5,
+                8.6f,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        haptics.buttonClick();
+                        boolean nowOn = toggleWatchDvrShield();
+                        toast(nowOn ? "DVR Spoiler Shield ON (••-••)" : "DVR Shield OFF");
+                        renderCurrentFace();
+                    }
+                }));
         col.addView(topHdr);
         col.addView(spaceV(4));
 
-        if (!latestWatchAlertBanner.isEmpty()) {
+        if (!latestWatchAlertBanner.isEmpty() && !dvrOn) {
             TextView alertTv = makeWatchText(latestWatchAlertBanner, 9.5f, Color.WHITE, true);
             alertTv.setGravity(Gravity.CENTER);
             alertTv.setPadding(dp(8), dp(4), dp(8), dp(4));
@@ -3839,18 +3872,19 @@ public final class WatchMainActivity extends Activity {
         String[][] filters = {
             {"all", "ALL"},
             {"favs", "★"},
+            {"rz", "RZ"},
             {"nfl", "NFL"},
             {"college-football", "NCAA"}
         };
         for (int i = 0; i < filters.length; i++) {
             final String fKey = filters[i][0];
             boolean sel = fKey.equals(watchLiveLeagueFilter);
-            if (i > 0) filterRow.addView(spaceH(3));
+            if (i > 0) filterRow.addView(spaceH(2));
             filterRow.addView(makeWatchPill(
                     filters[i][1],
                     sel ? GOLD_BG : 0xCC1B2430,
                     sel ? GOLD_FG : Color.WHITE,
-                    9.5f,
+                    8.8f,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -3860,8 +3894,8 @@ public final class WatchMainActivity extends Activity {
                         }
                     }));
         }
-        filterRow.addView(spaceH(3));
-        filterRow.addView(makeWatchPill("↻", 0xCC1B2430, GOLD_BG, 10f, new View.OnClickListener() {
+        filterRow.addView(spaceH(2));
+        filterRow.addView(makeWatchPill("↻", 0xCC1B2430, GOLD_BG, 9.2f, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 haptics.buttonClick();
@@ -3877,9 +3911,13 @@ public final class WatchMainActivity extends Activity {
         for (EspnRosterClient.LiveScoreboardGame g : watchLiveGames) {
             boolean fav = isWatchFavTeam(g.league, g.awayAbbrev)
                     || isWatchFavTeam(g.league, g.homeAbbrev);
+            boolean isThriller = "in".equals(g.state)
+                    && (g.isRedZone || (g.period >= 4 && Math.abs(g.awayScore - g.homeScore) <= 8));
             if ("favs".equals(watchLiveLeagueFilter) && !fav) continue;
+            if ("rz".equals(watchLiveLeagueFilter) && !isThriller) continue;
             if (!"all".equals(watchLiveLeagueFilter)
                     && !"favs".equals(watchLiveLeagueFilter)
+                    && !"rz".equals(watchLiveLeagueFilter)
                     && !watchLiveLeagueFilter.equals(g.league)) {
                 continue;
             }
@@ -3892,8 +3930,10 @@ public final class WatchMainActivity extends Activity {
                             ? "Loading live scores..."
                             : ("favs".equals(watchLiveLeagueFilter)
                                     ? "Tap ★ on any game to track Next Kickoff & RedZone buzz"
-                                    : "No live games in filter"),
-                    10.5f, 0xFFB0BEC5, false));
+                                    : ("rz".equals(watchLiveLeagueFilter)
+                                            ? "No active Red-Zone or 4Q 1-Score games right now"
+                                            : "No live games in filter")),
+                    10.2f, 0xFFB0BEC5, false));
             return wrapInCircularScroll(col);
         }
 
@@ -3931,6 +3971,9 @@ public final class WatchMainActivity extends Activity {
             }
             final boolean fav = isWatchFavTeam(g.league, g.awayAbbrev)
                     || isWatchFavTeam(g.league, g.homeAbbrev);
+            final boolean revealed = isWatchGameScoreRevealed(g.eventId);
+            final boolean is4qClose =
+                    "in".equals(g.state) && g.period >= 4 && Math.abs(g.awayScore - g.homeScore) <= 8;
 
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
@@ -3938,19 +3981,19 @@ public final class WatchMainActivity extends Activity {
             card.setPadding(dp(9), dp(6), dp(9), dp(6));
             card.setBackground(UiTheme.roundedShape(
                     this,
-                    g.isRedZone ? 0x38FF3B4E : 0xCC121A24,
+                    (g.isRedZone || is4qClose) ? 0x38FF3B4E : 0xCC121A24,
                     16f,
-                    g.isRedZone ? 0xCCFF3B4E : (fav ? GOLD_BG : 0x33FFFFFF),
+                    (g.isRedZone || is4qClose) ? 0xCCFF3B4E : (fav ? GOLD_BG : 0x33FFFFFF),
                     1f));
 
             LinearLayout topRow = new LinearLayout(this);
             topRow.setOrientation(LinearLayout.HORIZONTAL);
             topRow.setGravity(Gravity.CENTER_VERTICAL);
 
-            String topTag = (g.isRedZone ? "RED ZONE • " : "")
+            String topTag = (g.isRedZone ? "RED ZONE • " : (is4qClose ? "4Q THRILLER • " : ""))
                     + (g.statusDetail.isEmpty() ? g.league.toUpperCase(Locale.US) : g.statusDetail)
                     + (g.broadcast.isEmpty() ? "" : (" • " + g.broadcast));
-            TextView stTv = makeWatchText(topTag, 9f, g.isRedZone ? 0xFFFF6E7F : GOLD_BG, true);
+            TextView stTv = makeWatchText(topTag, 9f, (g.isRedZone || is4qClose) ? 0xFFFF6E7F : GOLD_BG, true);
             ProStudioUi.applyMicroLabel(stTv);
             topRow.addView(stTv);
             topRow.addView(spaceH(5));
@@ -3991,7 +4034,9 @@ public final class WatchMainActivity extends Activity {
 
             String lineTxt = "pre".equals(g.state)
                     ? (g.awayAbbrev + " @ " + g.homeAbbrev)
-                    : (g.awayAbbrev + " " + g.awayScore + " – " + g.homeScore + " " + g.homeAbbrev);
+                    : (revealed
+                            ? (g.awayAbbrev + " " + g.awayScore + " – " + g.homeScore + " " + g.homeAbbrev)
+                            : (g.awayAbbrev + " •• – •• " + g.homeAbbrev));
             TextView scTv = makeWatchText(lineTxt, 14f, Color.WHITE, true);
             ProStudioUi.applyTabularDisplay(scTv, 0.02f);
             scRow.addView(scTv);
@@ -4007,34 +4052,8 @@ public final class WatchMainActivity extends Activity {
             card.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    pushWatchUndo();
-                    gameClockRunning = false;
-                    playClockRunning = false;
-                    clockHandler.removeCallbacks(gameClockTick);
-                    clockHandler.removeCallbacks(playClockTick);
-                    game.levelId = g.ruleLevelId;
-                    resetPlayClockForLevel(FootballRulesEngine.getLevelById(game.levelId));
-                    game.title = g.shortTitle;
-                    game.awayName = g.awayName;
-                    game.awayColorHex = g.awayColorHex;
-                    game.awayLogoUrl = g.awayLogoUrl;
-                    game.awayScore = g.awayScore;
-                    game.homeName = g.homeName;
-                    game.homeColorHex = g.homeColorHex;
-                    game.homeLogoUrl = g.homeLogoUrl;
-                    game.homeScore = g.homeScore;
-                    game.period = Math.max(1, g.period);
-                    game.clockSeconds = g.clockSeconds > 0 ? g.clockSeconds : 900;
-                    game.possession = g.possessionSide;
-                    game.down = g.down;
-                    game.yardsToGo = g.yardsToGo;
-                    game.ballOn = g.ballOn100;
-                    highlightedSide = g.possessionSide;
-                    persistAndSync();
-                    haptics.touchdownCelebration();
-                    activePage = PAGE_SCOREBUG;
-                    toast("Mirrored " + g.awayAbbrev + " @ " + g.homeAbbrev);
-                    renderCurrentFace();
+                    haptics.buttonClick();
+                    showWatchLiveMatchupActionDialog(g);
                 }
             });
 
@@ -4044,6 +4063,176 @@ public final class WatchMainActivity extends Activity {
         }
 
         return wrapInCircularScroll(col);
+    }
+
+    private final java.util.Set<String> watchDvrRevealedIds = new java.util.HashSet<>();
+
+    private boolean isWatchDvrShieldEnabled() {
+        return getSharedPreferences("sideline_watch_v85_live", MODE_PRIVATE)
+                .getBoolean("dvr_shield_on", false);
+    }
+
+    private boolean toggleWatchDvrShield() {
+        SharedPreferences sp = getSharedPreferences("sideline_watch_v85_live", MODE_PRIVATE);
+        boolean next = !sp.getBoolean("dvr_shield_on", false);
+        sp.edit().putBoolean("dvr_shield_on", next).apply();
+        if (!next) watchDvrRevealedIds.clear();
+        return next;
+    }
+
+    private boolean isWatchGameScoreRevealed(String eventId) {
+        if (!isWatchDvrShieldEnabled()) return true;
+        return eventId != null && watchDvrRevealedIds.contains(eventId);
+    }
+
+    private void showWatchLiveMatchupActionDialog(final EspnRosterClient.LiveScoreboardGame g) {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] = new Runnable() {
+            @Override
+            public void run() {
+                col.removeAllViews();
+                col.addView(makeWatchPill("‹ Back", 0xCC1E2730, Color.WHITE, 10f, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                    }
+                }));
+                col.addView(spaceV(4));
+
+                boolean rev = isWatchGameScoreRevealed(g.eventId);
+                String title = "pre".equals(g.state)
+                        ? (g.awayAbbrev + " @ " + g.homeAbbrev)
+                        : (rev
+                                ? (g.awayAbbrev + " " + g.awayScore + " - " + g.homeScore + " " + g.homeAbbrev)
+                                : (g.awayAbbrev + " •• - •• " + g.homeAbbrev));
+                TextView tvT = makeWatchText(title, 12.2f, GOLD_BG, true);
+                tvT.setGravity(Gravity.CENTER);
+                col.addView(tvT);
+
+                String meta = g.statusDetail
+                        + (g.broadcast.isEmpty() ? "" : (" • " + g.broadcast))
+                        + (g.venueName.isEmpty() ? "" : ("\n" + g.venueName));
+                TextView tvM = makeWatchText(meta, 9.2f, 0xFFCBD5E1, false);
+                tvM.setGravity(Gravity.CENTER);
+                col.addView(tvM);
+                col.addView(spaceV(4));
+
+                if (rev && !"pre".equals(g.state) && g.awayLinescores != null && !g.awayLinescores.isEmpty()) {
+                    StringBuilder ls = new StringBuilder();
+                    ls.append(g.awayAbbrev).append(": ");
+                    for (int q = 0; q < g.awayLinescores.size(); q++) {
+                        if (q > 0) ls.append(" | ");
+                        ls.append(g.awayLinescores.get(q));
+                    }
+                    ls.append("\n").append(g.homeAbbrev).append(": ");
+                    for (int q = 0; q < g.homeLinescores.size(); q++) {
+                        if (q > 0) ls.append(" | ");
+                        ls.append(g.homeLinescores.get(q));
+                    }
+                    TextView tvLs = makeWatchText(ls.toString(), 9.4f, 0xFF50E39A, true);
+                    tvLs.setGravity(Gravity.CENTER);
+                    col.addView(tvLs);
+                    col.addView(spaceV(4));
+                }
+
+                if (isWatchDvrShieldEnabled() && !"pre".equals(g.state)) {
+                    col.addView(makeWatchPill(
+                            rev ? "Hide Score (••-••)" : "Reveal Score & Linescore",
+                            0xCC241F10,
+                            GOLD_BG,
+                            9.8f,
+                            new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    if (watchDvrRevealedIds.contains(g.eventId)) {
+                                        watchDvrRevealedIds.remove(g.eventId);
+                                    } else {
+                                        watchDvrRevealedIds.add(g.eventId);
+                                    }
+                                    haptics.buttonClick();
+                                    renderCurrentFace();
+                                    rebuild[0].run();
+                                }
+                            }));
+                    col.addView(spaceV(4));
+                }
+
+                col.addView(makeWatchPill(
+                        "Load 0–0 Kickoff to Scorekeeper",
+                        0xCC162838,
+                        0xFF38BDF8,
+                        9.8f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                applyWatchEspnMatchup(g, false);
+                            }
+                        }));
+                col.addView(spaceV(4));
+
+                col.addView(makeWatchPill(
+                        "Mirror Live Score to Scorekeeper",
+                        GOLD_BG,
+                        GOLD_FG,
+                        9.8f,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                dlg.dismiss();
+                                applyWatchEspnMatchup(g, true);
+                            }
+                        }));
+            }
+        };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    private void applyWatchEspnMatchup(EspnRosterClient.LiveScoreboardGame g, boolean mirrorLive) {
+        pushWatchUndo();
+        gameClockRunning = false;
+        playClockRunning = false;
+        clockHandler.removeCallbacks(gameClockTick);
+        clockHandler.removeCallbacks(playClockTick);
+        game.levelId = g.ruleLevelId;
+        resetPlayClockForLevel(FootballRulesEngine.getLevelById(game.levelId));
+        game.title = g.shortTitle;
+        game.awayName = g.awayName;
+        game.awayColorHex = g.awayColorHex;
+        game.awayLogoUrl = g.awayLogoUrl;
+        game.homeName = g.homeName;
+        game.homeColorHex = g.homeColorHex;
+        game.homeLogoUrl = g.homeLogoUrl;
+        if (mirrorLive) {
+            game.awayScore = g.awayScore;
+            game.homeScore = g.homeScore;
+            game.period = Math.max(1, g.period);
+            game.clockSeconds = g.clockSeconds > 0 ? g.clockSeconds : 900;
+            game.possession = g.possessionSide;
+            game.down = g.down;
+            game.yardsToGo = g.yardsToGo;
+            game.ballOn = g.ballOn100;
+            highlightedSide = g.possessionSide;
+        } else {
+            game.awayScore = 0;
+            game.homeScore = 0;
+            game.period = 1;
+            game.clockSeconds = 900;
+            game.down = 1;
+            game.yardsToGo = 10;
+            game.ballOn = 25;
+        }
+        persistAndSync();
+        haptics.touchdownCelebration();
+        activePage = PAGE_SCOREBUG;
+        toast((mirrorLive ? "Mirrored " : "Loaded 0-0 ") + g.awayAbbrev + " @ " + g.homeAbbrev);
+        renderCurrentFace();
     }
 
     private static int parseWatchHex(String raw, int fallback) {

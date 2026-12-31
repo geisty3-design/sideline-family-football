@@ -253,6 +253,15 @@ import {
   openOfficialProtestBookmarkModal,
   openStriperBallCarrierGuardModal,
 } from './wave22YouthComplianceSuite.js';
+import {
+  openDvrSpoilerShieldModal,
+  openHeadToHeadMatchupPreviewModal,
+  openLiveBoxScoreDrawerModal,
+  openLoadLiveMatchupToScorekeeperModal,
+  openNcaaConferenceScoreboardModal,
+  openNflClinchingTrackerModal,
+  openRedZoneAndThrillerCenterModal,
+} from './wave23LiveGamedayProSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9676,7 +9685,98 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openCertifiedRosterExchangeModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
     },
+    rz_thriller: () => {
+      closeToolbox();
+      openRedZoneAndThrillerCenterModal(openOverachieverModal, {
+        onNotify: notify,
+        onDvrChanged: () => renderAll(),
+        onLoadMatchup: (match, mirrorLive) => {
+          loadEspnMatchupIntoScorekeeper(match, mirrorLive);
+        },
+      });
+    },
+    live_boxscore: () => {
+      closeToolbox();
+      openLiveBoxScoreDrawerModal(null, null, openOverachieverModal, {
+        onNotify: notify,
+        onDvrChanged: () => renderAll(),
+        onLoadMatchup: (match, mirrorLive) => {
+          loadEspnMatchupIntoScorekeeper(match, mirrorLive);
+        },
+      });
+    },
+    ncaa_confs: () => {
+      closeToolbox();
+      openNcaaConferenceScoreboardModal(openOverachieverModal, {
+        onNotify: notify,
+        onDvrChanged: () => renderAll(),
+        onLoadMatchup: (match, mirrorLive) => {
+          loadEspnMatchupIntoScorekeeper(match, mirrorLive);
+        },
+      });
+    },
+    nfl_clinch: () => {
+      closeToolbox();
+      openNflClinchingTrackerModal(openOverachieverModal);
+    },
+    matchup_preview: () => {
+      closeToolbox();
+      openHeadToHeadMatchupPreviewModal(openOverachieverModal, {
+        onNotify: notify,
+        onDvrChanged: () => renderAll(),
+        onLoadMatchup: (match, mirrorLive) => {
+          loadEspnMatchupIntoScorekeeper(match, mirrorLive);
+        },
+      });
+    },
+    dvr_shield: () => {
+      closeToolbox();
+      openDvrSpoilerShieldModal(openOverachieverModal, {
+        onNotify: notify,
+        onDvrChanged: () => renderAll(),
+      });
+    },
+    load_live_sk: () => {
+      closeToolbox();
+      openLoadLiveMatchupToScorekeeperModal(openOverachieverModal, {
+        onNotify: notify,
+        onLoadMatchup: (match, mirrorLive) => {
+          loadEspnMatchupIntoScorekeeper(match, mirrorLive);
+        },
+      });
+    },
   };
+
+  function loadEspnMatchupIntoScorekeeper(match, mirrorLive) {
+    if (!match) return;
+    if (mirrorLive) {
+      attachLiveEspnWebGame(match);
+    } else {
+      stopClock();
+      stopPlayClock();
+      const targetLvl = match.ruleLevelId || (match.league === 'nfl' ? 'pro_nfl' : 'college');
+      if (game.levelId !== targetLvl) {
+        switchFootballLevel(targetLvl);
+      }
+      game.title = `${match.awayName} @ ${match.homeName}`;
+      game.awayName = match.awayName || 'Away';
+      game.homeName = match.homeName || 'Home';
+      if (match.awayColorHex) game.awayColor = match.awayColorHex;
+      if (match.homeColorHex) game.homeColor = match.homeColorHex;
+      if (match.awayLogo) game.awayLogoUrl = match.awayLogo;
+      if (match.homeLogo) game.homeLogoUrl = match.homeLogo;
+      game.awayScore = 0;
+      game.homeScore = 0;
+      game.period = 1;
+      game.status = 'live';
+      saveLocalState();
+      renderAll();
+      scheduleCloudAutoSync();
+      notify(`Loaded ${game.awayName} @ ${game.homeName} at 0–0 Kickoff`);
+    }
+    $('modal-overachiever')?.classList.add('hidden');
+    switchActiveView('scoreboard');
+  }
 
   renderV6PersonaQuickDock(handlers);
 
@@ -9752,6 +9852,14 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-striper-guard')?.addEventListener('click', handlers.striper_guard);
   $('btn-toolbox-protest-card')?.addEventListener('click', handlers.protest_card);
   $('btn-toolbox-roster-exchange')?.addEventListener('click', handlers.roster_exchange);
+
+  $('btn-toolbox-rz-thriller')?.addEventListener('click', handlers.rz_thriller);
+  $('btn-toolbox-live-boxscore')?.addEventListener('click', handlers.live_boxscore);
+  $('btn-toolbox-ncaa-confs')?.addEventListener('click', handlers.ncaa_confs);
+  $('btn-toolbox-nfl-clinch')?.addEventListener('click', handlers.nfl_clinch);
+  $('btn-toolbox-matchup-preview')?.addEventListener('click', handlers.matchup_preview);
+  $('btn-toolbox-dvr-shield')?.addEventListener('click', handlers.dvr_shield);
+  $('btn-toolbox-load-live-sk')?.addEventListener('click', handlers.load_live_sk);
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);

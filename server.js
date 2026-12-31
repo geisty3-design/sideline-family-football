@@ -3900,20 +3900,25 @@ const server = http.createServer(async (req, res) => {
       const rawSeasonType = (parsedUrl.searchParams.get('seasontype') || '').trim();
       const rawWeek = (parsedUrl.searchParams.get('week') || '').trim();
       const rawMode = (parsedUrl.searchParams.get('mode') || '').trim();
+      const rawGroups = (parsedUrl.searchParams.get('groups') || '').trim();
 
       const datesParam = /^[0-9]{8}(-[0-9]{8})?$/.test(rawDates) ? rawDates : '';
       const seasonTypeParam = /^[1-4]$/.test(rawSeasonType) ? rawSeasonType : '';
       const weekParam = /^[0-9]{1,2}$/.test(rawWeek) ? rawWeek : '';
+      const groupsParam = /^[0-9]{1,3}$/.test(rawGroups) ? rawGroups : '';
 
       const buildExtraQs = (forLeague) => {
         const parts = [];
         if (rawMode === 'bowls' && forLeague === 'college-football') {
           parts.push('seasontype=3');
-          parts.push('groups=80');
+          parts.push(`groups=${groupsParam || '80'}`);
         } else {
           if (datesParam) parts.push(`dates=${datesParam}`);
           if (seasonTypeParam) parts.push(`seasontype=${seasonTypeParam}`);
           if (weekParam) parts.push(`week=${weekParam}`);
+          if (groupsParam && forLeague === 'college-football') {
+            parts.push(`groups=${groupsParam}`);
+          }
         }
         return parts.length > 0 ? `&${parts.join('&')}` : '';
       };

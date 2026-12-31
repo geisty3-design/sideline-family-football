@@ -708,9 +708,10 @@ public final class Wave7LiveHubSuite {
                 final EspnRosterClient.LiveScoreboardGame g = featured.get(i);
                 boolean fav = isFavoriteTeam(activity, g.league, g.awayAbbrev)
                         || isFavoriteTeam(activity, g.league, g.homeAbbrev);
+                boolean rev = Wave23LiveGamedayProSuite.isGameScoreRevealed(activity, g.eventId);
                 String scorePart = "pre".equals(g.state)
                         ? "vs"
-                        : (g.awayScore + "-" + g.homeScore);
+                        : (rev ? (g.awayScore + "-" + g.homeScore) : "••-••");
                 String prefix = g.isRedZone ? "RZ • " : (fav ? "★ " : "");
                 String txt = prefix + g.awayAbbrev + " " + scorePart + " " + g.homeAbbrev
                         + (g.statusDetail.isEmpty() ? "" : ("  " + g.statusDetail));
@@ -868,6 +869,32 @@ public final class Wave7LiveHubSuite {
 
         private void buildLiveScoresSection(final UiTheme theme, LinearLayout contentColumn) {
             Set<String> favs = loadFavorites(activity);
+
+            contentColumn.addView(
+                    Wave23LiveGamedayProSuite.buildInlineLiveAlertAndDvrBanner(
+                            activity,
+                            theme,
+                            rosterClient,
+                            liveGames,
+                            new Wave23LiveGamedayProSuite.LoadMatchupCallback() {
+                                @Override
+                                public void onLoadMatchupIntoScorekeeper(
+                                        EspnRosterClient.LiveScoreboardGame match,
+                                        boolean mirrorLive) {
+                                    if (activity instanceof MainActivity) {
+                                        ((MainActivity) activity)
+                                                .loadEspnMatchupIntoScorekeeper(match, mirrorLive);
+                                    } else {
+                                        callbacks.onMirrorLiveGame(match);
+                                    }
+                                }
+
+                                @Override
+                                public void onDvrShieldChanged() {
+                                    callbacks.onRequestReRender();
+                                }
+                            }));
+            contentColumn.addView(spaceV(10));
 
             // Wave 10: Multi-Week, Date, College Bowls & CFP, NFL Playoffs Picker + Injury/Tx Wire Pill
             HorizontalScrollView slateScroll = new HorizontalScrollView(activity);
@@ -1275,6 +1302,9 @@ public final class Wave7LiveHubSuite {
             card.addView(spaceV(10));
 
             // Away & Home Team Rows
+            final boolean dvrOn = Wave23LiveGamedayProSuite.isDvrSpoilerShieldEnabled(activity);
+            final boolean scoreRevealed =
+                    Wave23LiveGamedayProSuite.isGameScoreRevealed(activity, g.eventId);
             card.addView(buildMatchupTeamRow(
                     g.league,
                     g.awayName,
@@ -1283,8 +1313,8 @@ public final class Wave7LiveHubSuite {
                     g.awayLogoUrl,
                     g.awayRank,
                     g.awayRecord,
-                    "pre".equals(g.state) ? "—" : String.valueOf(g.awayScore),
-                    isLive && "away".equals(g.possessionSide)));
+                    "pre".equals(g.state) ? "—" : (scoreRevealed ? String.valueOf(g.awayScore) : "••"),
+                    isLive && scoreRevealed && "away".equals(g.possessionSide)));
             card.addView(spaceV(8));
             card.addView(buildMatchupTeamRow(
                     g.league,
@@ -1294,11 +1324,11 @@ public final class Wave7LiveHubSuite {
                     g.homeLogoUrl,
                     g.homeRank,
                     g.homeRecord,
-                    "pre".equals(g.state) ? "—" : String.valueOf(g.homeScore),
-                    isLive && "home".equals(g.possessionSide)));
+                    "pre".equals(g.state) ? "—" : (scoreRevealed ? String.valueOf(g.homeScore) : "••"),
+                    isLive && scoreRevealed && "home".equals(g.possessionSide)));
 
             // Live Down & Distance situation pill
-            if (isLive) {
+            if (isLive && scoreRevealed) {
                 card.addView(spaceV(9));
                 String ord = g.down == 1 ? "1ST" : g.down == 2 ? "2ND" : g.down == 3 ? "3RD" : "4TH";
                 String sitTxt = ord + " & " + g.yardsToGo
@@ -1311,7 +1341,7 @@ public final class Wave7LiveHubSuite {
             }
 
             // Top Performer Headshot Strip on Game Card
-            if (!g.topLeaderName.isEmpty() && !g.topLeaderStat.isEmpty()) {
+            if (scoreRevealed && !g.topLeaderName.isEmpty() && !g.topLeaderStat.isEmpty()) {
                 card.addView(spaceV(8));
                 LinearLayout leadRow = new LinearLayout(activity);
                 leadRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1334,9 +1364,27 @@ public final class Wave7LiveHubSuite {
 
             card.addView(spaceV(10));
 
-            // 2 Clean Action Buttons: Game Center | Mirror on Turf
+            // Action Buttons: [Reveal/Hide] | Game Center | Load Scorekeeper
             LinearLayout acts = new LinearLayout(activity);
             acts.setOrientation(LinearLayout.HORIZONTAL);
+
+            if (dvrOn && !"pre".equals(g.state)) {
+                TextView btnRev = makeChip(
+                        scoreRevealed ? "Hide" : "Reveal",
+                        0x28FCC934,
+                        GOLD_BG);
+                btnRev.setGravity(Gravity.CENTER);
+                btnRev.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Wave23LiveGamedayProSuite.toggleGameScoreRevealed(g.eventId);
+                        callbacks.onRequestReRender();
+                    }
+                });
+                acts.addView(btnRev, new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.85f));
+                acts.addView(spaceH(6));
+            }
 
             TextView btnGc = makeChip("Game Center", 0x22FFFFFF, Color.WHITE);
             btnGc.setGravity(Gravity.CENTER);
@@ -1350,7 +1398,7 @@ public final class Wave7LiveHubSuite {
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             acts.addView(spaceH(8));
 
-            TextView btnMirror = makeChip("Mirror on Turf", GOLD_BG, GOLD_FG);
+            TextView btnMirror = makeChip("Load Scorekeeper", GOLD_BG, GOLD_FG);
             btnMirror.setGravity(Gravity.CENTER);
             btnMirror.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -1359,7 +1407,7 @@ public final class Wave7LiveHubSuite {
                 }
             });
             acts.addView(btnMirror, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f));
 
             card.addView(acts);
             card.setOnClickListener(new View.OnClickListener() {

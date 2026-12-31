@@ -2611,6 +2611,64 @@ public class MainActivity extends Activity {
                 showRosterDirectorySheet();
             }
         }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_LIVE_SIGNAL, "Red-Zone & 4Q Alerts", "1-score thriller radar",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave23LiveGamedayProSuite.showRedZoneAndThrillerCenterSheet(
+                        MainActivity.this, theme, rosterClient, buildWave23LoadMatchupCallback());
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_CARD, "Live Box-Score Drawer", "Linescore & scoring",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave23LiveGamedayProSuite.showLiveBoxScoreDrawerSheet(
+                        MainActivity.this, theme, rosterClient, null, null, buildWave23LoadMatchupCallback());
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_FORMATION, "NCAA Conference Tabs", "Big Ten, SEC, ACC, FCS, D2/D3",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave23LiveGamedayProSuite.showNcaaConferenceScoreboardSheet(
+                        MainActivity.this, theme, rosterClient, buildWave23LoadMatchupCallback());
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_TROPHY, "NFL Clinch & Seeds", "Playoff cutline & magic #",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave23LiveGamedayProSuite.showNflClinchingTrackerSheet(MainActivity.this, theme);
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_CARD, "Matchup Preview Card", "TV, venue, dome & record",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave23LiveGamedayProSuite.showHeadToHeadMatchupPreviewSheet(
+                        MainActivity.this, theme, rosterClient, buildWave23LoadMatchupCallback());
+            }
+        }));
+        final boolean dvrShieldActive = Wave23LiveGamedayProSuite.isDvrSpoilerShieldEnabled(this);
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_AOD,
+                dvrShieldActive ? "DVR Shield: ON" : "Zero-Spoiler DVR Mode", "Mask live scores ••-••",
+                dvrShieldActive ? theme.secondary : theme.glassCardBg,
+                dvrShieldActive ? theme.onSecondary : theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave23LiveGamedayProSuite.showDvrSpoilerShieldSheet(
+                        MainActivity.this, theme, buildWave23LoadMatchupCallback());
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_SYNC, "Load Pro/NCAA Matchup", "1-tap into Scorekeeper",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave23LiveGamedayProSuite.showLoadLiveMatchupToScorekeeperSheet(
+                        MainActivity.this, theme, rosterClient, buildWave23LoadMatchupCallback());
+            }
+        }));
         tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_PLAYERS, "Players & Family Roster", "Saved athletes & numbers",
                 theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -7222,6 +7280,59 @@ public class MainActivity extends Activity {
 
         loadGamesRef[0].run();
         dlg.show();
+    }
+
+    public void loadEspnMatchupIntoScorekeeper(
+            final EspnRosterClient.LiveScoreboardGame match, boolean mirrorLive) {
+        if (match == null) return;
+        if (mirrorLive) {
+            attachLiveEspnGame(match);
+        } else {
+            pushUndo();
+            stopClocks();
+            stopLiveEspnAutoSync(false);
+            String targetLvl =
+                    match.ruleLevelId != null && !match.ruleLevelId.isEmpty()
+                            ? match.ruleLevelId
+                            : ("nfl".equals(match.league) ? "pro_nfl" : "college");
+            if (!targetLvl.equals(game.levelId)) {
+                switchFootballLevel(targetLvl);
+            }
+            game.title = match.awayName + " @ " + match.homeName;
+            game.awayName = match.awayName;
+            game.homeName = match.homeName;
+            if (match.awayColorHex != null && !match.awayColorHex.isEmpty()) {
+                game.awayColorHex = match.awayColorHex;
+            }
+            if (match.homeColorHex != null && !match.homeColorHex.isEmpty()) {
+                game.homeColorHex = match.homeColorHex;
+            }
+            if (match.awayLogoUrl != null) game.awayLogoUrl = match.awayLogoUrl;
+            if (match.homeLogoUrl != null) game.homeLogoUrl = match.homeLogoUrl;
+            game.awayScore = 0;
+            game.homeScore = 0;
+            game.period = 1;
+            game.status = "live";
+            dbHelper.saveActiveDraft(game);
+            toast("Loaded " + game.awayName + " @ " + game.homeName + " at 0–0 Kickoff");
+        }
+        activeTab = "scoreboard";
+        renderAllChromeAndContent();
+    }
+
+    private Wave23LiveGamedayProSuite.LoadMatchupCallback buildWave23LoadMatchupCallback() {
+        return new Wave23LiveGamedayProSuite.LoadMatchupCallback() {
+            @Override
+            public void onLoadMatchupIntoScorekeeper(
+                    EspnRosterClient.LiveScoreboardGame match, boolean mirrorLive) {
+                loadEspnMatchupIntoScorekeeper(match, mirrorLive);
+            }
+
+            @Override
+            public void onDvrShieldChanged() {
+                renderAllChromeAndContent();
+            }
+        };
     }
 
     private void attachLiveEspnGame(final EspnRosterClient.LiveScoreboardGame eg) {
