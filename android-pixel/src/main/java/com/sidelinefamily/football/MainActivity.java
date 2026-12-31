@@ -1414,7 +1414,13 @@ public class MainActivity extends Activity {
 
         // 3. Android 18 Photographic Broadcast Scorebug
         contentColumn.addView(buildScorebugCard(lvl));
-        contentColumn.addView(spaceV(16));
+        contentColumn.addView(spaceV(10));
+
+        // 3b. Wave 1 Fast-Break Shortcuts, One-Thumb Quick-Correction Bar & 0:00 Transition Banner
+        contentColumn.addView(
+                Wave28FastBreakErgonomicsSuite.buildFastBreakScoreboardDeckView(
+                        this, theme, game, lvl, soundEngine, buildWave28FastBreakCallbacks()));
+        contentColumn.addView(spaceV(12));
 
         // 4. Step-by-Step Overtime Engine Card (when in OT)
         if (game.getOtNumber() > 0 && !"final".equals(game.status)) {
@@ -1747,6 +1753,34 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 Wave21Watch4SuperpowersSuite.showGiantDownBoxModeSheet(MainActivity.this, theme, game, persistAndRenderState);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_FOOTBALL, "Swipe Field Spotter", "Drag turf & hash spot",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                openWave28SwipeFieldSpotterSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_SYNC, "Drive & Punt Spotter", "Touchback, punt & downs",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                openWave28DriveStartTurnoverSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_CLOCK, "Qtr & Halftime Check", "2H defer, TOs & MPR",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                openWave28QuarterHalftimeChecklistSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_BOLT, "Fast-Break Shortcuts", "4-button Tackle/Flag/7v7",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                openWave28FastBreakShortcutsSheet();
             }
         }));
         tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_STOPWATCH, "Chain-Gang Helper", "Stake clip & line-to-gain",
@@ -4133,7 +4167,54 @@ public class MainActivity extends Activity {
         hdr.addView(makeSectionMicroKicker("LIVE TURF  •  " + game.fieldLength + " YD"),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        final TextView tvLiveSpotPill =
+                makeText(
+                        Wave28FastBreakErgonomicsSuite.formatFootballYardSpot(game),
+                        10.5f,
+                        0xFF7DD3FC,
+                        true);
+        ProStudioUi.applyMicroLabel(tvLiveSpotPill);
+        tvLiveSpotPill.setPadding(dp(9), dp(4), dp(9), dp(4));
+        tvLiveSpotPill.setBackground(
+                UiTheme.roundedShape(this, 0x2638BDF8, 999f, 0x6638BDF8, 1f));
+        tvLiveSpotPill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                soundEngine.triggerTick();
+                openWave28SwipeFieldSpotterSheet();
+            }
+        });
+        hdr.addView(tvLiveSpotPill);
+        hdr.addView(spaceH(6));
+
+        final boolean playDrag = Wave28FastBreakErgonomicsSuite.isPlayGainDragMode(this);
+        TextView tvDragMode =
+                makeText(
+                        playDrag ? "Drag: Play" : "Drag: 1st",
+                        10.5f,
+                        GOLD_BANNER_BG,
+                        true);
+        ProStudioUi.applyMicroLabel(tvDragMode);
+        tvDragMode.setPadding(dp(9), dp(4), dp(9), dp(4));
+        tvDragMode.setBackground(
+                UiTheme.roundedShape(this, 0x26FCC934, 999f, 0x66FCC934, 1f));
+        tvDragMode.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean nowPlay =
+                        Wave28FastBreakErgonomicsSuite.toggleFieldDragMode(MainActivity.this);
+                soundEngine.triggerTick();
+                toast(
+                        nowPlay
+                                ? "Field Swipe: Measure Play Gain / Chains"
+                                : "Field Swipe: Spot Fresh 1st Down");
+                renderCurrentTab();
+            }
+        });
+        hdr.addView(tvDragMode);
+
         if (game.isInFlagNoRunZone()) {
+            hdr.addView(spaceH(6));
             TextView nrz = makeText("NO-RUN ZONE", 10.5f, theme.onTertiaryContainer, true);
             ProStudioUi.applyMicroLabel(nrz);
             nrz.setPadding(dp(10), dp(4), dp(10), dp(4));
@@ -4151,17 +4232,41 @@ public class MainActivity extends Activity {
                 gridironFieldView.setWindOverlay(wx.windMph, wx.windDeg, wx.windCardinal);
             }
         }
-        gridironFieldView.setOnBallSpotListener(new GridironFieldView.OnBallSpotListener() {
-            @Override
-            public void onBallSpotted(int newYardLine) {
-                game.prevBallOn = -1;
-                game.ballOn = newYardLine;
-                game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
-                soundEngine.triggerTick();
-                dbHelper.saveActiveDraft(game);
-                renderCurrentTab();
-            }
-        });
+        gridironFieldView.setOnBallSwipeCommitListener(
+                new GridironFieldView.OnBallSwipeCommitListener() {
+                    @Override
+                    public void onSwipePreview(int previewYardLine) {
+                        tvLiveSpotPill.setText(
+                                Wave28FastBreakErgonomicsSuite.formatFootballYardSpotFor(
+                                        game.fieldLength, previewYardLine, game.possession));
+                    }
+
+                    @Override
+                    public void onSwipeCommitted(int startYardLine, int finalYardLine) {
+                        if (Wave28FastBreakErgonomicsSuite.isPlayGainDragMode(MainActivity.this)
+                                && startYardLine != finalYardLine) {
+                            game.ballOn = startYardLine;
+                            int dir = "home".equals(game.possession) ? -1 : 1;
+                            int signedGain = (finalYardLine - startYardLine) * dir;
+                            adjustBallYards(
+                                    signedGain,
+                                    false,
+                                    "Turf Swipe ("
+                                            + (signedGain >= 0 ? ("+" + signedGain) : signedGain)
+                                            + " yds)");
+                        } else {
+                            pushUndo();
+                            game.prevBallOn = -1;
+                            game.ballOn = finalYardLine;
+                            game.yardsToGo =
+                                    GameState.computeDefaultYardsToGo(
+                                            lvl, game.ballOn, game.possession);
+                            soundEngine.triggerTick();
+                            dbHelper.saveActiveDraft(game);
+                            renderCurrentTab();
+                        }
+                    }
+                });
         card.addView(gridironFieldView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         card.addView(spaceV(12));
@@ -4353,6 +4458,280 @@ public class MainActivity extends Activity {
         }
 
         return card;
+    }
+
+    private void openWave28SwipeFieldSpotterSheet() {
+        Wave28FastBreakErgonomicsSuite.showSwipeFieldSpotterSheet(
+                this,
+                theme,
+                game,
+                new Wave28FastBreakErgonomicsSuite.BallSpotApplyCallback() {
+                    @Override
+                    public void onApplyBallSpot(
+                            int yardLine, boolean resetFirstDown, String hashMark) {
+                        pushUndo();
+                        FootballRulesEngine.LevelSpec lvl =
+                                FootballRulesEngine.getLevelById(game.levelId);
+                        game.prevBallOn = -1;
+                        game.ballOn = yardLine;
+                        if (resetFirstDown) {
+                            game.down = 1;
+                            game.yardsToGo =
+                                    GameState.computeDefaultYardsToGo(
+                                            lvl, game.ballOn, game.possession);
+                        }
+                        resetPlayClockToLevelDefault(lvl);
+                        soundEngine.triggerTick();
+                        dbHelper.saveActiveDraft(game);
+                        renderAllChromeAndContent();
+                        toast(
+                                "Spotted ball at "
+                                        + Wave28FastBreakErgonomicsSuite.formatFootballYardSpot(
+                                                game));
+                    }
+                });
+    }
+
+    private void openWave28DriveStartTurnoverSheet() {
+        Wave28FastBreakErgonomicsSuite.showDriveStartAndTurnoverSheet(
+                this,
+                theme,
+                game,
+                new Wave28FastBreakErgonomicsSuite.DriveTurnoverApplyCallback() {
+                    @Override
+                    public void onApplyDriveTurnover(
+                            String nextPossessionSide, int newBallOn, String playLabel) {
+                        pushUndo();
+                        FootballRulesEngine.LevelSpec lvl =
+                                FootballRulesEngine.getLevelById(game.levelId);
+                        game.possession = nextPossessionSide;
+                        scoringTargetSide = nextPossessionSide;
+                        game.prevBallOn = -1;
+                        game.ballOn =
+                                Math.min(game.fieldLength - 1, Math.max(1, newBallOn));
+                        game.down = 1;
+                        game.yardsToGo =
+                                GameState.computeDefaultYardsToGo(
+                                        lvl, game.ballOn, nextPossessionSide);
+                        resetPlayClockToLevelDefault(lvl);
+                        recordScoringOrHighlightPlay(nextPossessionSide, 0, playLabel, false);
+                        dbHelper.saveActiveDraft(game);
+                        renderAllChromeAndContent();
+                    }
+                });
+    }
+
+    private void openWave28QuarterHalftimeChecklistSheet() {
+        final FootballRulesEngine.LevelSpec lvl =
+                FootballRulesEngine.getLevelById(game.levelId);
+        Wave28FastBreakErgonomicsSuite.showQuarterHalftimeTransitionSheet(
+                this,
+                theme,
+                game,
+                lvl,
+                dbHelper.listFamilyPlayers(),
+                new Wave28FastBreakErgonomicsSuite.PeriodTransitionApplyCallback() {
+                    @Override
+                    public void onApplyPeriodTransition(
+                            int nextPeriod,
+                            boolean isHalftime,
+                            String secondHalfReceiver,
+                            int resetTimeoutsTo) {
+                        pushUndo();
+                        stopClocks();
+                        game.period = nextPeriod;
+                        game.ensurePeriodIndex(nextPeriod - 1);
+                        game.clockSeconds = Math.max(1, game.periodMinutes) * 60;
+                        if (isHalftime) {
+                            game.awayTimeouts = resetTimeoutsTo;
+                            game.homeTimeouts = resetTimeoutsTo;
+                            game.possession = secondHalfReceiver;
+                            scoringTargetSide = secondHalfReceiver;
+                            int startOwn = game.fieldLength <= 60 ? 5 : 25;
+                            game.ballOn =
+                                    "away".equals(secondHalfReceiver)
+                                            ? startOwn
+                                            : (game.fieldLength - startOwn);
+                            game.down = 1;
+                            game.prevBallOn = -1;
+                            game.yardsToGo =
+                                    GameState.computeDefaultYardsToGo(
+                                            lvl, game.ballOn, secondHalfReceiver);
+                        } else {
+                            game.ballOn =
+                                    Math.min(
+                                            game.fieldLength - 1,
+                                            Math.max(1, game.fieldLength - game.ballOn));
+                            game.prevBallOn = -1;
+                        }
+                        resetPlayClockToLevelDefault(lvl);
+                        soundEngine.playEvent("whistle");
+                        dbHelper.saveActiveDraft(game);
+                        renderAllChromeAndContent();
+                        toast(
+                                isHalftime
+                                        ? ("2nd Half ready — Timeouts reset to "
+                                                + resetTimeoutsTo
+                                                + "!")
+                                        : ("Advanced to Period " + nextPeriod + "!"));
+                    }
+                });
+    }
+
+    private void openWave28FastBreakShortcutsSheet() {
+        Wave28FastBreakErgonomicsSuite.showFastBreakShortcutsCustomizerSheet(
+                this,
+                theme,
+                game,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        renderCurrentTab();
+                    }
+                });
+    }
+
+    private Wave28FastBreakErgonomicsSuite.FastBreakDeckCallbacks buildWave28FastBreakCallbacks() {
+        return new Wave28FastBreakErgonomicsSuite.FastBreakDeckCallbacks() {
+            @Override
+            public void onRerenderTab() {
+                renderCurrentTab();
+            }
+
+            @Override
+            public void onOpenDriveSpotter() {
+                openWave28DriveStartTurnoverSheet();
+            }
+
+            @Override
+            public void onOpenTransitionChecklist() {
+                openWave28QuarterHalftimeChecklistSheet();
+            }
+
+            @Override
+            public void onOpenShortcutsCustomizer() {
+                openWave28FastBreakShortcutsSheet();
+            }
+
+            @Override
+            public void onTriggerShortcut(String shortcutId) {
+                FootballRulesEngine.LevelSpec lvl =
+                        FootballRulesEngine.getLevelById(game.levelId);
+                String defSide = "away".equals(game.possession) ? "home" : "away";
+                if ("first_down".equals(shortcutId)) {
+                    pushUndo();
+                    game.down = 1;
+                    game.yardsToGo =
+                            GameState.computeDefaultYardsToGo(
+                                    lvl, game.ballOn, game.possession);
+                    resetPlayClockToLevelDefault(lvl);
+                    soundEngine.triggerTick();
+                    dbHelper.saveActiveDraft(game);
+                    renderCurrentTab();
+                } else if ("sack_5".equals(shortcutId)) {
+                    adjustBallYards(-5, false, "Sack (-5 yds)");
+                } else if ("inc_pass".equals(shortcutId)) {
+                    executeIncompletePassPlay();
+                } else if ("turnover_here".equals(shortcutId)) {
+                    pushUndo();
+                    game.possession = defSide;
+                    scoringTargetSide = defSide;
+                    game.down = 1;
+                    game.prevBallOn = -1;
+                    game.yardsToGo =
+                            GameState.computeDefaultYardsToGo(lvl, game.ballOn, defSide);
+                    resetPlayClockToLevelDefault(lvl);
+                    soundEngine.triggerTick();
+                    dbHelper.saveActiveDraft(game);
+                    renderAllChromeAndContent();
+                } else if ("timeout_poss".equals(shortcutId)) {
+                    pushUndo();
+                    stopClocks();
+                    if ("away".equals(game.possession) && game.awayTimeouts > 0) {
+                        game.awayTimeouts--;
+                    } else if ("home".equals(game.possession) && game.homeTimeouts > 0) {
+                        game.homeTimeouts--;
+                    }
+                    recordScoringOrHighlightPlay(
+                            game.possession, 0, "Charged Timeout", false);
+                } else if ("flag_pull".equals(shortcutId)) {
+                    adjustBallYards(3, false, "Flag Pull (+3 yds)");
+                } else if ("flag_7s_sack".equals(shortcutId)) {
+                    adjustBallYards(0, false, "7.0s Flag Pass Clock Expired");
+                } else if ("seven_stop_2".equals(shortcutId)) {
+                    recordScoringOrHighlightPlay(
+                            defSide, 2, "7v7 Defensive Stop (+2)", false);
+                } else if ("seven_int_3".equals(shortcutId)) {
+                    recordScoringOrHighlightPlay(
+                            defSide, 3, "7v7 Interception (+3)", false);
+                } else if ("seven_sack_2".equals(shortcutId)) {
+                    recordScoringOrHighlightPlay(
+                            defSide, 2, "7v7 Coverage Sack (+2)", false);
+                } else if ("drive_spotter".equals(shortcutId)) {
+                    openWave28DriveStartTurnoverSheet();
+                } else if ("qtr_check".equals(shortcutId)) {
+                    openWave28QuarterHalftimeChecklistSheet();
+                }
+            }
+
+            @Override
+            public void onQuickFixAction(String act) {
+                if ("qtr_check".equals(act)) {
+                    openWave28QuarterHalftimeChecklistSheet();
+                    return;
+                }
+                pushUndo();
+                FootballRulesEngine.LevelSpec lvl =
+                        FootballRulesEngine.getLevelById(game.levelId);
+                int dir = "home".equals(game.possession) ? -1 : 1;
+                int pIdx = Math.max(0, game.period - 1);
+                game.ensurePeriodIndex(pIdx);
+
+                if ("yd_minus1".equals(act)) {
+                    game.ballOn =
+                            Math.min(
+                                    game.fieldLength - 1,
+                                    Math.max(1, game.ballOn - dir));
+                    game.yardsToGo =
+                            Math.min(game.fieldLength, Math.max(1, game.yardsToGo + 1));
+                } else if ("yd_plus1".equals(act)) {
+                    game.ballOn =
+                            Math.min(
+                                    game.fieldLength - 1,
+                                    Math.max(1, game.ballOn + dir));
+                    game.yardsToGo = Math.max(1, game.yardsToGo - 1);
+                } else if ("flip_poss".equals(act)) {
+                    game.possession = "away".equals(game.possession) ? "home" : "away";
+                    scoringTargetSide = game.possession;
+                    game.down = 1;
+                    game.prevBallOn = -1;
+                    game.yardsToGo =
+                            GameState.computeDefaultYardsToGo(
+                                    lvl, game.ballOn, game.possession);
+                } else if ("clk_minus15".equals(act)) {
+                    game.clockSeconds = Math.max(0, game.clockSeconds - 15);
+                } else if ("clk_plus15".equals(act)) {
+                    game.clockSeconds = Math.min(3600, game.clockSeconds + 15);
+                } else if ("away_minus1".equals(act) && game.awayScore > 0) {
+                    game.awayScore--;
+                    game.awayPeriodScores.set(
+                            pIdx, Math.max(0, game.awayPeriodScores.get(pIdx) - 1));
+                } else if ("away_plus1".equals(act)) {
+                    game.awayScore++;
+                    game.awayPeriodScores.set(pIdx, game.awayPeriodScores.get(pIdx) + 1);
+                } else if ("home_minus1".equals(act) && game.homeScore > 0) {
+                    game.homeScore--;
+                    game.homePeriodScores.set(
+                            pIdx, Math.max(0, game.homePeriodScores.get(pIdx) - 1));
+                } else if ("home_plus1".equals(act)) {
+                    game.homeScore++;
+                    game.homePeriodScores.set(pIdx, game.homePeriodScores.get(pIdx) + 1);
+                }
+                soundEngine.triggerTick();
+                dbHelper.saveActiveDraft(game);
+                renderAllChromeAndContent();
+            }
+        };
     }
 
     private View buildBoxScoreCard() {

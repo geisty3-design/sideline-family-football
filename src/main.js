@@ -297,6 +297,14 @@ import {
   openWeightRoomAndSpeedPrModal,
   renderTop8FavoritesBar,
 } from './wave27Offseason7v7AndFavoritesSuite.js';
+import {
+  attachSwipeFieldBallSpotter,
+  openDriveStartAndTurnoverModal,
+  openFastBreakShortcutsCustomizerModal,
+  openQuarterHalftimeTransitionModal,
+  openSwipeFieldSpotterModal,
+  renderFastBreakScoreboardDeck,
+} from './wave28FastBreakErgonomicsSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -3825,10 +3833,243 @@ function renderOpponentScoutBanner() {
   }
 }
 
+function openWave28SwipeSpotter() {
+  if (isSpectatorReadOnly) return;
+  openSwipeFieldSpotterModal(game, openOverachieverModal, {
+    onApplyBallSpot: (yard, resetFirst) => {
+      pushUndoSnapshot();
+      const lvl = getLevelById(game.levelId);
+      game.ballOn = yard;
+      if (resetFirst) {
+        game.down = 1;
+        game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+      }
+      resetPlayClockToDefault(lvl);
+      closeOverachieverModal();
+      saveLocalState();
+      renderAll();
+      scheduleCloudAutoSync();
+      showAlert('Ball spot updated!');
+    },
+  });
+}
+
+function openWave28DriveSpotter() {
+  if (isSpectatorReadOnly) return;
+  openDriveStartAndTurnoverModal(game, openOverachieverModal, {
+    onApplyDriveTurnover: (nextSide, newBallOn, playLabel) => {
+      pushUndoSnapshot();
+      const lvl = getLevelById(game.levelId);
+      game.possession = nextSide;
+      scoringTargetSide = nextSide;
+      game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, newBallOn));
+      game.down = 1;
+      game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, nextSide);
+      resetPlayClockToDefault(lvl);
+      recordPlay({
+        side: nextSide,
+        points: 0,
+        label: playLabel,
+        isTD: false,
+      });
+      closeOverachieverModal();
+      saveLocalState();
+      renderAll();
+      scheduleCloudAutoSync();
+    },
+  });
+}
+
+function openWave28TransitionChecklist() {
+  if (isSpectatorReadOnly) return;
+  const lvl = getLevelById(game.levelId);
+  openQuarterHalftimeTransitionModal(game, lvl, familyRoster, openOverachieverModal, {
+    onApplyPeriodTransition: ({ nextPeriod, isHalftime, secondHalfRec, resetTimeoutsTo }) => {
+      pushUndoSnapshot();
+      stopClock();
+      stopPlayClock();
+      game.period = nextPeriod;
+      while (game.awayPeriodScores.length < nextPeriod) game.awayPeriodScores.push(0);
+      while (game.homePeriodScores.length < nextPeriod) game.homePeriodScores.push(0);
+      game.clockSeconds = (Number(game.periodMinutes) || lvl.periodMinutes || 12) * 60;
+      if (isHalftime) {
+        game.awayTimeouts = resetTimeoutsTo;
+        game.homeTimeouts = resetTimeoutsTo;
+        game.possession = secondHalfRec;
+        scoringTargetSide = secondHalfRec;
+        const startOwn = game.fieldLength <= 60 ? 5 : 25;
+        game.ballOn = secondHalfRec === 'away' ? startOwn : game.fieldLength - startOwn;
+        game.down = 1;
+        game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, secondHalfRec);
+      } else {
+        // Swap defended goals across quarter change while keeping relative yard position
+        game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, game.fieldLength - game.ballOn));
+      }
+      resetPlayClockToDefault(lvl);
+      playToneSequence('whistle');
+      closeOverachieverModal();
+      saveLocalState();
+      renderAll();
+      scheduleCloudAutoSync();
+      showAlert(
+        isHalftime
+          ? `2nd Half ready — Timeouts reset to ${resetTimeoutsTo}!`
+          : `Advanced to Period ${nextPeriod}!`
+      );
+    },
+  });
+}
+
+function openWave28ShortcutsCustomizer() {
+  openFastBreakShortcutsCustomizerModal(game, openOverachieverModal, {
+    onSaved: (shouldClose) => {
+      renderWave28FastBreakDeck();
+      if (shouldClose) {
+        closeOverachieverModal();
+        showAlert('Saved Fast-Break Shortcuts!');
+      }
+    },
+  });
+}
+
+function triggerWave28Shortcut(shortcutId) {
+  if (isSpectatorReadOnly) return;
+  const lvl = getLevelById(game.levelId);
+  const defSide = game.possession === 'away' ? 'home' : 'away';
+  switch (shortcutId) {
+    case 'first_down':
+      pushUndoSnapshot();
+      game.down = 1;
+      game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+      resetPlayClockToDefault(lvl);
+      saveLocalState();
+      renderAll();
+      scheduleCloudAutoSync();
+      break;
+    case 'sack_5':
+      adjustBallYards(-5, false, 'Sack (−5 yds)');
+      break;
+    case 'inc_pass':
+      $('btn-qp-incomplete')?.click();
+      break;
+    case 'turnover_here':
+      pushUndoSnapshot();
+      game.possession = defSide;
+      scoringTargetSide = defSide;
+      game.down = 1;
+      game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, defSide);
+      resetPlayClockToDefault(lvl);
+      saveLocalState();
+      renderAll();
+      scheduleCloudAutoSync();
+      break;
+    case 'timeout_poss':
+      pushUndoSnapshot();
+      stopClock();
+      if (game.possession === 'away' && game.awayTimeouts > 0) game.awayTimeouts -= 1;
+      else if (game.possession === 'home' && game.homeTimeouts > 0) game.homeTimeouts -= 1;
+      recordPlay({
+        side: game.possession,
+        points: 0,
+        label: 'Charged Timeout',
+        isTD: false,
+      });
+      break;
+    case 'flag_pull':
+      adjustBallYards(3, false, 'Flag Pull (+3 yds)');
+      break;
+    case 'flag_7s_sack':
+      adjustBallYards(0, false, '7.0s Flag Pass Clock Expired');
+      break;
+    case 'seven_stop_2':
+      recordPlay({ side: defSide, points: 2, label: '7v7 Defensive Stop (+2)', isTD: false });
+      break;
+    case 'seven_int_3':
+      recordPlay({ side: defSide, points: 3, label: '7v7 Interception (+3)', isTD: false });
+      break;
+    case 'seven_sack_2':
+      recordPlay({ side: defSide, points: 2, label: '7v7 4.0s Coverage Sack (+2)', isTD: false });
+      break;
+    case 'drive_spotter':
+      openWave28DriveSpotter();
+      break;
+    case 'qtr_check':
+      openWave28TransitionChecklist();
+      break;
+    default:
+      break;
+  }
+}
+
+function handleWave28QuickFix(act) {
+  if (isSpectatorReadOnly) return;
+  const lvl = getLevelById(game.levelId);
+  if (act === 'qtr_check') {
+    openWave28TransitionChecklist();
+    return;
+  }
+  pushUndoSnapshot();
+  const dir = game.possession === 'home' ? -1 : 1;
+  const pIdx = Math.max(0, (Number(game.period) || 1) - 1);
+  while (game.awayPeriodScores.length <= pIdx) game.awayPeriodScores.push(0);
+  while (game.homePeriodScores.length <= pIdx) game.homePeriodScores.push(0);
+
+  if (act === 'yd_minus1') {
+    game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, game.ballOn - dir));
+    game.yardsToGo = Math.min(game.fieldLength, Math.max(1, game.yardsToGo + 1));
+  } else if (act === 'yd_plus1') {
+    game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, game.ballOn + dir));
+    game.yardsToGo = Math.max(1, game.yardsToGo - 1);
+  } else if (act === 'flip_poss') {
+    game.possession = game.possession === 'away' ? 'home' : 'away';
+    scoringTargetSide = game.possession;
+    game.down = 1;
+    game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+  } else if (act === 'clk_minus15') {
+    game.clockSeconds = Math.max(0, (Number(game.clockSeconds) || 0) - 15);
+  } else if (act === 'clk_plus15') {
+    game.clockSeconds = Math.min(3600, (Number(game.clockSeconds) || 0) + 15);
+  } else if (act === 'away_minus1' && game.awayScore > 0) {
+    game.awayScore -= 1;
+    game.awayPeriodScores[pIdx] = Math.max(0, (game.awayPeriodScores[pIdx] || 0) - 1);
+  } else if (act === 'away_plus1') {
+    game.awayScore += 1;
+    game.awayPeriodScores[pIdx] = (game.awayPeriodScores[pIdx] || 0) + 1;
+  } else if (act === 'home_minus1' && game.homeScore > 0) {
+    game.homeScore -= 1;
+    game.homePeriodScores[pIdx] = Math.max(0, (game.homePeriodScores[pIdx] || 0) - 1);
+  } else if (act === 'home_plus1') {
+    game.homeScore += 1;
+    game.homePeriodScores[pIdx] = (game.homePeriodScores[pIdx] || 0) + 1;
+  }
+  saveLocalState();
+  renderAll();
+  scheduleCloudAutoSync();
+}
+
+function renderWave28FastBreakDeck() {
+  renderFastBreakScoreboardDeck(
+    $('fastbreak-scoreboard-deck-host'),
+    $('turf-spot-controls-host'),
+    game,
+    getLevelById(game.levelId),
+    {
+      onRerender: () => renderWave28FastBreakDeck(),
+      onNotify: (msg) => showAlert(msg),
+      onOpenDriveSpotter: openWave28DriveSpotter,
+      onOpenTransitionChecklist: openWave28TransitionChecklist,
+      onOpenShortcutsCustomizer: openWave28ShortcutsCustomizer,
+      onTriggerShortcut: triggerWave28Shortcut,
+      onQuickFixAction: handleWave28QuickFix,
+    }
+  );
+}
+
 function renderAll() {
   renderLevelPills();
   renderSyncStatus();
   renderScorebug();
+  renderWave28FastBreakDeck();
   renderOpponentScoutBanner();
   renderOvertimeEngineBanner();
   renderPatPrompt();
@@ -4301,25 +4542,32 @@ function initEventListeners() {
 
   $('btn-clear-player').addEventListener('click', clearPlayerSelection);
 
-  $('gridiron-svg').addEventListener('click', (e) => {
-    if (isSpectatorReadOnly) return;
-    const svg = $('gridiron-svg');
-    const rect = svg.getBoundingClientRect();
-    const relX = ((e.clientX - rect.left) / rect.width) * 680;
-    const endzoneW = 58;
-    const playW = 680 - endzoneW * 2;
-    const rawYard = Math.round(((relX - endzoneW) / playW) * game.fieldLength);
-    const clampedYard = Math.min(game.fieldLength - 1, Math.max(1, rawYard));
-    pushUndoSnapshot();
-    game.ballOn = clampedYard;
-    game.yardsToGo = computeDefaultYardsToGo(
-      getLevelById(game.levelId),
-      game.ballOn,
-      game.possession
-    );
-    renderAll();
-    scheduleCloudAutoSync();
-  });
+  attachSwipeFieldBallSpotter($('gridiron-svg'), () => ({
+    isReadOnly: () => isSpectatorReadOnly,
+    game,
+    pushUndo: () => pushUndoSnapshot(),
+    previewSpot: (clampedYard) => {
+      game.ballOn = clampedYard;
+      renderGridironSvg();
+      renderWave28FastBreakDeck();
+    },
+    commitSpot: (startYard, endYard, dragMode) => {
+      const lvl = getLevelById(game.levelId);
+      if (dragMode === 'play' && startYard !== null && startYard !== endYard) {
+        // Measure signed gain/loss from startYard -> endYard along possession direction
+        game.ballOn = startYard;
+        const dir = game.possession === 'home' ? -1 : 1;
+        const signedGain = (endYard - startYard) * dir;
+        adjustBallYards(signedGain, false, `Turf Swipe (${signedGain >= 0 ? `+${signedGain}` : signedGain} yds)`);
+      } else {
+        game.ballOn = endYard;
+        game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+        saveLocalState();
+        renderAll();
+        scheduleCloudAutoSync();
+      }
+    },
+  }));
 
   document.querySelectorAll('[data-yard-delta]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -9839,7 +10087,7 @@ function initWave14V6MajorSuite() {
         onApplyEnforcement: (nextSpot, nextDown, nextToGo) => {
           game.ballOn = nextSpot;
           game.down = nextDown;
-          game.toGo = nextToGo;
+          game.yardsToGo = nextToGo;
           saveLocalState();
           renderAll();
           scheduleCloudAutoSync();
@@ -9865,7 +10113,7 @@ function initWave14V6MajorSuite() {
         onSpotOvertime: (spot, otNum, toGo) => {
           game.ballOn = spot;
           game.down = 1;
-          game.toGo = toGo;
+          game.yardsToGo = toGo;
           game.period = Math.max(Number(game.totalPeriods || 4) + 1, Number(game.totalPeriods || 4) + otNum);
           saveLocalState();
           renderAll();
@@ -9883,7 +10131,7 @@ function initWave14V6MajorSuite() {
         onNotify: notify,
         onPlayHorn: () => playToneSequence('horn'),
         onAwardPoints: (side, pts, label) => {
-          recordScore(side, pts, label);
+          recordPlay({ side, points: pts, label, isTD: pts >= 6 });
         },
       });
     },
@@ -9913,6 +10161,22 @@ function initWave14V6MajorSuite() {
     top8_pins: () => {
       closeToolbox();
       openTop8FavoritesCustomizerModal(openOverachieverModal, { onNotify: notify });
+    },
+    swipe_spotter: () => {
+      closeToolbox();
+      openWave28SwipeSpotter();
+    },
+    drive_spotter: () => {
+      closeToolbox();
+      openWave28DriveSpotter();
+    },
+    qtr_transition: () => {
+      closeToolbox();
+      openWave28TransitionChecklist();
+    },
+    fastbreak_cfg: () => {
+      closeToolbox();
+      openWave28ShortcutsCustomizer();
     },
   };
 
@@ -10059,6 +10323,11 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-weight-prs')?.addEventListener('click', handlers.weight_prs);
   $('btn-toolbox-tryout-eval')?.addEventListener('click', handlers.tryout_eval);
   $('btn-toolbox-top8-pins')?.addEventListener('click', handlers.top8_pins);
+
+  $('btn-toolbox-swipe-spotter')?.addEventListener('click', handlers.swipe_spotter);
+  $('btn-toolbox-drive-spotter')?.addEventListener('click', handlers.drive_spotter);
+  $('btn-toolbox-qtr-transition')?.addEventListener('click', handlers.qtr_transition);
+  $('btn-toolbox-fastbreak-cfg')?.addEventListener('click', handlers.fastbreak_cfg);
 
   renderTop8FavoritesBar(openOverachieverModal, { onNotify: notify });
 

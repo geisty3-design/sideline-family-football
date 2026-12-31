@@ -596,13 +596,17 @@ public final class WatchMainActivity extends Activity {
                     switchToPage((activePage + step + TOTAL_PAGES) % TOTAL_PAGES);
                 }
                 return true;
-            } else if (activePage == PAGE_CHAINS && store.isCrownYardageMode()) {
+            } else if (activePage == PAGE_CHAINS && store.getCrownFieldMode() != 2) {
                 crownAccumulator += delta;
-                if (Math.abs(crownAccumulator) >= 0.45f) {
+                if (Math.abs(crownAccumulator) >= 0.42f) {
                     int ydStep = crownAccumulator > 0 ? 1 : -1;
                     crownAccumulator = 0f;
                     haptics.crownTick();
-                    applyYardageDelta(ydStep);
+                    if (store.getCrownFieldMode() == 0) {
+                        spotWatchLineOfScrimmageByCrown(ydStep);
+                    } else {
+                        applyYardageDelta(ydStep);
+                    }
                 }
                 return true;
             } else if (activeScrollView != null) {
@@ -1219,6 +1223,18 @@ public final class WatchMainActivity extends Activity {
         sit.setGravity(Gravity.CENTER);
         col.addView(sit);
 
+        TextView losPill =
+                makeWatchText(
+                        "LOS: "
+                                + formatWatchFootballSpot(
+                                        game.fieldLength, game.ballOn, game.possession),
+                        10.2f,
+                        0xFF7DD3FC,
+                        true);
+        ProStudioUi.applyTabularDisplay(losPill, 0.02f);
+        losPill.setGravity(Gravity.CENTER);
+        col.addView(losPill);
+
         if (game.isInFlagNoRunZone()) {
             TextView nrz = makeWatchText("FLAG NO-RUN ZONE", 10f, 0xFFFFE29A, true);
             ProStudioUi.applyMicroLabel(nrz);
@@ -1226,18 +1242,29 @@ public final class WatchMainActivity extends Activity {
             col.addView(nrz);
         }
 
-        boolean crownYd = store.isCrownYardageMode();
+        int crownMode = store.getCrownFieldMode();
+        boolean crownYd = crownMode != 2;
+        String crownLbl =
+                crownMode == 0
+                        ? "Crown: Spot LOS (±1y)"
+                        : (crownMode == 1 ? "Crown: Play Gain (±1y)" : "Crown: Scroll Page");
         col.addView(spaceV(4));
         TextView crownBtn = makeWatchPill(
-                crownYd ? "Crown: Dial ±1 Yd (ON)" : "Crown: Scroll Page",
+                crownLbl,
                 crownYd ? theme.primaryContainer : 0xCC1A222A,
                 crownYd ? theme.onPrimaryContainer : 0xFFAAB6C2,
-                10.5f,
+                10.2f,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        store.setCrownYardageMode(!store.isCrownYardageMode());
+                        int nextMode = store.cycleCrownFieldMode();
                         haptics.crownTick();
+                        toast(
+                                nextMode == 0
+                                        ? "Crown scrubs LOS yard-by-yard"
+                                        : (nextMode == 1
+                                                ? "Crown dials play gain ±1y"
+                                                : "Crown scrolls page"));
                         renderCurrentFace();
                     }
                 });
@@ -1489,6 +1516,20 @@ public final class WatchMainActivity extends Activity {
                         public void onClick(View v) {
                             haptics.buttonClick();
                             showWatch7v7AndFlagClockDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
+
+            col.addView(makeWatchPill(
+                    "Drive-Start & Qtr Transition",
+                    0xCC241E10,
+                    GOLD_BG,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchDriveSpotAndTransitionDialog();
                         }
                     }));
         } else if ("safety".equals(watchToolsCategory)) {
@@ -9362,5 +9403,274 @@ public final class WatchMainActivity extends Activity {
         rebuild[0].run();
         dlg.setContentView(sv);
         dlg.show();
+    }
+
+    // =========================================================================
+    // WAVE 1 (v9.1.0) — CROWN YARD-LINE SCRUBBING & WRIST DRIVE / QTR TRANSITION
+    // =========================================================================
+    private static String formatWatchFootballSpot(int fieldLength, int ballOn, String possession) {
+        int fl = Math.max(40, fieldLength);
+        int mid = fl / 2;
+        int ball = Math.min(fl - 1, Math.max(1, ballOn));
+        if (ball == mid) return mid + " MID";
+        boolean awayBall = !"home".equals(possession);
+        if (awayBall) {
+            return ball < mid ? ("OWN " + ball) : ("OPP " + (fl - ball));
+        }
+        return ball > mid ? ("OWN " + (fl - ball)) : ("OPP " + ball);
+    }
+
+    private void spotWatchLineOfScrimmageByCrown(int ydStep) {
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        int fl = Math.max(40, game.fieldLength);
+        int dir = "home".equals(game.possession) ? -1 : 1;
+        int nextYd = Math.min(fl - 1, Math.max(1, game.ballOn + ydStep * dir));
+        if (nextYd == game.ballOn) return;
+        game.prevBallOn = -1;
+        game.ballOn = nextYd;
+        game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, game.possession);
+        persistAndSync();
+        renderCurrentFace();
+    }
+
+    private void showWatchDriveSpotAndTransitionDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+
+        final int fl = Math.max(40, game.fieldLength);
+        final boolean shortField = fl <= 60;
+        final String curSide = "home".equals(game.possession) ? "home" : "away";
+        final String nextSide = "away".equals(curSide) ? "home" : "away";
+        final String nextAbbr =
+                "home".equals(nextSide)
+                        ? abbreviateTeam(game.homeName)
+                        : abbreviateTeam(game.awayName);
+        final int[] crownYard = {Math.min(fl - 1, Math.max(1, game.ballOn))};
+        final float[] dialogCrownAcc = {0f};
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        TextView tvTitle =
+                                makeWatchText("CROWN SPOTTER & DRIVE ⇄", 10.2f, GOLD_BG, true);
+                        tvTitle.setGravity(Gravity.CENTER);
+                        col.addView(tvTitle);
+
+                        String spotTxt = formatWatchFootballSpot(fl, crownYard[0], game.possession);
+                        TextView tvSpot = makeWatchText(spotTxt, 18f, 0xFF7DD3FC, true);
+                        ProStudioUi.applyTabularDisplay(tvSpot, 0.01f);
+                        tvSpot.setGravity(Gravity.CENTER);
+                        col.addView(tvSpot);
+                        col.addView(spaceV(3));
+
+                        LinearLayout stepRow = new LinearLayout(WatchMainActivity.this);
+                        stepRow.setOrientation(LinearLayout.HORIZONTAL);
+                        final int[] steps = {-5, -1, 1, 5};
+                        for (int i = 0; i < steps.length; i++) {
+                            final int st = steps[i];
+                            if (i > 0) stepRow.addView(spaceH(3));
+                            stepRow.addView(
+                                    makeWatchPill(
+                                            (st > 0 ? "+" : "") + st,
+                                            0xCC162432,
+                                            Color.WHITE,
+                                            9.5f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    int dir =
+                                                            "home".equals(game.possession) ? -1 : 1;
+                                                    crownYard[0] =
+                                                            Math.min(
+                                                                    fl - 1,
+                                                                    Math.max(
+                                                                            1,
+                                                                            crownYard[0]
+                                                                                    + st * dir));
+                                                    haptics.crownTick();
+                                                    rebuild[0].run();
+                                                }
+                                            }),
+                                    new LinearLayout.LayoutParams(
+                                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        }
+                        col.addView(stepRow);
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "✓ Spot 1st Down @" + spotTxt,
+                                        0xFF1F6E43,
+                                        Color.WHITE,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                pushWatchUndo();
+                                                FootballRulesEngine.LevelSpec lvl =
+                                                        FootballRulesEngine.getLevelById(
+                                                                game.levelId);
+                                                game.prevBallOn = -1;
+                                                game.ballOn = crownYard[0];
+                                                game.down = 1;
+                                                game.yardsToGo =
+                                                        GameState.computeDefaultYardsToGo(
+                                                                lvl, game.ballOn, game.possession);
+                                                resetPlayClockForLevel(lvl);
+                                                haptics.buttonClick();
+                                                persistAndSync();
+                                                renderCurrentFace();
+                                                toast("Spotted " + spotTxt);
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        final int tbOwn = shortField ? 5 : 20;
+                        final int tbSpot = "away".equals(nextSide) ? tbOwn : (fl - tbOwn);
+                        col.addView(
+                                makeWatchPill(
+                                        "Touchback -> " + nextAbbr + " Own " + tbOwn,
+                                        0xCC152B22,
+                                        0xFF50E39A,
+                                        9.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                applyWatchTurnoverSpot(
+                                                        nextSide, tbSpot, "Touchback");
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(3));
+
+                        final int puntNet = shortField ? 20 : 35;
+                        int dir = "away".equals(curSide) ? 1 : -1;
+                        int rawP = game.ballOn + dir * puntNet;
+                        final int puntSpot =
+                                (rawP <= 0 || rawP >= fl)
+                                        ? tbSpot
+                                        : Math.min(fl - 1, Math.max(1, rawP));
+                        col.addView(
+                                makeWatchPill(
+                                        "Punt +" + puntNet + "y -> " + nextAbbr + " ⇄",
+                                        0xCC162738,
+                                        0xFF38BDF8,
+                                        9.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                applyWatchTurnoverSpot(
+                                                        nextSide,
+                                                        puntSpot,
+                                                        "Punt (+" + puntNet + "y)");
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(3));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Downs Here -> " + nextAbbr + " ⇄",
+                                        0xCC3B151E,
+                                        0xFFFF5C6C,
+                                        9.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                applyWatchTurnoverSpot(
+                                                        nextSide,
+                                                        game.ballOn,
+                                                        "Turnover on Downs");
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        int totalP = Math.max(2, game.totalPeriods);
+                        boolean isHalf = game.period == (totalP / 2);
+                        if (game.period < totalP) {
+                            col.addView(
+                                    makeWatchPill(
+                                            isHalf
+                                                    ? "✓ Halftime -> 2H (Reset TOs)"
+                                                    : ("✓ Advance -> P" + (game.period + 1)),
+                                            GOLD_BG,
+                                            GOLD_FG,
+                                            9.6f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    advanceQuarterOrHalfAutomatically();
+                                                    dlg.dismiss();
+                                                }
+                                            }));
+                        }
+                    }
+                };
+
+        sv.setFocusable(true);
+        sv.setFocusableInTouchMode(true);
+        sv.setOnGenericMotionListener(
+                new View.OnGenericMotionListener() {
+                    @Override
+                    public boolean onGenericMotion(View v, MotionEvent event) {
+                        if (event.getAction() == MotionEvent.ACTION_SCROLL
+                                && event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
+                            float delta = -event.getAxisValue(MotionEvent.AXIS_SCROLL);
+                            dialogCrownAcc[0] += delta;
+                            if (Math.abs(dialogCrownAcc[0]) >= 0.42f) {
+                                int step = dialogCrownAcc[0] > 0 ? 1 : -1;
+                                dialogCrownAcc[0] = 0f;
+                                int dir = "home".equals(game.possession) ? -1 : 1;
+                                crownYard[0] =
+                                        Math.min(fl - 1, Math.max(1, crownYard[0] + step * dir));
+                                haptics.crownTick();
+                                rebuild[0].run();
+                            }
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+        sv.requestFocus();
+    }
+
+    private void applyWatchTurnoverSpot(String nextSide, int nextBallOn, String label) {
+        pushWatchUndo();
+        FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
+        game.possession = nextSide;
+        highlightedSide = nextSide;
+        game.prevBallOn = -1;
+        game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, nextBallOn));
+        game.down = 1;
+        game.yardsToGo = GameState.computeDefaultYardsToGo(lvl, game.ballOn, nextSide);
+        resetPlayClockForLevel(lvl);
+        haptics.refereeWhistle();
+        persistAndSync();
+        renderCurrentFace();
+        toast(label + " -> " + formatWatchFootballSpot(game.fieldLength, game.ballOn, nextSide));
     }
 }

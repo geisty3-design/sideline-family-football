@@ -86,12 +86,31 @@ public final class WatchSyncAndStorage {
         prefs.edit().putBoolean(KEY_KEEP_AWAKE, on).apply();
     }
 
+    public int getCrownFieldMode() {
+        if (!prefs.contains("crown_field_mode_v91")) {
+            return prefs.getBoolean(KEY_CROWN_YARD_MODE, true) ? 0 : 2;
+        }
+        return prefs.getInt("crown_field_mode_v91", 0);
+    }
+
+    public int cycleCrownFieldMode() {
+        int next = (getCrownFieldMode() + 1) % 3;
+        prefs.edit()
+                .putInt("crown_field_mode_v91", next)
+                .putBoolean(KEY_CROWN_YARD_MODE, next != 2)
+                .apply();
+        return next;
+    }
+
     public boolean isCrownYardageMode() {
-        return prefs.getBoolean(KEY_CROWN_YARD_MODE, true);
+        return getCrownFieldMode() != 2;
     }
 
     public void setCrownYardageMode(boolean on) {
-        prefs.edit().putBoolean(KEY_CROWN_YARD_MODE, on).apply();
+        prefs.edit()
+                .putBoolean(KEY_CROWN_YARD_MODE, on)
+                .putInt("crown_field_mode_v91", on ? 0 : 2)
+                .apply();
     }
 
     public boolean isAutoAodEnabled() {

@@ -29,6 +29,11 @@ public final class GridironFieldView extends View {
         void onBallSpotted(int newYardLine);
     }
 
+    public interface OnBallSwipeCommitListener {
+        void onSwipePreview(int previewYardLine);
+        void onSwipeCommitted(int startYardLine, int finalYardLine);
+    }
+
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dashedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -54,8 +59,10 @@ public final class GridironFieldView extends View {
     private int windMph = -1;
     private int windDeg = 0;
     private String windCardinal = "";
+    private int swipeStartYard = -1;
 
     private OnBallSpotListener spotListener;
+    private OnBallSwipeCommitListener swipeCommitListener;
 
     public GridironFieldView(Context context) {
         super(context);
@@ -78,6 +85,10 @@ public final class GridironFieldView extends View {
 
     public void setOnBallSpotListener(OnBallSpotListener listener) {
         this.spotListener = listener;
+    }
+
+    public void setOnBallSwipeCommitListener(OnBallSwipeCommitListener listener) {
+        this.swipeCommitListener = listener;
     }
 
     public void setWindOverlay(int windMph, int windDeg, String windCardinal) {
@@ -482,17 +493,36 @@ public final class GridironFieldView extends View {
                 getParent().requestDisallowInterceptTouchEvent(true);
             }
             int w = getWidth();
-            if (w > 0 && spotListener != null) {
+            if (w > 0) {
                 float ezW = w * 0.098f;
                 float playW = w - (ezW * 2f);
                 float ratio = (event.getX() - ezW) / playW;
                 int yd = Math.round(ratio * fieldLength);
                 int clamped = Math.min(fieldLength - 1, Math.max(1, yd));
-                if (clamped != ballOn || action == MotionEvent.ACTION_DOWN) {
-                    spotListener.onBallSpotted(clamped);
+                if (action == MotionEvent.ACTION_DOWN) {
+                    swipeStartYard = this.ballOn;
+                }
+                if (swipeCommitListener != null) {
+                    if (clamped != this.ballOn || action == MotionEvent.ACTION_DOWN) {
+                        this.ballOn = clamped;
+                        invalidate();
+                        swipeCommitListener.onSwipePreview(clamped);
+                    }
+                } else if (spotListener != null) {
+                    if (clamped != ballOn || action == MotionEvent.ACTION_DOWN) {
+                        spotListener.onBallSpotted(clamped);
+                    }
                 }
             }
             return true;
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            if (swipeCommitListener != null && swipeStartYard >= 1) {
+                int startYd = swipeStartYard;
+                swipeStartYard = -1;
+                swipeCommitListener.onSwipeCommitted(startYd, this.ballOn);
+                return true;
+            }
+            swipeStartYard = -1;
         }
         return super.onTouchEvent(event);
     }
