@@ -1,7 +1,7 @@
 {
   "name": "sideline-family-football",
-  "version": "8.8.0",
-  "description": "Sideline Family V8.8.0 — Pro Officiating Crew & Rules Mastery Suite (Enforcement Spot Calculator, 2-to-7-Man Crew Mechanics, Dual-Foul Resolver, Sideline Warning & 2-UNS Disqualification Log, Overtime Shootout Wizard & Official White-Hat Game Report)",
+  "version": "8.8.1",
+  "description": "Sideline Family V8.8.1 — Pro Officiating Crew & Rules Mastery Suite + Verified OTA Release Binary Fix",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"

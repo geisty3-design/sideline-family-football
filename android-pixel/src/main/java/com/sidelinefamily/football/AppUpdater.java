@@ -227,7 +227,7 @@ public final class AppUpdater {
                         conn.disconnect();
                     }
 
-                    verifyValidApkArchive(partFile);
+                    verifyValidApkArchive(context, partFile);
                     if (targetFile.exists()) {
                         //noinspection ResultOfMethodCallIgnored
                         targetFile.delete();
@@ -263,9 +263,11 @@ public final class AppUpdater {
         for (int hop = 0; hop <= maxHops; hop++) {
             HttpURLConnection conn = (HttpURLConnection) new URL(current).openConnection();
             conn.setInstanceFollowRedirects(false);
+            conn.setUseCaches(false);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(20000);
             conn.setRequestProperty("User-Agent", "SidelineFamily-Updater");
+            conn.setRequestProperty("Cache-Control", "no-cache");
             int code = conn.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_PERM
                     || code == HttpURLConnection.HTTP_MOVED_TEMP
@@ -285,7 +287,8 @@ public final class AppUpdater {
         throw new IllegalStateException("Too many redirects while downloading APK.");
     }
 
-    private static void verifyValidApkArchive(File file) throws Exception {
+    @SuppressWarnings("deprecation")
+    private static void verifyValidApkArchive(Context context, File file) throws Exception {
         if (file == null || !file.isFile() || file.length() < 16384L) {
             throw new IllegalStateException("Downloaded file is incomplete or not a valid APK.");
         }
@@ -297,6 +300,31 @@ public final class AppUpdater {
                     || magic[2] != 0x03
                     || magic[3] != 0x04) {
                 throw new IllegalStateException("Downloaded file is not a valid signed APK package.");
+            }
+        }
+        if (context != null) {
+            android.content.pm.PackageManager pm = context.getPackageManager();
+            android.content.pm.PackageInfo archiveInfo =
+                    pm.getPackageArchiveInfo(file.getAbsolutePath(), 0);
+            android.content.pm.PackageInfo installedInfo =
+                    pm.getPackageInfo(context.getPackageName(), 0);
+            if (archiveInfo != null && installedInfo != null) {
+                long archiveCode = Build.VERSION.SDK_INT >= 28
+                        ? archiveInfo.getLongVersionCode()
+                        : archiveInfo.versionCode;
+                long installedCode = Build.VERSION.SDK_INT >= 28
+                        ? installedInfo.getLongVersionCode()
+                        : installedInfo.versionCode;
+                if (archiveCode <= installedCode) {
+                    throw new IllegalStateException(
+                            "Release binary is v"
+                                    + archiveInfo.versionName
+                                    + " (build "
+                                    + archiveCode
+                                    + "), not newer than installed build "
+                                    + installedCode
+                                    + ". Wait 30s for GitHub Actions and retry.");
+                }
             }
         }
     }
