@@ -262,6 +262,15 @@ import {
   openNflClinchingTrackerModal,
   openRedZoneAndThrillerCenterModal,
 } from './wave23LiveGamedayProSuite.js';
+import {
+  openDynamicTwoPointChartModal,
+  openMotionShiftChoreographerModal,
+  openPassProtectionSlideBoardModal,
+  openRpoReadOptionTrainerModal,
+  openScriptedOpening12Modal,
+  openSelfScoutEfficiencyGradeModal,
+  openSituational6BoxMatrixModal,
+} from './wave24OcIntelligenceSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9745,6 +9754,34 @@ function initWave14V6MajorSuite() {
         },
       });
     },
+    opening_12: () => {
+      closeToolbox();
+      openScriptedOpening12Modal(game, openOverachieverModal, { onNotify: notify });
+    },
+    six_box_matrix: () => {
+      closeToolbox();
+      openSituational6BoxMatrixModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    rpo_trainer: () => {
+      closeToolbox();
+      openRpoReadOptionTrainerModal(openOverachieverModal);
+    },
+    pass_slide: () => {
+      closeToolbox();
+      openPassProtectionSlideBoardModal(openOverachieverModal);
+    },
+    motion_timing: () => {
+      closeToolbox();
+      openMotionShiftChoreographerModal(game, openOverachieverModal);
+    },
+    two_pt_chart: () => {
+      closeToolbox();
+      openDynamicTwoPointChartModal(game, openOverachieverModal);
+    },
+    self_scout: () => {
+      closeToolbox();
+      openSelfScoutEfficiencyGradeModal(game, openOverachieverModal);
+    },
   };
 
   function loadEspnMatchupIntoScorekeeper(match, mirrorLive) {
@@ -9860,6 +9897,14 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-matchup-preview')?.addEventListener('click', handlers.matchup_preview);
   $('btn-toolbox-dvr-shield')?.addEventListener('click', handlers.dvr_shield);
   $('btn-toolbox-load-live-sk')?.addEventListener('click', handlers.load_live_sk);
+
+  $('btn-toolbox-opening-12')?.addEventListener('click', handlers.opening_12);
+  $('btn-toolbox-6box-matrix')?.addEventListener('click', handlers.six_box_matrix);
+  $('btn-toolbox-rpo-trainer')?.addEventListener('click', handlers.rpo_trainer);
+  $('btn-toolbox-pass-slide')?.addEventListener('click', handlers.pass_slide);
+  $('btn-toolbox-motion-timing')?.addEventListener('click', handlers.motion_timing);
+  $('btn-toolbox-2pt-chart')?.addEventListener('click', handlers.two_pt_chart);
+  $('btn-toolbox-self-scout')?.addEventListener('click', handlers.self_scout);
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);

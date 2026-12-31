@@ -1506,6 +1506,20 @@ public final class WatchMainActivity extends Activity {
             col.addView(spaceV(5));
 
             col.addView(makeWatchPill(
+                    "OC Opening-12 & 2-Pt Chart",
+                    0xCC262010,
+                    GOLD_BG,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchOcCallAndTwoPtDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
+
+            col.addView(makeWatchPill(
                     "Wrist Sub Rotation Auto-Buzzer",
                     0xCC152B23,
                     0xFF50E39A,
@@ -8343,6 +8357,277 @@ public final class WatchMainActivity extends Activity {
                                                 public void onClick(View v) {
                                                     sp.edit()
                                                             .putBoolean("tw_ej_hold", !ej)
+                                                            .apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                        }
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // STANDALONE WRIST OC OPENING-12 SEQUENCER & DYNAMIC 2-PT CHART (Coach Tab)
+    // =========================================================================
+    private void showWatchOcCallAndTwoPtDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v86_oc_intel", MODE_PRIVATE);
+
+        final int[] tab = {0}; // 0 = Opening-12, 1 = Dynamic 2-Pt, 2 = Efficiency
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        String[] tabNames = {"Opening-12", "2-Pt Chart", "Efficiency"};
+                        col.addView(
+                                makeWatchPill(
+                                        "Mode: " + tabNames[tab[0]] + " (Tap ›)",
+                                        0xCC162638,
+                                        0xFF38BDF8,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                tab[0] = (tab[0] + 1) % 3;
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        if (tab[0] == 0) {
+                            final int executed = sp.getInt("op12_exec_count", 0);
+                            TextView tvOp =
+                                    makeWatchText(
+                                            "OPENING-12 SCRIPT: " + executed + " / 12",
+                                            10.2f,
+                                            executed >= 12 ? 0xFF50E39A : GOLD_BG,
+                                            true);
+                            tvOp.setGravity(Gravity.CENTER);
+                            col.addView(tvOp);
+                            col.addView(spaceV(3));
+
+                            String sit =
+                                    game.down
+                                            + " & "
+                                            + game.yardsToGo
+                                            + " @"
+                                            + game.ballOn
+                                            + " ("
+                                            + game.getPeriodShortLabel(game.period)
+                                            + ")";
+                            TextView tvSit = makeWatchText(sit, 9.4f, 0xFF50E39A, true);
+                            tvSit.setGravity(Gravity.CENTER);
+                            col.addView(tvSit);
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            executed < 12
+                                                    ? ("✓ Mark Opener #" + (executed + 1) + " Run")
+                                                    : "✓ All 12 Openers Complete",
+                                            GOLD_BG,
+                                            GOLD_FG,
+                                            9.8f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    if (executed < 12) {
+                                                        sp.edit()
+                                                                .putInt(
+                                                                        "op12_exec_count",
+                                                                        executed + 1)
+                                                                .apply();
+                                                        haptics.buttonClick();
+                                                        rebuild[0].run();
+                                                    }
+                                                }
+                                            }));
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "Reset Script (0/12)",
+                                            0xCC1E2730,
+                                            Color.WHITE,
+                                            9.4f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit().putInt("op12_exec_count", 0).apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                        } else if (tab[0] == 1) {
+                            FootballRulesEngine.LevelSpec lvl =
+                                    FootballRulesEngine.getLevelById(game.levelId);
+                            boolean youthKickTwo =
+                                    game.levelId != null
+                                            && (game.levelId.startsWith("bayfl_")
+                                                    || game.levelId.contains("pop_warner")
+                                                    || game.levelId.contains("ayf"));
+                            final boolean homePersp = sp.getBoolean("oc_home_persp", true);
+                            int diff =
+                                    homePersp
+                                            ? (game.homeScore - game.awayScore)
+                                            : (game.awayScore - game.homeScore);
+                            String team = homePersp ? game.homeName : game.awayName;
+
+                            String rec;
+                            if (youthKickTwo) {
+                                rec =
+                                        (diff == -1 || diff == 2 || diff == 5)
+                                                ? "TAKE +1 STD 3-YD TRY"
+                                                : "GO +2 (KICK PAT or 5-YD)";
+                            } else {
+                                rec =
+                                        (diff == -18
+                                                        || diff == -15
+                                                        || diff == -10
+                                                        || diff == -9
+                                                        || diff == -8
+                                                        || diff == -5
+                                                        || diff == -2
+                                                        || diff == 1
+                                                        || diff == 5
+                                                        || diff == 12)
+                                                ? "GO FOR 2 (+2 TRY)"
+                                                : "KICK +1 PAT";
+                            }
+
+                            TextView tvLvl =
+                                    makeWatchText(
+                                            team
+                                                    + " ("
+                                                    + (diff >= 0 ? "+" + diff : diff)
+                                                    + ") • "
+                                                    + lvl.shortName,
+                                            9.4f,
+                                            0xFF9FB0C2,
+                                            true);
+                            tvLvl.setGravity(Gravity.CENTER);
+                            col.addView(tvLvl);
+                            col.addView(spaceV(4));
+
+                            TextView tvRec = makeWatchText(rec, 10.4f, 0xFF50E39A, true);
+                            tvRec.setGravity(Gravity.CENTER);
+                            col.addView(tvRec);
+                            col.addView(spaceV(5));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "Flip Team Perspective",
+                                            0xCC172838,
+                                            0xFF38BDF8,
+                                            9.5f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putBoolean(
+                                                                    "oc_home_persp", !homePersp)
+                                                            .apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                        } else {
+                            final int tot = sp.getInt("eff_tot", 0);
+                            final int ok = sp.getInt("eff_ok", 0);
+                            int pct = tot > 0 ? Math.round((ok * 100f) / tot) : 0;
+                            String grade =
+                                    tot == 0
+                                            ? "—"
+                                            : (pct >= 58
+                                                    ? "A"
+                                                    : (pct >= 48 ? "B" : (pct >= 38 ? "C" : "D")));
+
+                            TextView tvG =
+                                    makeWatchText(
+                                            "GRADE "
+                                                    + grade
+                                                    + " • "
+                                                    + (tot == 0
+                                                            ? "0 Snaps"
+                                                            : (pct + "% (" + ok + "/" + tot + ")")),
+                                            10.2f,
+                                            GOLD_BG,
+                                            true);
+                            tvG.setGravity(Gravity.CENTER);
+                            col.addView(tvG);
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "+ Efficient Snap (40/60/100%)",
+                                            0xCC142E22,
+                                            0xFF50E39A,
+                                            9.5f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putInt("eff_tot", tot + 1)
+                                                            .putInt("eff_ok", ok + 1)
+                                                            .apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "+ Behind-Chains Snap",
+                                            0xCC351720,
+                                            0xFFFF5C6C,
+                                            9.5f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit().putInt("eff_tot", tot + 1).apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "Reset Efficiency (0)",
+                                            0xCC1E2730,
+                                            Color.WHITE,
+                                            9.2f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putInt("eff_tot", 0)
+                                                            .putInt("eff_ok", 0)
                                                             .apply();
                                                     haptics.buttonClick();
                                                     rebuild[0].run();

@@ -2117,6 +2117,55 @@ public class MainActivity extends Activity {
                 Wave17FieldSafetyAndCoachingSuite.showQbPocketStopwatchSheet(MainActivity.this, theme, game);
             }
         }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_CARD, "Opening-12 Script", "0/12 opener sequencer",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave24OcIntelligenceSuite.showScriptedOpening12Sheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FORMATION, "6-Box Call Matrix", "Auto-highlight & PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave24OcIntelligenceSuite.showSituational6BoxMatrixSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_BOLT, "RPO Read Trainer", "Conflict-defender drill",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave24OcIntelligenceSuite.showRpoReadOptionTrainerSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_SHIELD, "Pass-Pro Slide Board", "Half/Full slide & MIKE ID",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave24OcIntelligenceSuite.showPassProtectionSlideBoardSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_CLOCK, "Motion & Shift Beat", "Jet/Orbit & rule check",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave24OcIntelligenceSuite.showMotionShiftChoreographerSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FOOTBALL, "Dynamic 2-Pt Chart", "BAYFL +2 Kick & live diff",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave24OcIntelligenceSuite.showDynamicTwoPointChartSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_RADAR, "Efficiency Grade A-D", "40/60/100% self-scout",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave24OcIntelligenceSuite.showSelfScoutEfficiencyGradeSheet(MainActivity.this, theme, game);
+            }
+        }));
 
         // --- HUB 4: POSITION UNITS, STATS, FILM & COMBINE ---
         tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_SHIELD, "O-Line Trench Ledger", "LT-TE grades & pancakes",
