@@ -1645,6 +1645,20 @@ public final class WatchMainActivity extends Activity {
             col.addView(spaceV(5));
 
             col.addView(makeWatchPill(
+                    "★ GoPro Film Highlight Tap",
+                    GOLD_BG,
+                    GOLD_FG,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchHighlightBookmarkDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
+
+            col.addView(makeWatchPill(
                     "★ Team Score & Red-Zone Buzz",
                     0xCC262010,
                     GOLD_BG,
@@ -8633,6 +8647,177 @@ public final class WatchMainActivity extends Activity {
                                                     rebuild[0].run();
                                                 }
                                             }));
+                        }
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // STANDALONE WRIST GOPRO / CAMERA HIGHLIGHT BOOKMARK TAP (Watch Tab)
+    // =========================================================================
+    private void showWatchHighlightBookmarkDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v87_highlights", MODE_PRIVATE);
+
+        final String[] tags = {"TD", "Big Run", "Deep Catch", "Pancake", "Sack/TFL", "INT/PBU"};
+        final int[] tagIdx = {0};
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        final boolean rolling = sp.getBoolean("cam_rolling", false);
+                        final long startMs = sp.getLong("cam_start_ms", 0L);
+                        final long accum = sp.getLong("cam_accum_sec", 0L);
+                        final long elapsed =
+                                rolling && startMs > 0L
+                                        ? (accum
+                                                + Math.max(
+                                                        0L,
+                                                        (System.currentTimeMillis() - startMs)
+                                                                / 1000L))
+                                        : accum;
+                        final int count = sp.getInt("bm_count", 0);
+                        final String lastBm = sp.getString("bm_last", "");
+
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        String camFmt =
+                                String.format(
+                                        Locale.US,
+                                        "%02d:%02d:%02d",
+                                        elapsed / 3600L,
+                                        (elapsed % 3600L) / 60L,
+                                        elapsed % 60L);
+                        TextView tvCam =
+                                makeWatchText(
+                                        "CAM " + camFmt + " • Clips: " + count,
+                                        10.2f,
+                                        rolling ? 0xFF50E39A : GOLD_BG,
+                                        true);
+                        tvCam.setGravity(Gravity.CENTER);
+                        col.addView(tvCam);
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        rolling ? "Pause Cam Timer" : "▶ Start GoPro Sync",
+                                        rolling ? 0xCC3B161E : 0xCC142E22,
+                                        rolling ? 0xFFFF5C6C : 0xFF50E39A,
+                                        9.6f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                if (rolling) {
+                                                    sp.edit()
+                                                            .putLong("cam_accum_sec", elapsed)
+                                                            .putBoolean("cam_rolling", false)
+                                                            .putLong("cam_start_ms", 0L)
+                                                            .apply();
+                                                } else {
+                                                    sp.edit()
+                                                            .putBoolean("cam_rolling", true)
+                                                            .putLong(
+                                                                    "cam_start_ms",
+                                                                    System.currentTimeMillis())
+                                                            .apply();
+                                                }
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Tag: " + tags[tagIdx[0]] + " (Tap ›)",
+                                        0xCC162638,
+                                        0xFF38BDF8,
+                                        9.6f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                tagIdx[0] = (tagIdx[0] + 1) % tags.length;
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        final String finalCamFmt = camFmt;
+                        col.addView(
+                                makeWatchPill(
+                                        "★ Bookmark " + tags[tagIdx[0]] + " Now",
+                                        GOLD_BG,
+                                        GOLD_FG,
+                                        10.0f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                String summary =
+                                                        "["
+                                                                + finalCamFmt
+                                                                + "] "
+                                                                + tags[tagIdx[0]]
+                                                                + " ("
+                                                                + game.getPeriodShortLabel(
+                                                                        game.period)
+                                                                + " "
+                                                                + GameState.formatClock(
+                                                                        game.clockSeconds)
+                                                                + ")";
+                                                sp.edit()
+                                                        .putInt("bm_count", count + 1)
+                                                        .putString("bm_last", summary)
+                                                        .apply();
+                                                haptics.buttonClick();
+                                                toast("Saved " + summary);
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Reset Cam & Clips (0)",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        9.2f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit().clear().apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+
+                        if (lastBm != null && !lastBm.isEmpty()) {
+                            col.addView(spaceV(4));
+                            TextView tvLast =
+                                    makeWatchText("Last: " + lastBm, 8.8f, 0xFF9FB0C2, false);
+                            tvLast.setGravity(Gravity.CENTER);
+                            col.addView(tvLast);
                         }
                     }
                 };

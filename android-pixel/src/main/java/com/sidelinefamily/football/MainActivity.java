@@ -2166,6 +2166,13 @@ public class MainActivity extends Activity {
                 Wave24OcIntelligenceSuite.showSelfScoutEfficiencyGradeSheet(MainActivity.this, theme, game);
             }
         }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_MIC, "30s Coach Memo", "Postgame film locker",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave25HighlightsAndKeepsakesSuite.showPostgameCoachMemoLockerSheet(MainActivity.this, theme, game);
+            }
+        }));
 
         // --- HUB 4: POSITION UNITS, STATS, FILM & COMBINE ---
         tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_SHIELD, "O-Line Trench Ledger", "LT-TE grades & pancakes",
@@ -2264,6 +2271,20 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 Wave12FlagshipSuite.showFilmRoomTelestratorSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_FILM, "Recruiting Shot-List", "45s WOW cutup .CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave25HighlightsAndKeepsakesSuite.showRecruitingCutupShotListSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_TROPHY, "Milestone Trophies", "Verified earned case",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave25HighlightsAndKeepsakesSuite.showSeasonMilestoneTrophyCaseSheet(MainActivity.this, theme, game, dbHelper.listSavedGames());
             }
         }));
         tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_STOPWATCH, "40-Yd Combine", "Laser reaction & OVR",
@@ -2408,6 +2429,13 @@ public class MainActivity extends Activity {
                 Wave22YouthComplianceSuite.showCertifiedRosterExchangeSheet(MainActivity.this, theme, game, dbHelper);
             }
         }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_TROPHY, "Banquet Yearbook", "1080x1350 season PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave25HighlightsAndKeepsakesSuite.showSeasonBanquetProgramSheet(MainActivity.this, theme, game, dbHelper.listFamilyPlayers(), dbHelper.listSavedGames());
+            }
+        }));
         tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_VAULT, "Jersey & Repair Log", "Wash, pinnie & snaps",
                 theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2472,6 +2500,13 @@ public class MainActivity extends Activity {
                 Wave14V6MajorSuite.showLiveScorebugBroadcastStudioSheet(MainActivity.this, theme, game, buildV6PersonaCallbacks());
             }
         }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_CAM, "GoPro Highlight Tap", "Cam sync & edit .CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave25HighlightsAndKeepsakesSuite.showHighlightBookmarkSheet(MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+            }
+        }));
         tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_CAM, "Telestrator Cam", "0.5× slow-mo & routes",
                 theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2503,6 +2538,13 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 showHolographicTradingCardSheet(null);
+            }
+        }));
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_TROPHY, "Senior Night Poster", "1080x1350 tribute PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave25HighlightsAndKeepsakesSuite.showSeniorNightTributePosterSheet(MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
             }
         }));
         tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_CARD, "Ride-Home Slip", "Athlete & O-Line PNG",

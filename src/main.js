@@ -271,6 +271,14 @@ import {
   openSelfScoutEfficiencyGradeModal,
   openSituational6BoxMatrixModal,
 } from './wave24OcIntelligenceSuite.js';
+import {
+  openHighlightBookmarkModal,
+  openPostgameCoachMemoLockerModal,
+  openRecruitingCutupShotListModal,
+  openSeasonBanquetProgramModal,
+  openSeasonMilestoneTrophyCaseModal,
+  openSeniorNightTributePosterModal,
+} from './wave25HighlightsAndKeepsakesSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9782,6 +9790,30 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openSelfScoutEfficiencyGradeModal(game, openOverachieverModal);
     },
+    gopro_bookmark: () => {
+      closeToolbox();
+      openHighlightBookmarkModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    banquet_program: () => {
+      closeToolbox();
+      openSeasonBanquetProgramModal(game, familyRoster, savedGames, openOverachieverModal, { onNotify: notify });
+    },
+    senior_poster: () => {
+      closeToolbox();
+      openSeniorNightTributePosterModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    recruit_shotlist: () => {
+      closeToolbox();
+      openRecruitingCutupShotListModal(game, familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    coach_memo: () => {
+      closeToolbox();
+      openPostgameCoachMemoLockerModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    milestone_trophies: () => {
+      closeToolbox();
+      openSeasonMilestoneTrophyCaseModal(game, savedGames, openOverachieverModal);
+    },
   };
 
   function loadEspnMatchupIntoScorekeeper(match, mirrorLive) {
@@ -9905,6 +9937,13 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-motion-timing')?.addEventListener('click', handlers.motion_timing);
   $('btn-toolbox-2pt-chart')?.addEventListener('click', handlers.two_pt_chart);
   $('btn-toolbox-self-scout')?.addEventListener('click', handlers.self_scout);
+
+  $('btn-toolbox-gopro-bookmark')?.addEventListener('click', handlers.gopro_bookmark);
+  $('btn-toolbox-banquet-program')?.addEventListener('click', handlers.banquet_program);
+  $('btn-toolbox-senior-poster')?.addEventListener('click', handlers.senior_poster);
+  $('btn-toolbox-recruit-shotlist')?.addEventListener('click', handlers.recruit_shotlist);
+  $('btn-toolbox-coach-memo')?.addEventListener('click', handlers.coach_memo);
+  $('btn-toolbox-milestone-trophies')?.addEventListener('click', handlers.milestone_trophies);
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);
