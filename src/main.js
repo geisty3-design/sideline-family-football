@@ -287,6 +287,16 @@ import {
   openPostgameOfficialReportModal,
   openSidelineWarningAndUnsLogModal,
 } from './wave26ProOfficiatingSuite.js';
+import {
+  open7v7TournamentEngineModal,
+  openFlagBeltAndRusherClockModal,
+  openHeatAcclimatizationTrackerModal,
+  openPositionDrillLibraryModal,
+  openTop8FavoritesCustomizerModal,
+  openTryoutEvaluationScorecardModal,
+  openWeightRoomAndSpeedPrModal,
+  renderTop8FavoritesBar,
+} from './wave27Offseason7v7AndFavoritesSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9867,6 +9877,43 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openPostgameOfficialReportModal(game, openOverachieverModal, { onNotify: notify });
     },
+    seven_v_seven: () => {
+      closeToolbox();
+      open7v7TournamentEngineModal(game, openOverachieverModal, {
+        onNotify: notify,
+        onPlayHorn: () => playToneSequence('horn'),
+        onAwardPoints: (side, pts, label) => {
+          recordScore(side, pts, label);
+        },
+      });
+    },
+    flag_rusher: () => {
+      closeToolbox();
+      openFlagBeltAndRusherClockModal(game, openOverachieverModal, {
+        onNotify: notify,
+        onPlayHorn: () => playToneSequence('horn'),
+      });
+    },
+    heat_acclim: () => {
+      closeToolbox();
+      openHeatAcclimatizationTrackerModal(familyRoster, openOverachieverModal);
+    },
+    drill_library: () => {
+      closeToolbox();
+      openPositionDrillLibraryModal(openOverachieverModal);
+    },
+    weight_prs: () => {
+      closeToolbox();
+      openWeightRoomAndSpeedPrModal(familyRoster, openOverachieverModal, { onNotify: notify });
+    },
+    tryout_eval: () => {
+      closeToolbox();
+      openTryoutEvaluationScorecardModal(openOverachieverModal, { onNotify: notify });
+    },
+    top8_pins: () => {
+      closeToolbox();
+      openTop8FavoritesCustomizerModal(openOverachieverModal, { onNotify: notify });
+    },
   };
 
   function loadEspnMatchupIntoScorekeeper(match, mirrorLive) {
@@ -10004,6 +10051,16 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-uns-log')?.addEventListener('click', handlers.uns_log);
   $('btn-toolbox-ot-wizard')?.addEventListener('click', handlers.ot_wizard);
   $('btn-toolbox-whitehat-report')?.addEventListener('click', handlers.whitehat_report);
+
+  $('btn-toolbox-7v7-engine')?.addEventListener('click', handlers.seven_v_seven);
+  $('btn-toolbox-flag-rusher')?.addEventListener('click', handlers.flag_rusher);
+  $('btn-toolbox-heat-acclim')?.addEventListener('click', handlers.heat_acclim);
+  $('btn-toolbox-drill-library')?.addEventListener('click', handlers.drill_library);
+  $('btn-toolbox-weight-prs')?.addEventListener('click', handlers.weight_prs);
+  $('btn-toolbox-tryout-eval')?.addEventListener('click', handlers.tryout_eval);
+  $('btn-toolbox-top8-pins')?.addEventListener('click', handlers.top8_pins);
+
+  renderTop8FavoritesBar(openOverachieverModal, { onNotify: notify });
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);

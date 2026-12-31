@@ -1739,6 +1739,7 @@ public class MainActivity extends Activity {
         int dzQueued = Wave14V6MajorSuite.getDeadZoneQueueCount(this);
 
         final List<StudioTileSpec> tiles = new ArrayList<>();
+        final Runnable[] renderDirectory = new Runnable[1];
 
         // --- HUB 1: GAME CONTROL, CLOCKS & OFFICIATING ---
         tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_JUMBOTRON, "Giant 1•2•3•4 Down-Box", "Sunlight full-screen box",
@@ -1916,6 +1917,28 @@ public class MainActivity extends Activity {
                 Wave26ProOfficiatingSuite.showPostgameOfficialReportSheet(MainActivity.this, theme, game);
             }
         }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_STOPWATCH, "7v7 Stop & 4s Sack", "+2 Stop/+3 INT & 4.0s horn",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave27Offseason7v7AndFavoritesSuite.show7v7TournamentEngineSheet(
+                        MainActivity.this, theme, game, soundEngine,
+                        new Wave27Offseason7v7AndFavoritesSuite.SevenVsSevenScoreCallback() {
+                            @Override
+                            public void onRecord7v7Score(String side, int points, String label, boolean isTouchdown) {
+                                recordScoringOrHighlightPlay(side, points, label, isTouchdown);
+                            }
+                        });
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_FLAG, "Flag 7s & 7-Yd Cone", "7.0s clock & No-Run Zone",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave27Offseason7v7AndFavoritesSuite.showFlagBeltAndRusherClockSheet(
+                        MainActivity.this, theme, game, soundEngine);
+            }
+        }));
         tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_WATCH, "2-Watch Ref Crew Sync", "Dual-wrist Watch 4 PIN",
                 theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2009,6 +2032,14 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 Wave14V6MajorSuite.showConcussionAndHeatSheet(MainActivity.this, theme);
+            }
+        }));
+        tiles.add(new StudioTileSpec("safety", ProStudioUi.ICON_SUN, "Days 1-5 Heat Acclim", "Helmets/Shells/Pads gate",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave27Offseason7v7AndFavoritesSuite.showHeatAcclimatizationTrackerSheet(
+                        MainActivity.this, theme, dbHelper.listFamilyPlayers());
             }
         }));
         tiles.add(new StudioTileSpec("safety", ProStudioUi.ICON_SHIELD, "Safety & Hit Log", "Incident & emergency",
@@ -2232,6 +2263,24 @@ public class MainActivity extends Activity {
                 Wave25HighlightsAndKeepsakesSuite.showPostgameCoachMemoLockerSheet(MainActivity.this, theme, game);
             }
         }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FORMATION, "28 Position Drills", "7 units • cues & timers",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave27Offseason7v7AndFavoritesSuite.showPositionDrillLibrarySheet(MainActivity.this, theme);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_TROPHY, "★ Pin Top-8 Tools", "Customize quick-launch",
+                GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                List<String> allTitles = new ArrayList<>();
+                for (int i = 0; i < tiles.size(); i++) {
+                    allTitles.add(tiles.get(i).title);
+                }
+                Wave27Offseason7v7AndFavoritesSuite.showTop8FavoritesManagerSheet(
+                        MainActivity.this, theme, allTitles, renderDirectory[0]);
+            }
+        }));
 
         // --- HUB 4: POSITION UNITS, STATS, FILM & COMBINE ---
         tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_SHIELD, "O-Line Trench Ledger", "LT-TE grades & pancakes",
@@ -2353,6 +2402,14 @@ public class MainActivity extends Activity {
                 showCombineLabSheet();
             }
         }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_BOLT, "Weight & Speed PRs", "Lifts, 40-yd & .CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave27Offseason7v7AndFavoritesSuite.showWeightRoomAndSpeedPrSheet(
+                        MainActivity.this, theme, dbHelper.listFamilyPlayers());
+            }
+        }));
         tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_STOPWATCH, "Offseason Log", "Real camp progression",
                 theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2416,6 +2473,13 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 Wave20TeamOpsAndParentCommsSuite.showPracticeAttendanceSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_TROPHY, "Tryout Scorecard", "20-pt camp rank & .CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave27Offseason7v7AndFavoritesSuite.showTryoutEvaluationScorecardSheet(MainActivity.this, theme);
             }
         }));
         tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_SHARE, "Friday Parent Bulletin", "SMS text + 1080x1350 PNG",
@@ -2886,7 +2950,6 @@ public class MainActivity extends Activity {
             }
         }));
 
-        final Runnable[] renderDirectory = new Runnable[1];
         renderDirectory[0] = new Runnable() {
             @Override
             public void run() {
@@ -2918,6 +2981,107 @@ public class MainActivity extends Activity {
                 }
 
                 hubsHost.removeAllViews();
+
+                if (q.isEmpty() && "all".equals(activeStudioHubFilter)) {
+                    List<String> pinnedNames =
+                            Wave27Offseason7v7AndFavoritesSuite.getPinnedTop8Titles(MainActivity.this);
+                    List<StudioTileSpec> pinnedSpecs = new ArrayList<>();
+                    for (int p = 0; p < pinnedNames.size(); p++) {
+                        String want = pinnedNames.get(p);
+                        for (int t = 0; t < tiles.size(); t++) {
+                            StudioTileSpec cand = tiles.get(t);
+                            if (want.equals(cand.title)) {
+                                pinnedSpecs.add(cand);
+                                break;
+                            }
+                        }
+                    }
+
+                    LinearLayout favCard = makeGlassCard(theme.glassTileBg);
+                    LinearLayout favHdr = new LinearLayout(MainActivity.this);
+                    favHdr.setOrientation(LinearLayout.HORIZONTAL);
+                    favHdr.setGravity(Gravity.CENTER_VERTICAL);
+                    favHdr.setPadding(dp(2), dp(2), dp(2), dp(4));
+
+                    LinearLayout favCopy = new LinearLayout(MainActivity.this);
+                    favCopy.setOrientation(LinearLayout.VERTICAL);
+                    TextView favKicker = makeSectionMicroKicker("★ MY TOP-8 PINNED TOOLS");
+                    favKicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                    favCopy.addView(favKicker);
+                    TextView favDesc =
+                            makeText(
+                                    pinnedSpecs.isEmpty()
+                                            ? "Tap ★ Pin Top-8 to pin your most-used tools here"
+                                            : "1-tap quick-launch across all 7 departments",
+                                    11f,
+                                    0xFF9FB2C8,
+                                    false);
+                    favDesc.setPadding(dp(4), dp(1), dp(4), 0);
+                    favCopy.addView(favDesc);
+                    favHdr.addView(
+                            favCopy,
+                            new LinearLayout.LayoutParams(
+                                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    TextView editPinsBtn =
+                            makePillButton(
+                                    "★ Pin Top-8",
+                                    GOLD_BANNER_BG,
+                                    GOLD_BANNER_FG,
+                                    new View.OnClickListener() {
+                                        @Override
+                                        public void onClick(View v) {
+                                            soundEngine.triggerTick();
+                                            List<String> allTitles = new ArrayList<>();
+                                            for (int i = 0; i < tiles.size(); i++) {
+                                                allTitles.add(tiles.get(i).title);
+                                            }
+                                            Wave27Offseason7v7AndFavoritesSuite
+                                                    .showTop8FavoritesManagerSheet(
+                                                            MainActivity.this,
+                                                            theme,
+                                                            allTitles,
+                                                            renderDirectory[0]);
+                                        }
+                                    });
+                    editPinsBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.0f);
+                    editPinsBtn.setPadding(dp(10), dp(5), dp(10), dp(5));
+                    favHdr.addView(editPinsBtn);
+                    favCard.addView(favHdr);
+
+                    if (!pinnedSpecs.isEmpty()) {
+                        favCard.addView(spaceV(8));
+                        for (int m = 0; m < pinnedSpecs.size(); m += 2) {
+                            StudioTileSpec a = pinnedSpecs.get(m);
+                            if (m + 1 < pinnedSpecs.size()) {
+                                StudioTileSpec b = pinnedSpecs.get(m + 1);
+                                addVectorCommandPair(
+                                        favCard,
+                                        a.iconId, a.title, a.subtitle, a.bg, a.fg, a.onClick,
+                                        b.iconId, b.title, b.subtitle, b.bg, b.fg, b.onClick);
+                            } else {
+                                LinearLayout singleRow = new LinearLayout(MainActivity.this);
+                                singleRow.setOrientation(LinearLayout.HORIZONTAL);
+                                singleRow.addView(
+                                        buildVectorCommandTile(
+                                                a.iconId, a.title, a.subtitle, a.bg, a.fg, a.onClick),
+                                        new LinearLayout.LayoutParams(
+                                                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                                singleRow.addView(spaceH(9));
+                                View spacer = new View(MainActivity.this);
+                                singleRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+                                favCard.addView(singleRow);
+                            }
+                            if (m + 2 < pinnedSpecs.size()) {
+                                favCard.addView(spaceV(9));
+                            }
+                        }
+                    }
+
+                    hubsHost.addView(favCard);
+                    hubsHost.addView(spaceV(10));
+                }
+
                 for (int h = 1; h < hubDefs.length; h++) {
                     final String hKey = hubDefs[h][0];
                     String hTitle = hubDefs[h][1];

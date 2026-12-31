@@ -1089,13 +1089,16 @@
         </div>
       </div>
 
+      <!-- ★ User-Customizable Top-8 Pinned Sideline Tools Bar -->
+      <div id="top8-pinned-favorites-host"></div>
+
       <details class="pro-command-section" data-hub-cat="officiating" open style="margin-top:10px;border-radius:14px;background:rgba(12,19,29,0.72);border:1px solid rgba(255,255,255,0.09);padding:10px 12px;">
         <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 0;">
           <div>
             <div class="pro-command-kicker" style="margin:0;">1. Game Control, Clocks & Officiating</div>
-            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Down-box, chains, penalty enforcement, crew mechanics, dual-fouls, UNS/OT & white-hat reports</div>
+            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Down-box, chains, penalty enforcement, 7v7/Flag clocks, dual-fouls, UNS/OT & white-hat reports</div>
           </div>
-          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">21 Tools ▾</span>
+          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">23 Tools ▾</span>
         </summary>
         <div class="pro-command-grid" style="margin-top:10px;">
             <button id="btn-toolbox-giant-downbox" type="button" class="pro-command-tile pro-command-tile--accent">
@@ -1103,6 +1106,20 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M11 9l2-1v8M9 16h6"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Giant 1•2•3•4 Down-Box</span><span class="pro-tile-meta">Watch 4 &amp; Turf Indicator</span></span>
+          </button>
+
+            <button id="btn-toolbox-7v7-engine" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">7v7 Stop &amp; 4s Sack</span><span class="pro-tile-meta">Def +2/+3 &amp; 4.0s Buzzer</span></span>
+          </button>
+
+            <button id="btn-toolbox-flag-rusher" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Flag 7s &amp; 7-Yd Cone</span><span class="pro-tile-meta">No-Run Zone &amp; Pulls</span></span>
           </button>
 
             <button id="btn-toolbox-chain-clip" type="button" class="pro-command-tile">
@@ -1251,9 +1268,9 @@
         <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 0;">
           <div>
             <div class="pro-command-kicker" style="margin:0;">2. Emergency, Weather & Medical Safety</div>
-            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">911/AED gate card, mandatory 30-min lightning timer, medical holds & turf weather</div>
+            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">911/AED gate card, mandatory 30-min lightning timer, Days 1–5 heat acclim & medical holds</div>
           </div>
-          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">7 Tools ▾</span>
+          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">8 Tools ▾</span>
         </summary>
         <div class="pro-command-grid" style="margin-top:10px;">
             <button id="btn-toolbox-aed-card" type="button" class="pro-command-tile pro-command-tile--accent">
@@ -1268,6 +1285,13 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Lightning 30m Timer</span><span class="pro-tile-meta">Mandatory Delay &amp; SMS</span></span>
+          </button>
+
+            <button id="btn-toolbox-heat-acclim" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v12"/><circle cx="12" cy="17" r="4"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Days 1–5 Heat Acclim</span><span class="pro-tile-meta">Helmets / Shells / Pads</span></span>
           </button>
 
             <button id="btn-toolbox-medical-rtp" type="button" class="pro-command-tile">
@@ -1311,9 +1335,9 @@
         <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 0;">
           <div>
             <div class="pro-command-kicker" style="margin:0;">3. Coaching, Playbook & Substitutions</div>
-            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Routes, wristbands, defensive fronts, platoon rotations, MPR & 4th-down strategy</div>
+            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Routes, wristbands, 28 position drills, defensive fronts, platoon rotations, MPR & 4th-down strategy</div>
           </div>
-          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">30 Tools ▾</span>
+          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">32 Tools ▾</span>
         </summary>
         <div class="pro-command-grid" style="margin-top:10px;">
             <button id="btn-toolbox-anim-playbook" type="button" class="pro-command-tile pro-command-tile--accent">
@@ -1525,6 +1549,20 @@
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">30s Coach Memo</span><span class="pro-tile-meta">Postgame Film Locker</span></span>
           </button>
+
+            <button id="btn-toolbox-drill-library" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8 16L16 8"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">28 Position Drills</span><span class="pro-tile-meta">7 Units Turf Library</span></span>
+          </button>
+
+            <button id="btn-toolbox-top8-pins" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">★ Pin Top-8 Tools</span><span class="pro-tile-meta">Custom Quick-Launch</span></span>
+          </button>
         </div>
       </details>
 
@@ -1532,9 +1570,9 @@
         <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 0;">
           <div>
             <div class="pro-command-kicker" style="margin:0;">4. Position Units, Stats, Film & Combine</div>
-            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">O-Line, Kickers, DBs, D-Line, Receivers, spray charts, Film Room & CSV/SMS box scores</div>
+            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">O-Line, Kickers, DBs, D-Line, Receivers, spray charts, Film Room, weight/speed PRs & CSV box scores</div>
           </div>
-          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">21 Tools ▾</span>
+          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">22 Tools ▾</span>
         </summary>
         <div class="pro-command-grid" style="margin-top:10px;">
             <button id="btn-toolbox-oline-trench" type="button" class="pro-command-tile pro-command-tile--accent">
@@ -1656,6 +1694,13 @@
             <span class="pro-tile-copy"><span class="pro-tile-title">40-Yd Combine</span><span class="pro-tile-meta">Stopwatch &amp; Speed</span></span>
           </button>
 
+            <button id="btn-toolbox-weight-prs" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Weight &amp; Speed PRs</span><span class="pro-tile-meta">Lifts, Jumps &amp; .CSV</span></span>
+          </button>
+
             <button id="btn-toolbox-offseason-log" type="button" class="pro-command-tile">
             <span class="pro-tile-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
@@ -1690,9 +1735,9 @@
         <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 0;">
           <div>
             <div class="pro-command-kicker" style="margin:0;">5. Team Operations, Parents & Equipment</div>
-            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Multi-kid switcher, practice attendance, Friday parent bulletin, carpool, budget & jerseys</div>
+            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Multi-kid switcher, practice attendance, tryout scorecards, Friday bulletin, carpool & jerseys</div>
           </div>
-          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">16 Tools ▾</span>
+          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">17 Tools ▾</span>
         </summary>
         <div class="pro-command-grid" style="margin-top:10px;">
             <button id="btn-toolbox-multi-kid" type="button" class="pro-command-tile">
@@ -1707,6 +1752,13 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M9 15l2 2 4-4"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Practice Roll Call</span><span class="pro-tile-meta">Attendance &amp; .CSV Log</span></span>
+          </button>
+
+            <button id="btn-toolbox-tryout-eval" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Tryout Scorecard</span><span class="pro-tile-meta">20-Pt Rank &amp; .CSV</span></span>
           </button>
 
             <button id="btn-toolbox-friday-bulletin" type="button" class="pro-command-tile">

@@ -1477,6 +1477,20 @@ public final class WatchMainActivity extends Activity {
                             showWatchProOfficiatingWizardDialog();
                         }
                     }));
+            col.addView(spaceV(5));
+
+            col.addView(makeWatchPill(
+                    "7v7 4.0s Sack & Flag 7s",
+                    0xCC152B22,
+                    0xFF50E39A,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatch7v7AndFlagClockDialog();
+                        }
+                    }));
         } else if ("safety".equals(watchToolsCategory)) {
             col.addView(makeWatchPill(
                     "AED & 911 Gate Emergency",
@@ -9099,6 +9113,250 @@ public final class WatchMainActivity extends Activity {
                                                 }
                                             }));
                         }
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // STANDALONE WRIST 7v7 4.0s SACK CLOCK & YOUTH FLAG 7.0s PASS CLOCK (Ref Tab)
+    // =========================================================================
+    private void showWatch7v7AndFlagClockDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+
+        final Handler timerHandler = new Handler(Looper.getMainLooper());
+        // 0 = 4.0s 7v7 Sack, 1 = 3.5s Elite 7v7, 2 = 7.0s Youth Flag Pass
+        final int[] modeIdx = {0};
+        final int[] modeDecis = {40, 35, 70};
+        final String[] modeLabels = {"7v7 4.0s Sack", "7v7 3.5s Elite", "Flag 7.0s Pass"};
+        final int[] remDecis = {40};
+        final boolean[] running = {false};
+        final String[] scoreSide = {"home".equals(game.possession) ? "away" : "home"}; // Defense default
+
+        final TextView tvClock = makeWatchText("4.0s", 26f, GOLD_BG, true);
+        ProStudioUi.applyTabularDisplay(tvClock, 0.01f);
+        tvClock.setGravity(Gravity.CENTER);
+
+        final Runnable[] tickTask = new Runnable[1];
+        tickTask[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!running[0]) return;
+                        remDecis[0] = Math.max(0, remDecis[0] - 1);
+                        tvClock.setText(
+                                String.format(java.util.Locale.US, "%.1fs", remDecis[0] / 10.0f));
+                        if (remDecis[0] == 0) {
+                            running[0] = false;
+                            tvClock.setTextColor(0xFFFF5C6C);
+                            haptics.expiredHorn();
+                            toast(
+                                    modeIdx[0] == 2
+                                            ? "7.0s Flag Pass Expired!"
+                                            : "0.0s Coverage Sack!");
+                            return;
+                        }
+                        tvClock.setTextColor(remDecis[0] <= 12 ? 0xFFFF5C6C : 0xFF50E39A);
+                        timerHandler.postDelayed(tickTask[0], 100L);
+                    }
+                };
+
+        dlg.setOnDismissListener(
+                new android.content.DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(android.content.DialogInterface d) {
+                        running[0] = false;
+                        timerHandler.removeCallbacksAndMessages(null);
+                    }
+                });
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        TextView hdr = makeWatchText(modeLabels[modeIdx[0]], 11f, GOLD_BG, true);
+                        hdr.setGravity(Gravity.CENTER);
+                        col.addView(hdr);
+
+                        if (tvClock.getParent() != null) {
+                            ((ViewGroup) tvClock.getParent()).removeView(tvClock);
+                        }
+                        col.addView(tvClock);
+
+                        int fLen = Math.max(40, game.fieldLength);
+                        int mid = fLen / 2;
+                        int los = Math.max(1, Math.min(fLen - 1, game.ballOn));
+                        boolean goingRight = !"home".equals(game.possession);
+                        int distGoal = goingRight ? (fLen - los) : los;
+                        int distMid = goingRight ? (mid - los) : (los - mid);
+                        boolean noRun =
+                                (distGoal > 0 && distGoal <= 5) || (distMid > 0 && distMid <= 5);
+                        int coneYd = goingRight ? Math.min(fLen, los + 7) : Math.max(0, los - 7);
+
+                        TextView tvZone =
+                                makeWatchText(
+                                        (noRun ? "⚠ NO-RUN ZONE • " : "✓ Run/Pass • ")
+                                                + "7-Yd Cone @"
+                                                + coneYd,
+                                        8.8f,
+                                        noRun ? 0xFFFF5C6C : 0xFF9FB0C2,
+                                        true);
+                        tvZone.setGravity(Gravity.CENTER);
+                        col.addView(tvZone);
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        running[0] ? "Pause Clock" : "▶ Snap / Start",
+                                        running[0] ? 0xCC3B151E : 0xFF1F6E43,
+                                        Color.WHITE,
+                                        10.2f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                if (running[0]) {
+                                                    running[0] = false;
+                                                    timerHandler.removeCallbacksAndMessages(null);
+                                                    haptics.buttonClick();
+                                                } else {
+                                                    if (remDecis[0] <= 0) {
+                                                        remDecis[0] = modeDecis[modeIdx[0]];
+                                                    }
+                                                    running[0] = true;
+                                                    haptics.refereeWhistle();
+                                                    timerHandler.postDelayed(tickTask[0], 100L);
+                                                }
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(3));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Mode: " + modeLabels[modeIdx[0]] + " ›",
+                                        0xCC162638,
+                                        0xFF38BDF8,
+                                        9.4f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                running[0] = false;
+                                                timerHandler.removeCallbacksAndMessages(null);
+                                                modeIdx[0] = (modeIdx[0] + 1) % modeDecis.length;
+                                                remDecis[0] = modeDecis[modeIdx[0]];
+                                                tvClock.setText(
+                                                        String.format(
+                                                                java.util.Locale.US,
+                                                                "%.1fs",
+                                                                remDecis[0] / 10.0f));
+                                                tvClock.setTextColor(GOLD_BG);
+                                                haptics.crownTick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        String teamAbbr =
+                                "away".equals(scoreSide[0])
+                                        ? abbreviateTeam(game.awayName)
+                                        : abbreviateTeam(game.homeName);
+                        col.addView(
+                                makeWatchPill(
+                                        "Credit Team: " + teamAbbr + " (Swap)",
+                                        0xCC241E10,
+                                        GOLD_BG,
+                                        9.2f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                scoreSide[0] =
+                                                        "away".equals(scoreSide[0])
+                                                                ? "home"
+                                                                : "away";
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(3));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "+2 7v7 Def Stop (" + teamAbbr + ")",
+                                        0xCC152B22,
+                                        0xFF50E39A,
+                                        9.4f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                recordWatchScore(
+                                                        scoreSide[0],
+                                                        2,
+                                                        "7v7 Def Stop (+2)",
+                                                        false);
+                                                toast("+2 Def Stop -> " + teamAbbr);
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(3));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "+3 7v7 INT (" + teamAbbr + ")",
+                                        0xCC162738,
+                                        0xFF38BDF8,
+                                        9.4f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                recordWatchScore(
+                                                        scoreSide[0],
+                                                        3,
+                                                        "7v7 Interception (+3)",
+                                                        false);
+                                                toast("+3 INT -> " + teamAbbr);
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(3));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "+2 4.0s Sack (" + teamAbbr + ")",
+                                        0xCC282010,
+                                        GOLD_BG,
+                                        9.4f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                recordWatchScore(
+                                                        scoreSide[0],
+                                                        2,
+                                                        "7v7 Coverage Sack (+2)",
+                                                        false);
+                                                toast("+2 Sack -> " + teamAbbr);
+                                                rebuild[0].run();
+                                            }
+                                        }));
                     }
                 };
         rebuild[0].run();
