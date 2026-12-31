@@ -1857,6 +1857,65 @@ public class MainActivity extends Activity {
                 Wave22YouthComplianceSuite.showOfficialProtestBookmarkSheet(MainActivity.this, theme, game);
             }
         }));
+        final Wave26ProOfficiatingSuite.ScoreboardSpotCallback wave26SpotCb =
+                new Wave26ProOfficiatingSuite.ScoreboardSpotCallback() {
+                    @Override
+                    public void onApplyScoreboardSpot(int nextBallOn, int nextDown, int nextYardsToGo, int nextPeriod) {
+                        pushUndo();
+                        game.ballOn = nextBallOn;
+                        game.down = nextDown;
+                        game.yardsToGo = nextYardsToGo;
+                        if (nextPeriod > game.period) {
+                            game.period = nextPeriod;
+                            game.ensurePeriodIndex(game.period - 1);
+                        }
+                        soundEngine.triggerTick();
+                        dbHelper.saveActiveDraft(game);
+                        renderAllChromeAndContent();
+                    }
+                };
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_FLAG, "Basic Spot Enforcer", "Prev/Foul/Run + Apply",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave26ProOfficiatingSuite.showAllInOneEnforcementSpotSheet(MainActivity.this, theme, game, wave26SpotCb);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_FORMATION, "2-to-7-Man Mechanics", "R / U / HL / LJ / BJ keys",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave26ProOfficiatingSuite.showCrewMechanicsDiagramSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_RULES, "Dual-Foul Resolver", "Offset & Clean-Hands",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave26ProOfficiatingSuite.showDualFoulOffsettingResolverSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_SHIELD, "Sideline & 2-UNS Log", "Warnings & ejection guard",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave26ProOfficiatingSuite.showSidelineWarningAndUnsLogSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_BOLT, "Overtime Wizard", "Kansas 10-yd & NCAA 2-pt",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave26ProOfficiatingSuite.showOvertimeShootoutWizardSheet(MainActivity.this, theme, game, wave26SpotCb);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_CARD, "Official Game Report", "White-Hat log & .CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave26ProOfficiatingSuite.showPostgameOfficialReportSheet(MainActivity.this, theme, game);
+            }
+        }));
         tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_WATCH, "2-Watch Ref Crew Sync", "Dual-wrist Watch 4 PIN",
                 theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
             @Override public void onClick(View v) {

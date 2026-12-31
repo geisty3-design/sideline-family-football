@@ -279,6 +279,14 @@ import {
   openSeasonMilestoneTrophyCaseModal,
   openSeniorNightTributePosterModal,
 } from './wave25HighlightsAndKeepsakesSuite.js';
+import {
+  openAllInOneEnforcementSpotModal,
+  openCrewMechanicsDiagramModal,
+  openDualFoulOffsettingResolverModal,
+  openOvertimeShootoutWizardModal,
+  openPostgameOfficialReportModal,
+  openSidelineWarningAndUnsLogModal,
+} from './wave26ProOfficiatingSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -9814,6 +9822,51 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openSeasonMilestoneTrophyCaseModal(game, savedGames, openOverachieverModal);
     },
+    enf_spot_all: () => {
+      closeToolbox();
+      openAllInOneEnforcementSpotModal(game, openOverachieverModal, {
+        onNotify: notify,
+        onApplyEnforcement: (nextSpot, nextDown, nextToGo) => {
+          game.ballOn = nextSpot;
+          game.down = nextDown;
+          game.toGo = nextToGo;
+          saveLocalState();
+          renderAll();
+          scheduleCloudAutoSync();
+        },
+      });
+    },
+    crew_mechanics: () => {
+      closeToolbox();
+      openCrewMechanicsDiagramModal(game, openOverachieverModal);
+    },
+    dual_foul: () => {
+      closeToolbox();
+      openDualFoulOffsettingResolverModal(game, openOverachieverModal);
+    },
+    uns_log: () => {
+      closeToolbox();
+      openSidelineWarningAndUnsLogModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    ot_wizard: () => {
+      closeToolbox();
+      openOvertimeShootoutWizardModal(game, openOverachieverModal, {
+        onNotify: notify,
+        onSpotOvertime: (spot, otNum, toGo) => {
+          game.ballOn = spot;
+          game.down = 1;
+          game.toGo = toGo;
+          game.period = Math.max(Number(game.totalPeriods || 4) + 1, Number(game.totalPeriods || 4) + otNum);
+          saveLocalState();
+          renderAll();
+          scheduleCloudAutoSync();
+        },
+      });
+    },
+    whitehat_report: () => {
+      closeToolbox();
+      openPostgameOfficialReportModal(game, openOverachieverModal, { onNotify: notify });
+    },
   };
 
   function loadEspnMatchupIntoScorekeeper(match, mirrorLive) {
@@ -9944,6 +9997,13 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-recruit-shotlist')?.addEventListener('click', handlers.recruit_shotlist);
   $('btn-toolbox-coach-memo')?.addEventListener('click', handlers.coach_memo);
   $('btn-toolbox-milestone-trophies')?.addEventListener('click', handlers.milestone_trophies);
+
+  $('btn-toolbox-enf-spot-all')?.addEventListener('click', handlers.enf_spot_all);
+  $('btn-toolbox-crew-mechanics')?.addEventListener('click', handlers.crew_mechanics);
+  $('btn-toolbox-dual-foul')?.addEventListener('click', handlers.dual_foul);
+  $('btn-toolbox-uns-log')?.addEventListener('click', handlers.uns_log);
+  $('btn-toolbox-ot-wizard')?.addEventListener('click', handlers.ot_wizard);
+  $('btn-toolbox-whitehat-report')?.addEventListener('click', handlers.whitehat_report);
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);

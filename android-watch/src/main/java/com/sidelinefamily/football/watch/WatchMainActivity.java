@@ -1463,6 +1463,20 @@ public final class WatchMainActivity extends Activity {
                             showWatchProtestCitationDialog();
                         }
                     }));
+            col.addView(spaceV(5));
+
+            col.addView(makeWatchPill(
+                    "Dual-Foul, UNS & OT Wizard",
+                    0xCC162738,
+                    0xFF38BDF8,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchProOfficiatingWizardDialog();
+                        }
+                    }));
         } else if ("safety".equals(watchToolsCategory)) {
             col.addView(makeWatchPill(
                     "AED & 911 Gate Emergency",
@@ -8818,6 +8832,272 @@ public final class WatchMainActivity extends Activity {
                                     makeWatchText("Last: " + lastBm, 8.8f, 0xFF9FB0C2, false);
                             tvLast.setGravity(Gravity.CENTER);
                             col.addView(tvLast);
+                        }
+                    }
+                };
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // STANDALONE WRIST DUAL-FOUL, 2-UNS & OVERTIME WIZARD (Ref Tab)
+    // =========================================================================
+    private void showWatchProOfficiatingWizardDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v88_pro_ref", MODE_PRIVATE);
+
+        final int[] tab = {0}; // 0 = Dual-Foul, 1 = Sideline/2-UNS, 2 = OT Spotter
+        final int[] caseIdx = {0};
+        final int[] otMode = {0}; // 0 = NFHS/BAYFL 10-Yd, 1 = NCAA 25-Yd, 2 = NCAA 3OT 2-Pt (3-Yd), 3 = Flag 5-Yd
+
+        final String[][] dualCases = {
+            {"Both Live-Ball (No Turnover)", "OFFSET -> Replay Down at Prev Spot"},
+            {"Change of Poss ('Clean Hands')", "Team B declines A foul -> Keep Ball"},
+            {"Live Foul + Dead-Ball UNS", "DO NOT OFFSET -> Enforce Both!"},
+            {"Double Dead-Ball 15-Yd UNS", "Yards Cancel -> Charge Both 1 UNS!"}
+        };
+        final String[] otNames = {
+            "NFHS/BAYFL 10-Yd", "NCAA 1OT/2OT 25-Yd", "NCAA 3OT+ 3-Yd 2Pt", "Flag 5-Yd Shootout"
+        };
+        final int[] otSpots = {10, 25, 3, 5};
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        String[] tabs = {"Dual-Foul", "Warn & 2-UNS", "OT Wizard"};
+                        col.addView(
+                                makeWatchPill(
+                                        "Ref Tool: " + tabs[tab[0]] + " ›",
+                                        0xCC162638,
+                                        0xFF38BDF8,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                tab[0] = (tab[0] + 1) % 3;
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        if (tab[0] == 0) {
+                            String[] cur = dualCases[caseIdx[0]];
+                            TextView tvT = makeWatchText(cur[0], 9.8f, GOLD_BG, true);
+                            tvT.setGravity(Gravity.CENTER);
+                            col.addView(tvT);
+                            col.addView(spaceV(4));
+
+                            TextView tvR = makeWatchText(cur[1], 10.2f, 0xFF50E39A, true);
+                            tvR.setGravity(Gravity.CENTER);
+                            col.addView(tvR);
+                            col.addView(spaceV(5));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "Next Dual-Foul Case ("
+                                                    + (caseIdx[0] + 1)
+                                                    + "/4) ›",
+                                            GOLD_BG,
+                                            GOLD_FG,
+                                            9.6f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    caseIdx[0] = (caseIdx[0] + 1) % 4;
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                        } else if (tab[0] == 1) {
+                            final int aw = sp.getInt("aw_warn", 0);
+                            final int hw = sp.getInt("hm_warn", 0);
+                            final int aUns = sp.getInt("aw_uns_top", 0);
+                            final int hUns = sp.getInt("hm_uns_top", 0);
+
+                            TextView tvS =
+                                    makeWatchText(
+                                            (aUns >= 2 || hUns >= 2)
+                                                    ? "🚨 2ND UNS = EJECTION!"
+                                                    : ("Warns " + aw + "-" + hw + " • Max UNS " + Math.max(aUns, hUns) + "/2"),
+                                            9.8f,
+                                            (aUns >= 2 || hUns >= 2) ? 0xFFFF5C6C : GOLD_BG,
+                                            true);
+                            tvS.setGravity(Gravity.CENTER);
+                            col.addView(tvS);
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            abbreviateTeam(game.awayName)
+                                                    + " Warn: "
+                                                    + aw
+                                                    + " (+)",
+                                            0xCC162738,
+                                            0xFF38BDF8,
+                                            9.5f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit().putInt("aw_warn", aw + 1).apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(3));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            abbreviateTeam(game.homeName)
+                                                    + " Warn: "
+                                                    + hw
+                                                    + " (+)",
+                                            0xCC142E22,
+                                            0xFF50E39A,
+                                            9.5f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit().putInt("hm_warn", hw + 1).apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(3));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            abbreviateTeam(game.awayName)
+                                                    + " Player UNS: "
+                                                    + aUns
+                                                    + "/2 (+)",
+                                            aUns >= 2 ? 0xCC3B151E : 0xCC282010,
+                                            aUns >= 2 ? 0xFFFF5C6C : GOLD_BG,
+                                            9.5f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putInt("aw_uns_top", (aUns + 1) % 3)
+                                                            .apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(3));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            abbreviateTeam(game.homeName)
+                                                    + " Player UNS: "
+                                                    + hUns
+                                                    + "/2 (+)",
+                                            hUns >= 2 ? 0xCC3B151E : 0xCC282010,
+                                            hUns >= 2 ? 0xFFFF5C6C : GOLD_BG,
+                                            9.5f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit()
+                                                            .putInt("hm_uns_top", (hUns + 1) % 3)
+                                                            .apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(3));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "Reset Warnings & UNS (0)",
+                                            0xCC1E2730,
+                                            Color.WHITE,
+                                            9.2f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    sp.edit().clear().apply();
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                        } else {
+                            final int yd = otSpots[otMode[0]];
+                            TextView tvOt =
+                                    makeWatchText(
+                                            otNames[otMode[0]] + " (@" + yd + "-Yd)",
+                                            9.8f,
+                                            GOLD_BG,
+                                            true);
+                            tvOt.setGravity(Gravity.CENTER);
+                            col.addView(tvOt);
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "Switch OT Format ›",
+                                            0xCC162638,
+                                            0xFF38BDF8,
+                                            9.5f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    otMode[0] = (otMode[0] + 1) % otNames.length;
+                                                    haptics.buttonClick();
+                                                    rebuild[0].run();
+                                                }
+                                            }));
+                            col.addView(spaceV(4));
+
+                            col.addView(
+                                    makeWatchPill(
+                                            "✓ Spot Live Watch Board @" + yd,
+                                            0xFF1F6E43,
+                                            Color.WHITE,
+                                            9.8f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    pushWatchUndo();
+                                                    int fLen = Math.max(40, game.fieldLength);
+                                                    game.ballOn =
+                                                            "home".equals(game.possession)
+                                                                    ? yd
+                                                                    : Math.max(1, fLen - yd);
+                                                    game.down = 1;
+                                                    game.yardsToGo = Math.min(10, yd);
+                                                    if (game.period <= game.totalPeriods) {
+                                                        game.period = game.totalPeriods + 1;
+                                                        game.ensurePeriodIndex(game.period - 1);
+                                                    }
+                                                    haptics.buttonClick();
+                                                    persistAndSync();
+                                                    renderCurrentFace();
+                                                    toast("Spotted OT @" + yd + "-yd");
+                                                    dlg.dismiss();
+                                                }
+                                            }));
                         }
                     }
                 };
