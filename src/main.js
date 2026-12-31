@@ -305,6 +305,14 @@ import {
   openSwipeFieldSpotterModal,
   renderFastBreakScoreboardDeck,
 } from './wave28FastBreakErgonomicsSuite.js';
+import {
+  openCoverageDisguiseAnimatorModal,
+  openDc6BoxCallMatrixModal,
+  openExplosiveLeakTrackerModal,
+  openOpponentFormationTaggerModal,
+  openRunFitGapDiagrammerModal,
+  openThirdDownStopGradeModal,
+} from './wave29DcWarRoomSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -10178,6 +10186,30 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openWave28ShortcutsCustomizer();
     },
+    dc_formations: () => {
+      closeToolbox();
+      openOpponentFormationTaggerModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    dc_6box: () => {
+      closeToolbox();
+      openDc6BoxCallMatrixModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    dc_runfit: () => {
+      closeToolbox();
+      openRunFitGapDiagrammerModal(game, openOverachieverModal);
+    },
+    dc_disguise: () => {
+      closeToolbox();
+      openCoverageDisguiseAnimatorModal(openOverachieverModal);
+    },
+    dc_leaks: () => {
+      closeToolbox();
+      openExplosiveLeakTrackerModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    dc_3rddown: () => {
+      closeToolbox();
+      openThirdDownStopGradeModal(game, openOverachieverModal);
+    },
   };
 
   function loadEspnMatchupIntoScorekeeper(match, mirrorLive) {
@@ -10328,6 +10360,13 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-drive-spotter')?.addEventListener('click', handlers.drive_spotter);
   $('btn-toolbox-qtr-transition')?.addEventListener('click', handlers.qtr_transition);
   $('btn-toolbox-fastbreak-cfg')?.addEventListener('click', handlers.fastbreak_cfg);
+
+  $('btn-toolbox-dc-formations')?.addEventListener('click', handlers.dc_formations);
+  $('btn-toolbox-dc-6box')?.addEventListener('click', handlers.dc_6box);
+  $('btn-toolbox-dc-runfit')?.addEventListener('click', handlers.dc_runfit);
+  $('btn-toolbox-dc-disguise')?.addEventListener('click', handlers.dc_disguise);
+  $('btn-toolbox-dc-leaks')?.addEventListener('click', handlers.dc_leaks);
+  $('btn-toolbox-dc-3rddown')?.addEventListener('click', handlers.dc_3rddown);
 
   renderTop8FavoritesBar(openOverachieverModal, { onNotify: notify });
 

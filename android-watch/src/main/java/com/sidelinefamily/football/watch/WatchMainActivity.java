@@ -1589,6 +1589,20 @@ public final class WatchMainActivity extends Activity {
             col.addView(spaceV(5));
 
             col.addView(makeWatchPill(
+                    "DC Formation & 3rd-Down Stop",
+                    0xCC142B22,
+                    0xFF50E39A,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchDcWarRoomDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
+
+            col.addView(makeWatchPill(
                     "Wrist Sub Rotation Auto-Buzzer",
                     0xCC152B23,
                     0xFF50E39A,
@@ -9672,5 +9686,216 @@ public final class WatchMainActivity extends Activity {
         persistAndSync();
         renderCurrentFace();
         toast(label + " -> " + formatWatchFootballSpot(game.fieldLength, game.ballOn, nextSide));
+    }
+
+    // =========================================================================
+    // WAVE 2 (v9.2.0) — STANDALONE WRIST DC FORMATION TENDENCY & 3RD-DOWN STOP GRADE
+    // =========================================================================
+    private void showWatchDcWarRoomDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v92_dc_warroom", MODE_PRIVATE);
+
+        final String[] forms = {"Trips 3x1", "Doubles 2x2", "Empty 3x2", "I-Form", "Wing-T", "Heavy"};
+        final int[] fIdx = {0};
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+                        col.addView(
+                                makeWatchPill(
+                                        "‹ Back",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        10f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                dlg.dismiss();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        TextView hdr =
+                                makeWatchText("DC TENDENCY & 3RD DOWN", 10.2f, GOLD_BG, true);
+                        hdr.setGravity(Gravity.CENTER);
+                        col.addView(hdr);
+                        col.addView(spaceV(3));
+
+                        final String keyRun = "fm_" + fIdx[0] + "_r";
+                        final String keyPass = "fm_" + fIdx[0] + "_p";
+                        final int runs = sp.getInt(keyRun, 0);
+                        final int passes = sp.getInt(keyPass, 0);
+                        int tot = runs + passes;
+                        String tendTxt =
+                                tot == 0
+                                        ? "0 snaps logged"
+                                        : ("Run "
+                                                + Math.round((runs * 100f) / tot)
+                                                + "% ("
+                                                + runs
+                                                + ") • Pass "
+                                                + (100 - Math.round((runs * 100f) / tot))
+                                                + "% ("
+                                                + passes
+                                                + ")");
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Set: " + forms[fIdx[0]] + " ›",
+                                        0xCC162638,
+                                        0xFF38BDF8,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                fIdx[0] = (fIdx[0] + 1) % forms.length;
+                                                haptics.crownTick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(2));
+
+                        TextView tvTend = makeWatchText(tendTxt, 9.4f, Color.WHITE, true);
+                        tvTend.setGravity(Gravity.CENTER);
+                        col.addView(tvTend);
+                        col.addView(spaceV(4));
+
+                        LinearLayout rpRow = new LinearLayout(WatchMainActivity.this);
+                        rpRow.setOrientation(LinearLayout.HORIZONTAL);
+                        rpRow.addView(
+                                makeWatchPill(
+                                        "+ RUN",
+                                        0xFF1F6E43,
+                                        Color.WHITE,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit().putInt(keyRun, runs + 1).apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        rpRow.addView(spaceH(4));
+                        rpRow.addView(
+                                makeWatchPill(
+                                        "+ PASS",
+                                        0xFF174F78,
+                                        Color.WHITE,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit().putInt(keyPass, passes + 1).apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        col.addView(rpRow);
+                        col.addView(spaceV(5));
+
+                        final int stops = sp.getInt("dc_3d_stops", 0);
+                        final int conv = sp.getInt("dc_3d_conv", 0);
+                        int mTot = stops + conv;
+                        String grade = "—";
+                        int gCol = 0xFF9FB0C2;
+                        if (mTot > 0) {
+                            int pct = Math.round((stops * 100f) / mTot);
+                            if (pct >= 70) {
+                                grade = "A+ (" + pct + "%)";
+                                gCol = 0xFF50E39A;
+                            } else if (pct >= 62) {
+                                grade = "A (" + pct + "%)";
+                                gCol = 0xFF50E39A;
+                            } else if (pct >= 54) {
+                                grade = "B (" + pct + "%)";
+                                gCol = GOLD_BG;
+                            } else if (pct >= 45) {
+                                grade = "C (" + pct + "%)";
+                                gCol = 0xFF38BDF8;
+                            } else {
+                                grade = "D (" + pct + "%)";
+                                gCol = 0xFFFF5C6C;
+                            }
+                        }
+
+                        TextView tv3d =
+                                makeWatchText(
+                                        "3rd Down: " + stops + "/" + mTot + " • " + grade,
+                                        9.8f,
+                                        gCol,
+                                        true);
+                        tv3d.setGravity(Gravity.CENTER);
+                        col.addView(tv3d);
+                        col.addView(spaceV(3));
+
+                        LinearLayout stRow = new LinearLayout(WatchMainActivity.this);
+                        stRow.setOrientation(LinearLayout.HORIZONTAL);
+                        stRow.addView(
+                                makeWatchPill(
+                                        "+ Stop!",
+                                        0xCC142E22,
+                                        0xFF50E39A,
+                                        9.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit().putInt("dc_3d_stops", stops + 1).apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        stRow.addView(spaceH(4));
+                        stRow.addView(
+                                makeWatchPill(
+                                        "+ Allowed",
+                                        0xCC3B151E,
+                                        0xFFFF5C6C,
+                                        9.5f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit().putInt("dc_3d_conv", conv + 1).apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        col.addView(stRow);
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Reset DC Log (0)",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        9.2f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit().clear().apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                    }
+                };
+
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
     }
 }

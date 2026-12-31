@@ -2304,6 +2304,34 @@ public class MainActivity extends Activity {
                 Wave27Offseason7v7AndFavoritesSuite.showPositionDrillLibrarySheet(MainActivity.this, theme);
             }
         }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FORMATION, "Formation Tagger", "Run/Pass % by set",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave29DcWarRoomSuite.showOpponentFormationTaggerSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_CARD, "DC 6-Box Call Matrix", "Live front/shell & PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave29DcWarRoomSuite.showDc6BoxCallMatrixSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_SHIELD, "Run-Fit & Gap Board", "A/B/C/D & Force canvas",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave29DcWarRoomSuite.showRunFitGapDiagrammerSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_RADAR, "Shell Disguise Anim", "2-High -> Buzz/Robber",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave29DcWarRoomSuite.showCoverageDisguiseAnimatorSheet(MainActivity.this, theme);
+            }
+        }));
         tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_TROPHY, "★ Pin Top-8 Tools", "Customize quick-launch",
                 GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2322,6 +2350,20 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 Wave19PositionRecognitionSuite.showOLineTrenchWarfareSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_BOLT, "Explosive & Miss Leak", "15+ yd & tackle audit",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave29DcWarRoomSuite.showExplosiveLeakTrackerSheet(MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_SHIELD, "3rd-Down Stop Grade", "Money-down A+..D",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave29DcWarRoomSuite.showThirdDownStopGradeSheet(MainActivity.this, theme);
             }
         }));
         tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_FOOTBALL, "Kicker FG Hash Map", "L/M/R uprights + green line",
