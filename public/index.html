@@ -62,6 +62,20 @@
       </button>
 
       <div class="topbar-actions">
+        <button id="btn-global-studio-search" type="button" class="m3-icon-only-btn" title="Global Sideline Studio Search (⌘K / Ctrl+K)" aria-label="Search Sideline Studio">
+          <svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+        </button>
+
+        <button id="btn-v10-split-toggle" type="button" class="m3-icon-only-btn" title="Toggle V10 Edge-to-Edge Split-Pane Scoreboard" aria-label="Toggle Split-Pane Scoreboard" aria-pressed="false">
+          <svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="3" />
+            <path d="M12 4v16" />
+          </svg>
+        </button>
+
         <button id="btn-open-jumbotron" type="button" class="m3-icon-only-btn" title="Jumbotron TV Display" aria-label="Jumbotron TV Display">
           <svg class="m3-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="2" y="4" width="20" height="13" rx="2.5" />
@@ -69,7 +83,7 @@
           </svg>
         </button>
 
-        <button id="btn-open-pixel-app" type="button" class="m3-tonal-pill accent-pill" title="Install Native Pixel &amp; Watch 4 Apps">
+        <button id="btn-open-pixel-app" type="button" class="m3-tonal-pill accent-pill" title="Install Native Pixel 10 Pro XL &amp; Watch 4 Apps">
           <svg class="m3-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="6" y="2" width="12" height="20" rx="3" />
             <circle cx="12" cy="18" r="1" fill="currentColor" />
@@ -995,7 +1009,7 @@
       <div class="photo-hero-card photo-hero-card--stadium" style="min-height:128px;margin-bottom:1rem;">
         <div class="photo-hero-inner">
           <div>
-            <span class="photo-hero-kicker">RELEASE v4.5.0 • ANDROID 18 &amp; WEAR OS 6</span>
+            <span class="photo-hero-kicker">RELEASE v10.0.0 • ANDROID 18 BETA • PIXEL 10 PRO XL &amp; WATCH 4</span>
             <h3 class="photo-hero-title">Native Pixel Suite</h3>
           </div>
         </div>
@@ -1004,30 +1018,30 @@
       <div class="pixel-install-grid">
         <div class="pixel-options-col">
           <div class="pixel-option-box pixel-option-box--photo-helmet">
-            <span class="photo-hero-kicker">GOOGLE PIXEL PHONE • v4.5.0</span>
+            <span class="photo-hero-kicker">GOOGLE PIXEL 10 PRO XL • v10.0.0</span>
             <h3 class="pixel-opt-heading" style="color:#fff;">SidelineFamily-Pixel.apk</h3>
             <a
               id="link-download-pixel-apk"
-              href="/downloads/SidelineFamily-Pixel.apk?v=4.5.0"
+              href="/downloads/SidelineFamily-Pixel.apk?v=10.0.0"
               download="SidelineFamily-Pixel.apk"
               class="photo-glass-btn photo-glass-btn--gold"
               style="margin-top:0.55rem;"
             >
-              Download Phone APK (v4.5.0)
+              Download Phone APK (v10.0.0)
             </a>
           </div>
 
           <div class="pixel-option-box pixel-option-box--photo-aerial">
-            <span class="photo-hero-kicker">PIXEL WATCH 4 • STANDALONE WEAR OS v4.5.0</span>
+            <span class="photo-hero-kicker">PIXEL WATCH 4 • STANDALONE WEAR OS v10.0.0</span>
             <h3 class="pixel-opt-heading" style="color:#fff;">SidelineFamily-PixelWatch4.apk</h3>
             <a
               id="link-download-watch-apk"
-              href="/downloads/SidelineFamily-PixelWatch4.apk?v=4.5.0"
+              href="/downloads/SidelineFamily-PixelWatch4.apk?v=10.0.0"
               download="SidelineFamily-PixelWatch4.apk"
               class="photo-glass-btn"
               style="margin-top:0.55rem;"
             >
-              Download Watch 4 APK (v4.5.0)
+              Download Watch 4 APK (v10.0.0)
             </a>
           </div>
 
@@ -1080,7 +1094,7 @@
 
       <!-- Instant Search & 7-Department Filter Bar -->
       <div style="display:flex;flex-direction:column;gap:8px;margin:10px 0 6px;">
-        <input id="inp-v5-toolbox-search" type="search" placeholder="Search any tool by name (e.g. Down-Box, AED, Playbook, O-Line, Carpool, BAYFL, Watch 4)..." style="width:100%;padding:9px 12px;border-radius:10px;background:#09111a;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
+        <input id="inp-v5-toolbox-search" type="search" placeholder="Search any tool by name (e.g. Mesh, Timeline, Down-Box, AED, Playbook, O-Line, BAYFL, Watch 4)..." style="width:100%;padding:9px 12px;border-radius:10px;background:#09111a;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="primary-btn" style="padding:5px 10px;font-size:0.75rem;" data-v5-toolbox-filter="all">All 7 Hubs</button>
           <button type="button" class="secondary-btn" style="padding:5px 10px;font-size:0.75rem;" data-v5-toolbox-filter="officiating">Game &amp; Referee</button>
@@ -1100,9 +1114,9 @@
         <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 0;">
           <div>
             <div class="pro-command-kicker" style="margin:0;">1. Game Control, Clocks & Officiating</div>
-            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Down-box, chains, penalty enforcement, 7v7/Flag clocks, dual-fouls, UNS/OT & white-hat reports</div>
+            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Down-box, play timeline scrubber, chains, penalty enforcement, 7v7/Flag clocks, dual-fouls &amp; OT</div>
           </div>
-          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">28 Tools ▾</span>
+          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">29 Tools ▾</span>
         </summary>
         <div class="pro-command-grid" style="margin-top:10px;">
             <button id="btn-toolbox-giant-downbox" type="button" class="pro-command-tile pro-command-tile--accent">
@@ -1110,6 +1124,13 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M11 9l2-1v8M9 16h6"/></svg>
             </span>
             <span class="pro-tile-copy"><span class="pro-tile-title">Giant 1•2•3•4 Down-Box</span><span class="pro-tile-meta">Watch 4 &amp; Turf Indicator</span></span>
+          </button>
+
+            <button id="btn-toolbox-v10-timeline" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h18M7 8v8M12 6v12M17 9v6"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Play Timeline Scrubber</span><span class="pro-tile-meta">Full-Game Undo / Redo</span></span>
           </button>
 
             <button id="btn-toolbox-swipe-spotter" type="button" class="pro-command-tile">
@@ -1851,11 +1872,25 @@
         <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 0;">
           <div>
             <div class="pro-command-kicker" style="margin:0;">5. Team Operations, Parents & Equipment</div>
-            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Multi-kid switcher, practice attendance, tryout scorecards, Friday bulletin, carpool & jerseys</div>
+            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Multi-kid switcher, V10 profile sync, portable season archive, practice attendance, Friday bulletin &amp; gear</div>
           </div>
-          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">17 Tools ▾</span>
+          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">19 Tools ▾</span>
         </summary>
         <div class="pro-command-grid" style="margin-top:10px;">
+            <button id="btn-toolbox-v10-profile-sync" type="button" class="pro-command-tile pro-command-tile--accent">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Profile &amp; Top-8 Sync</span><span class="pro-tile-meta">Cross-Device PIN Bridge</span></span>
+          </button>
+
+            <button id="btn-toolbox-v10-archive" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 8v13H3V8"/><rect x="1" y="3" width="22" height="5" rx="1"/><path d="M10 12h4"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Portable Season Archive</span><span class="pro-tile-meta">.JSON + .CSV Backup</span></span>
+          </button>
+
             <button id="btn-toolbox-multi-kid" type="button" class="pro-command-tile">
             <span class="pro-tile-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="7" r="3.5"/><circle cx="17" cy="8" r="2.8"/><path d="M3 20a6 6 0 0 1 12 0M15 20a4.5 4.5 0 0 1 6 0"/></svg>
@@ -1981,11 +2016,25 @@
         <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 0;">
           <div>
             <div class="pro-command-kicker" style="margin:0;">6. Broadcast Media, Cards & Watch 4</div>
-            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">PA speaker, Watch 4 sync, Bleacher QR cast, video scorebug, foil cards & battery saver</div>
+            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">V10 multi-device sideline mesh, family live ticker, PA speaker, Watch 4 sync, Bleacher QR &amp; cards</div>
           </div>
-          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">18 Tools ▾</span>
+          <span style="padding:3px 9px;border-radius:999px;background:rgba(252,201,52,0.14);border:1px solid rgba(252,201,52,0.35);color:#fcc934;font-size:0.72rem;font-weight:800;white-space:nowrap;">20 Tools ▾</span>
         </summary>
         <div class="pro-command-grid" style="margin-top:10px;">
+            <button id="btn-toolbox-v10-mesh" type="button" class="pro-command-tile pro-command-tile--accent">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.5 7L6.5 16M13.5 7l4 9M7.5 18h9"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Multi-Device Sideline Mesh</span><span class="pro-tile-meta">Score + Spotter + MPR + Watch</span></span>
+          </button>
+
+            <button id="btn-toolbox-v10-ticker" type="button" class="pro-command-tile">
+            <span class="pro-tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            </span>
+            <span class="pro-tile-copy"><span class="pro-tile-title">Family Live Ticker Link</span><span class="pro-tile-meta">Read-Only Spectator URL</span></span>
+          </button>
+
             <button id="btn-open-pa-watch" type="button" class="pro-command-tile pro-command-tile--accent">
             <span class="pro-tile-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><path d="M9.5 3h5l.8 3.2h-6.6L9.5 3zM9.5 21h5l.8-3.2h-6.6L9.5 21z"/></svg>

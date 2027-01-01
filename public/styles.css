@@ -5488,3 +5488,23 @@ button:active:not(:disabled) {
   border-radius: 22px !important;
 }
 
+/* ==========================================================================
+   v10.0.0 — EDGE-TO-EDGE ADAPTIVE SPLIT-PANE SCOREBOARD COCKPIT
+   Docks Scoring Controller & Interactive Stadium Turf side-by-side on
+   landscape Pixel 10 Pro XL, foldables, tablets & desktop screens.
+   ========================================================================== */
+@media (min-width: 860px) {
+  html[data-v10-split='on'] .app-shell,
+  html[data-v10-split='on'] .topbar-inner {
+    max-width: 1460px;
+  }
+
+  html[data-v10-split='on'] .controls-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: 1rem;
+    align-items: start;
+  }
+}
+
+

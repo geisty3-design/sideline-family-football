@@ -175,6 +175,69 @@ public final class WatchSyncAndStorage {
         return lastPushOnline;
     }
 
+    private String ensureWatchPeerId() {
+        String id = prefs.getString("v10_watch_peer_id", "");
+        if (id == null || id.isEmpty()) {
+            id = "pw4_" + Integer.toHexString(new Random().nextInt(0x7fffffff));
+            prefs.edit().putString("v10_watch_peer_id", id).apply();
+        }
+        return id;
+    }
+
+    public synchronized int getV10DeadZoneQueueCount() {
+        try {
+            org.json.JSONArray arr =
+                    new org.json.JSONArray(prefs.getString("v10_deadzone_queue_json", "[]"));
+            return arr.length();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public synchronized void clearV10DeadZoneQueue() {
+        prefs.edit().putString("v10_deadzone_queue_json", "[]").apply();
+    }
+
+    public synchronized void enqueueV10DeadZoneItem(JSONObject item) {
+        if (item == null) return;
+        try {
+            org.json.JSONArray arr =
+                    new org.json.JSONArray(prefs.getString("v10_deadzone_queue_json", "[]"));
+            arr.put(item);
+            org.json.JSONArray trimmed = new org.json.JSONArray();
+            int start = Math.max(0, arr.length() - 60);
+            for (int i = start; i < arr.length(); i++) {
+                trimmed.put(arr.get(i));
+            }
+            prefs.edit().putString("v10_deadzone_queue_json", trimmed.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    public void enqueueV10MprDelta(String playerTag, int delta, GameState currentGame, boolean running) {
+        try {
+            JSONObject item = new JSONObject();
+            item.put("id", ensureWatchPeerId() + "_mpr_" + System.currentTimeMillis());
+            item.put("kind", "mpr");
+            item.put("playerTag", playerTag);
+            item.put("delta", delta);
+            enqueueV10DeadZoneItem(item);
+            if (isSyncEnabled() && currentGame != null) {
+                pushStateFromWatchAsync(currentGame, running);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public void forceFlushV10DualSyncNow(
+            GameState currentGame, boolean clockRunning, final Runnable onDone) {
+        if (currentGame != null) {
+            queuedPushJson = currentGame.toJsonString();
+            queuedClockRunning = clockRunning;
+        }
+        flushQueuedWatchPushWithCallback(onDone);
+    }
+
     public void pushStateFromWatchAsync(GameState game, boolean clockRunning) {
         if (!isSyncEnabled() || game == null) return;
         queuedPushJson = game.toJsonString();
@@ -183,19 +246,32 @@ public final class WatchSyncAndStorage {
     }
 
     private void flushQueuedWatchPush() {
-        if (!isSyncEnabled() || pushInFlight) return;
-        final String payloadJson = queuedPushJson;
-        if (payloadJson == null || payloadJson.isEmpty()) return;
+        flushQueuedWatchPushWithCallback(null);
+    }
+
+    private void flushQueuedWatchPushWithCallback(final Runnable onDone) {
+        if ((!isSyncEnabled() && onDone == null) || pushInFlight) return;
+        String candidateJson = queuedPushJson;
+        if ((candidateJson == null || candidateJson.isEmpty()) && onDone != null) {
+            candidateJson = prefs.getString(KEY_ACTIVE_GAME_JSON, null);
+        }
+        final String payloadJson = candidateJson;
+        if (payloadJson == null || payloadJson.isEmpty()) {
+            if (onDone != null) mainHandler.post(onDone);
+            return;
+        }
         final boolean running = queuedClockRunning;
         queuedPushJson = null;
         pushInFlight = true;
         final String pin = getSyncPin();
+        final String peerId = ensureWatchPeerId();
 
         ioPool.execute(new Runnable() {
             @Override
             public void run() {
                 boolean ok = false;
                 try {
+                    // Path 1: Classic /api/watch-sync 1-to-1 sync
                     JSONObject req = new JSONObject();
                     req.put("pin", pin);
                     req.put("source", "watch4");
@@ -227,14 +303,66 @@ public final class WatchSyncAndStorage {
                         ok = true;
                     }
                     conn.disconnect();
+
+                    // Path 2: V10 Multi-Device Sideline Mesh heartbeat + deduplicated queue flush
+                    org.json.JSONArray pendingArr;
+                    synchronized (WatchSyncAndStorage.this) {
+                        pendingArr =
+                                new org.json.JSONArray(
+                                        prefs.getString("v10_deadzone_queue_json", "[]"));
+                    }
+                    JSONObject meshReq = new JSONObject();
+                    meshReq.put("pin", pin);
+                    meshReq.put("peerId", peerId);
+                    meshReq.put("role", "Pixel Watch 4");
+                    meshReq.put("platform", "Pixel Watch 4");
+                    if (pendingArr.length() > 0) {
+                        meshReq.put("action", "flush_watch_queue");
+                        meshReq.put("queue", pendingArr);
+                    } else {
+                        meshReq.put("action", "flush_watch_queue");
+                        org.json.JSONArray snapWrap = new org.json.JSONArray();
+                        JSONObject snapItem = new JSONObject();
+                        snapItem.put("id", peerId + "_snap_" + System.currentTimeMillis());
+                        snapItem.put("kind", "snapshot");
+                        snapItem.put("gameState", new JSONObject(payloadJson));
+                        snapWrap.put(snapItem);
+                        meshReq.put("queue", snapWrap);
+                    }
+                    URL meshUrl = new URL(CLOUD_BASE_URL + "/api/v10-mesh");
+                    HttpURLConnection mConn = (HttpURLConnection) meshUrl.openConnection();
+                    mConn.setRequestMethod("POST");
+                    mConn.setConnectTimeout(4500);
+                    mConn.setReadTimeout(4500);
+                    mConn.setDoOutput(true);
+                    mConn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                    byte[] mBytes = meshReq.toString().getBytes(StandardCharsets.UTF_8);
+                    try (OutputStream os = mConn.getOutputStream()) {
+                        os.write(mBytes);
+                    }
+                    int mCode = mConn.getResponseCode();
+                    if (mCode >= 200 && mCode < 300) {
+                        ok = true;
+                        clearV10DeadZoneQueue();
+                    }
+                    mConn.disconnect();
                 } catch (Exception ignored) {
                     ok = false;
                 } finally {
                     lastPushOnline = ok;
-                    if (!ok && queuedPushJson == null) {
-                        // Keep latest state queued so next tick auto-flushes when signal returns
-                        queuedPushJson = payloadJson;
-                        queuedClockRunning = running;
+                    if (!ok) {
+                        if (queuedPushJson == null) {
+                            queuedPushJson = payloadJson;
+                            queuedClockRunning = running;
+                        }
+                        try {
+                            JSONObject snapItem = new JSONObject();
+                            snapItem.put("id", peerId + "_dz_" + System.currentTimeMillis());
+                            snapItem.put("kind", "snapshot");
+                            snapItem.put("gameState", new JSONObject(payloadJson));
+                            enqueueV10DeadZoneItem(snapItem);
+                        } catch (Exception ignored2) {
+                        }
                     }
                     pushInFlight = false;
                     final boolean finalOk = ok;
@@ -242,10 +370,14 @@ public final class WatchSyncAndStorage {
                         @Override
                         public void run() {
                             if (listener != null) {
+                                int qCnt = getV10DeadZoneQueueCount();
                                 listener.onSyncStatusChanged(
                                         finalOk,
-                                        finalOk ? ("● SYNC " + formatPin()) : ("◌ QUEUED " + formatPin()));
+                                        finalOk
+                                                ? ("● V10 SYNC " + formatPin())
+                                                : ("◌ QUEUED (" + qCnt + ") " + formatPin()));
                             }
+                            if (onDone != null) onDone.run();
                             if (finalOk && queuedPushJson != null) {
                                 flushQueuedWatchPush();
                             }

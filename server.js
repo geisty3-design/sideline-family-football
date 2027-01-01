@@ -1729,12 +1729,125 @@ function normalizeCrossDeviceGameState(raw) {
   return g;
 }
 
+// ============================================================================
+// V10.0.0 MAJOR STORE — Multi-Device Sideline Mesh, Read-Only Family Ticker,
+// Cross-Device Profile/Favorites Bridge & Watch 4 Deduplicated Queue Catch-Up
+// ============================================================================
+const v10MeshRooms = new Map(); // 6-digit pin -> room object
+const v10TickerIndex = new Map(); // 8-char tickerId -> 6-digit pin
+const V10_MESH_TTL_MS = 48 * 60 * 60 * 1000;
+
+function generateV10TickerCode(pin) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let seed = Number(pin || 100000) * 2654435761 + (Date.now() & 0xfffff);
+  let out = 'SF';
+  for (let i = 0; i < 6; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    out += alphabet[seed % alphabet.length];
+  }
+  return out;
+}
+
+function pruneV10MeshRooms() {
+  const now = Date.now();
+  for (const [pin, room] of v10MeshRooms.entries()) {
+    if (!room || now - (room.updatedAt || 0) > V10_MESH_TTL_MS) {
+      if (room?.tickerId) v10TickerIndex.delete(room.tickerId);
+      v10MeshRooms.delete(pin);
+    } else if (room.peers instanceof Map) {
+      for (const [peerId, peer] of room.peers.entries()) {
+        if (!peer || now - (peer.lastSeenAt || 0) > 15 * 60 * 1000) {
+          room.peers.delete(peerId);
+        }
+      }
+    }
+  }
+  while (v10MeshRooms.size > 400) {
+    const oldestPin = v10MeshRooms.keys().next().value;
+    if (!oldestPin) break;
+    const oldRoom = v10MeshRooms.get(oldestPin);
+    if (oldRoom?.tickerId) v10TickerIndex.delete(oldRoom.tickerId);
+    v10MeshRooms.delete(oldestPin);
+  }
+}
+
+function getOrCreateV10MeshRoom(pin) {
+  let room = v10MeshRooms.get(pin);
+  if (!room) {
+    let tickerId = generateV10TickerCode(pin);
+    while (v10TickerIndex.has(tickerId)) {
+      tickerId = generateV10TickerCode(pin + Math.floor(Math.random() * 99));
+    }
+    room = {
+      pin,
+      tickerId,
+      seq: 0,
+      updatedAt: Date.now(),
+      clockRunning: false,
+      gameState: null,
+      peers: new Map(), // peerId -> { peerId, role, label, platform, lastSeenAt }
+      spotterEvents: [], // { id, ts, side, jersey, statType, yards, note }
+      mprSnaps: {}, // "side:#jersey" -> integer snap count
+      appliedDedupeIds: new Set(),
+      syncedProfile: null, // { updatedAt, top8Pins: [], levelId, awayColor, homeColor }
+    };
+    v10MeshRooms.set(pin, room);
+    v10TickerIndex.set(tickerId, pin);
+  }
+  return room;
+}
+
+function buildV10ReadOnlyTickerPayload(room) {
+  const g = room.gameState || {};
+  const plays = Array.isArray(g.plays) ? g.plays.slice(0, 60) : [];
+  return {
+    ok: true,
+    readOnly: true,
+    tickerId: room.tickerId,
+    seq: room.seq,
+    updatedAt: room.updatedAt,
+    clockRunning: Boolean(room.clockRunning),
+    connectedPeerCount: room.peers instanceof Map ? room.peers.size : 0,
+    game: {
+      title: String(g.title || 'Sideline Family Live Game').slice(0, 90),
+      levelId: String(g.levelId || 'youth_flag').slice(0, 40),
+      status: String(g.status || 'live').slice(0, 20),
+      awayName: String(g.awayName || 'Away').slice(0, 44),
+      homeName: String(g.homeName || 'Home').slice(0, 44),
+      awayScore: clampIntServer(g.awayScore, 0, 250, 0),
+      homeScore: clampIntServer(g.homeScore, 0, 250, 0),
+      awayColor: normalizeHex(g.awayColor, '#C44D21'),
+      homeColor: normalizeHex(g.homeColor, '#1B5E3A'),
+      period: clampIntServer(g.period, 1, 9, 1),
+      clockSeconds: clampIntServer(g.clockSeconds, 0, 3600, 720),
+      possession: g.possession === 'home' ? 'home' : 'away',
+      down: clampIntServer(g.down, 1, 4, 1),
+      yardsToGo: clampIntServer(g.yardsToGo, 1, 110, 10),
+      ballOn: clampIntServer(g.ballOn, 1, 109, 25),
+      fieldLength: clampIntServer(g.fieldLength, 40, 110, 100),
+      awayTimeouts: clampIntServer(g.awayTimeouts, 0, 5, 3),
+      homeTimeouts: clampIntServer(g.homeTimeouts, 0, 5, 3),
+      plays,
+    },
+    spotterSummary: summarizePressBoxEvents(
+      (room.spotterEvents || []).map((ev) => ({
+        side: ev.side,
+        athlete: ev.jersey,
+        statType: ev.statType,
+        yards: ev.yards,
+      }))
+    ),
+    mprSnaps: room.mprSnaps || {},
+  };
+}
+
 const server = http.createServer(async (req, res) => {
   const method = req.method || 'GET';
   const parsedUrl = new URL(req.url || '/', 'http://localhost');
   const pathname = decodeURIComponent(parsedUrl.pathname);
 
   if (
+    pathname.startsWith('/api/v10-mesh') ||
     pathname.startsWith('/api/bleacher-cast') ||
     pathname.startsWith('/api/watch-sync') ||
     pathname.startsWith('/api/crew-sync') ||
@@ -1758,8 +1871,245 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
-    sendJson(res, 200, { status: 'ok', version: '4.5.0', timestamp: new Date().toISOString() });
+    sendJson(res, 200, { status: 'ok', version: '10.0.0', timestamp: new Date().toISOString() });
     return;
+  }
+
+  // V10.0.0 Major Endpoint: Multi-Device Role Mesh + Read-Only Family Ticker + Watch 4 Queue Sync
+  if (pathname === '/api/v10-mesh') {
+    pruneV10MeshRooms();
+
+    if (method === 'GET') {
+      const ticker = String(parsedUrl.searchParams.get('ticker') || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '');
+      if (ticker) {
+        const mappedPin = v10TickerIndex.get(ticker);
+        const room = mappedPin ? v10MeshRooms.get(mappedPin) : null;
+        if (!room) {
+          sendJson(res, 404, { error: 'Live Family Ticker room not active or expired.' });
+          return;
+        }
+        sendJson(res, 200, buildV10ReadOnlyTickerPayload(room));
+        return;
+      }
+
+      const pin = String(parsedUrl.searchParams.get('pin') || '')
+        .replace(/[^0-9]/g, '')
+        .trim();
+      if (!/^[0-9]{6}$/.test(pin)) {
+        sendJson(res, 400, { error: 'Valid 6-digit V10 Mesh PIN or ticker code required.' });
+        return;
+      }
+      const room = v10MeshRooms.get(pin);
+      if (!room) {
+        sendJson(res, 404, { error: 'No active V10 Sideline Mesh room for this 6-digit PIN yet.' });
+        return;
+      }
+      const peerId = String(parsedUrl.searchParams.get('peerId') || '').trim().slice(0, 36);
+      const role = String(parsedUrl.searchParams.get('role') || '').trim().slice(0, 28);
+      if (peerId && role) {
+        room.peers.set(peerId, {
+          peerId,
+          role,
+          label: String(parsedUrl.searchParams.get('label') || role).trim().slice(0, 36),
+          platform: String(parsedUrl.searchParams.get('platform') || 'device').trim().slice(0, 20),
+          lastSeenAt: Date.now(),
+        });
+      }
+      sendJson(res, 200, {
+        ok: true,
+        pin,
+        tickerId: room.tickerId,
+        seq: room.seq,
+        updatedAt: room.updatedAt,
+        clockRunning: Boolean(room.clockRunning),
+        peers: [...room.peers.values()],
+        gameState: room.gameState,
+        spotterEvents: room.spotterEvents.slice(-80),
+        spotterSummary: summarizePressBoxEvents(
+          room.spotterEvents.map((ev) => ({
+            side: ev.side,
+            athlete: ev.jersey,
+            statType: ev.statType,
+            yards: ev.yards,
+          }))
+        ),
+        mprSnaps: room.mprSnaps,
+        syncedProfile: room.syncedProfile,
+      });
+      return;
+    }
+
+    if (method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 131072);
+        const pin = String(body.pin || '')
+          .replace(/[^0-9]/g, '')
+          .trim();
+        if (!/^[0-9]{6}$/.test(pin)) {
+          sendJson(res, 400, { error: 'Valid 6-digit numeric V10 Mesh PIN required.' });
+          return;
+        }
+        const room = getOrCreateV10MeshRoom(pin);
+        const now = Date.now();
+        const action = String(body.action || 'sync_primary').trim();
+        const peerId = String(body.peerId || `peer_${action}`).trim().slice(0, 36);
+        const role = String(body.role || 'primary').trim().slice(0, 28);
+        const platform = String(body.platform || 'web').trim().slice(0, 20);
+        const label = String(body.label || role).trim().slice(0, 36);
+
+        room.peers.set(peerId, { peerId, role, label, platform, lastSeenAt: now });
+
+        if (action === 'sync_primary' && body.gameState) {
+          const rawGame =
+            typeof body.gameState === 'string' ? JSON.parse(body.gameState) : body.gameState;
+          const normalized = normalizeCrossDeviceGameState(rawGame);
+          if (normalized) {
+            // Merge MPR snaps collected from MPR Sub Tracker into normalized playerSnaps
+            if (!normalized.playerSnaps || typeof normalized.playerSnaps !== 'object') {
+              normalized.playerSnaps = {};
+            }
+            for (const [tag, cnt] of Object.entries(room.mprSnaps)) {
+              const cur = Number(normalized.playerSnaps[tag] || 0);
+              if (cnt > cur) normalized.playerSnaps[tag] = cnt;
+            }
+            room.gameState = normalized;
+            room.clockRunning = Boolean(body.clockRunning);
+            room.seq += 1;
+            room.updatedAt = now;
+            // Keep classic /api/watch-sync room mirrored automatically for dual-path Watch 4 parity!
+            watchSyncRooms.set(pin, {
+              seq: room.seq,
+              source: platform,
+              clockRunning: room.clockRunning,
+              updatedAt: now,
+              gameState: normalized,
+            });
+          }
+        } else if (action === 'push_spotter_stat') {
+          const dedupeId = String(body.dedupeId || `${peerId}_${now}_${Math.random()}`).slice(0, 64);
+          if (!room.appliedDedupeIds.has(dedupeId)) {
+            room.appliedDedupeIds.add(dedupeId);
+            const side = body.side === 'away' ? 'away' : 'home';
+            const jersey = String(body.jersey || '#0').trim().slice(0, 32);
+            const statType = String(body.statType || 'tackle').trim().slice(0, 20);
+            const yards = clampIntServer(body.yards, -99, 109, 0);
+            room.spotterEvents.push({
+              id: dedupeId,
+              ts: now,
+              side,
+              jersey,
+              statType,
+              yards,
+            });
+            if (room.spotterEvents.length > 250) {
+              room.spotterEvents.splice(0, room.spotterEvents.length - 250);
+            }
+            room.seq += 1;
+            room.updatedAt = now;
+          }
+        } else if (action === 'push_mpr_snap') {
+          const tag = String(body.playerTag || '').trim().slice(0, 48);
+          const delta = clampIntServer(body.delta, -10, 20, 1);
+          if (tag) {
+            const nextVal = Math.max(0, Number(room.mprSnaps[tag] || 0) + delta);
+            room.mprSnaps[tag] = nextVal;
+            if (room.gameState) {
+              if (!room.gameState.playerSnaps || typeof room.gameState.playerSnaps !== 'object') {
+                room.gameState.playerSnaps = {};
+              }
+              room.gameState.playerSnaps[tag] = nextVal;
+            }
+            room.seq += 1;
+            room.updatedAt = now;
+          }
+        } else if (action === 'flush_watch_queue') {
+          const items = Array.isArray(body.queue) ? body.queue.slice(0, 80) : [];
+          let applied = 0;
+          for (const item of items) {
+            if (!item || typeof item !== 'object') continue;
+            const dId = String(item.id || '').trim().slice(0, 64);
+            if (dId && room.appliedDedupeIds.has(dId)) continue;
+            if (dId) room.appliedDedupeIds.add(dId);
+            if (item.kind === 'mpr' && item.playerTag) {
+              const t = String(item.playerTag).slice(0, 48);
+              room.mprSnaps[t] = Math.max(
+                0,
+                Number(room.mprSnaps[t] || 0) + clampIntServer(item.delta, -5, 10, 1)
+              );
+              applied++;
+            } else if (item.kind === 'score' && room.gameState) {
+              const pts = clampIntServer(item.points, -8, 8, 0);
+              if (item.side === 'away') {
+                room.gameState.awayScore = clampIntServer(
+                  (room.gameState.awayScore || 0) + pts,
+                  0,
+                  250,
+                  0
+                );
+              } else {
+                room.gameState.homeScore = clampIntServer(
+                  (room.gameState.homeScore || 0) + pts,
+                  0,
+                  250,
+                  0
+                );
+              }
+              applied++;
+            } else if (item.kind === 'snapshot' && item.gameState) {
+              const norm = normalizeCrossDeviceGameState(item.gameState);
+              if (norm) {
+                room.gameState = norm;
+                applied++;
+              }
+            }
+          }
+          if (room.appliedDedupeIds.size > 800) {
+            const keep = [...room.appliedDedupeIds].slice(-400);
+            room.appliedDedupeIds = new Set(keep);
+          }
+          if (applied > 0) {
+            room.seq += 1;
+            room.updatedAt = now;
+          }
+        } else if (action === 'sync_profile' && body.profile && typeof body.profile === 'object') {
+          const p = body.profile;
+          const pins = Array.isArray(p.top8Pins)
+            ? p.top8Pins.slice(0, 8).map((s) => String(s || '').trim().slice(0, 60)).filter(Boolean)
+            : [];
+          room.syncedProfile = {
+            updatedAt: now,
+            top8Pins: pins,
+            levelId: String(p.levelId || 'youth_flag').slice(0, 40),
+            awayName: String(p.awayName || '').slice(0, 44),
+            homeName: String(p.homeName || '').slice(0, 44),
+            awayColor: normalizeHex(p.awayColor, '#C44D21'),
+            homeColor: normalizeHex(p.homeColor, '#1B5E3A'),
+          };
+          room.seq += 1;
+          room.updatedAt = now;
+        }
+
+        sendJson(res, 200, {
+          ok: true,
+          pin,
+          tickerId: room.tickerId,
+          seq: room.seq,
+          updatedAt: room.updatedAt,
+          peers: [...room.peers.values()],
+          mprSnaps: room.mprSnaps,
+          spotterCount: room.spotterEvents.length,
+          syncedProfile: room.syncedProfile,
+        });
+      } catch (err) {
+        sendJson(res, 400, {
+          error: err instanceof Error ? err.message : 'Unable to process V10 Mesh update.',
+        });
+      }
+      return;
+    }
   }
 
   // Sideline Push-to-Talk "Coach Headset" Walkie-Talkie Audio Burst over Crew Co-Op

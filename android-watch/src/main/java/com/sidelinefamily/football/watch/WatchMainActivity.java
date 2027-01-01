@@ -1728,6 +1728,20 @@ public final class WatchMainActivity extends Activity {
                     }));
         } else {
             col.addView(makeWatchPill(
+                    "V10 Mesh & Dead-Zone Queue (" + store.getV10DeadZoneQueueCount() + ")",
+                    0xCC132B24,
+                    0xFF50E39A,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchV10MeshAndQueueDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
+
+            col.addView(makeWatchPill(
                     "Gameday Quick-Tile Card",
                     0xCC1B281E,
                     0xFF50E39A,
@@ -10196,6 +10210,176 @@ public final class WatchMainActivity extends Activity {
                                                 rebuild[0].run();
                                             }
                                         }));
+                    }
+                };
+
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // WAVE 5 (v10.0.0 MAJOR) — WATCH 4 V10 DUAL-PATH MESH & DEAD-ZONE QUEUE ENGINE
+    // =========================================================================
+    private void showWatchV10MeshAndQueueDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+
+        final String[] statusLine = {
+            store.isSyncEnabled()
+                    ? (store.isLastPushOnline()
+                            ? "Dual-Path Online (/v10-mesh + /watch-sync)"
+                            : "Dead-Zone Buffering Active")
+                    : "Sync Paused — Enable below to join Mesh"
+        };
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+
+                        TextView hdr =
+                                makeWatchText("V10 MESH & QUEUE", 10.6f, GOLD_BG, true);
+                        hdr.setGravity(Gravity.CENTER);
+                        col.addView(hdr);
+                        col.addView(spaceV(3));
+
+                        TextView pinTv =
+                                makeWatchText(
+                                        "PIN: " + store.formatPin(),
+                                        15.5f,
+                                        0xFF50E39A,
+                                        true);
+                        pinTv.setGravity(Gravity.CENTER);
+                        col.addView(pinTv);
+
+                        int qCount = store.getV10DeadZoneQueueCount();
+                        TextView qTv =
+                                makeWatchText(
+                                        "Dead-Zone Outbox: " + qCount + " delta(s)",
+                                        9.4f,
+                                        qCount == 0 ? 0xFF9FB0C2 : GOLD_BG,
+                                        true);
+                        qTv.setGravity(Gravity.CENTER);
+                        col.addView(qTv);
+
+                        TextView stTv =
+                                makeWatchText(statusLine[0], 8.8f, 0xFFCBD5E1, false);
+                        stTv.setGravity(Gravity.CENTER);
+                        col.addView(stTv);
+                        col.addView(spaceV(5));
+
+                        boolean syncOn = store.isSyncEnabled();
+                        col.addView(
+                                makeWatchPill(
+                                        syncOn
+                                                ? "● V10 Dual-Sync: ACTIVE"
+                                                : "Enable V10 Dual-Sync",
+                                        syncOn ? 0xFF14532D : GOLD_BG,
+                                        syncOn ? 0xFF50E39A : GOLD_FG,
+                                        9.8f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                boolean next = !store.isSyncEnabled();
+                                                store.setSyncEnabled(next);
+                                                haptics.buttonClick();
+                                                if (next) {
+                                                    statusLine[0] = "Connecting V10 Mesh...";
+                                                    store.forceFlushV10DualSyncNow(
+                                                            game,
+                                                            gameClockRunning,
+                                                            new Runnable() {
+                                                                @Override
+                                                                public void run() {
+                                                                    statusLine[0] =
+                                                                            store.isLastPushOnline()
+                                                                                    ? "Synced to V10 Mesh!"
+                                                                                    : "Offline — queued safely.";
+                                                                    rebuild[0].run();
+                                                                }
+                                                            });
+                                                } else {
+                                                    statusLine[0] = "V10 Dual-Sync paused.";
+                                                }
+                                                renderCurrentFace();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Flush & Catch Up Now",
+                                        0xCC163047,
+                                        0xFF38BDF8,
+                                        9.6f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                haptics.buttonClick();
+                                                statusLine[0] = "Flushing Dual-Path Queue...";
+                                                rebuild[0].run();
+                                                store.forceFlushV10DualSyncNow(
+                                                        game,
+                                                        gameClockRunning,
+                                                        new Runnable() {
+                                                            @Override
+                                                            public void run() {
+                                                                statusLine[0] =
+                                                                        store.isLastPushOnline()
+                                                                                ? "Queue Flushed (0 pending)!"
+                                                                                : "Still in Dead-Zone — saved.";
+                                                                renderCurrentFace();
+                                                                rebuild[0].run();
+                                                            }
+                                                        });
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        LinearLayout row = new LinearLayout(WatchMainActivity.this);
+                        row.setOrientation(LinearLayout.HORIZONTAL);
+                        row.addView(
+                                makeWatchPill(
+                                        "New PIN",
+                                        0xCC1E2835,
+                                        Color.WHITE,
+                                        9.0f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                store.generateNewPin();
+                                                haptics.buttonClick();
+                                                statusLine[0] = "Minted new 6-digit PIN.";
+                                                renderCurrentFace();
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        row.addView(spaceH(4));
+                        row.addView(
+                                makeWatchPill(
+                                        "Clear (0)",
+                                        0xCC2A1B22,
+                                        0xFFFF8A98,
+                                        9.0f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                store.clearV10DeadZoneQueue();
+                                                haptics.buttonClick();
+                                                statusLine[0] = "Cleared Dead-Zone Outbox.";
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        col.addView(row);
                     }
                 };
 

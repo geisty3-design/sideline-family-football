@@ -321,6 +321,21 @@ import {
   openWindAndHashFgAdvisorModal,
   openYouthSpecialTeamsWalkOffModal,
 } from './wave30SpecialTeamsMasterySuite.js';
+import {
+  applyV10SplitCockpitAttribute,
+  checkIncomingV10TickerUrl,
+  isV10SplitCockpitEnabled,
+  openV10MultiDeviceMeshModal,
+  openV10PortableArchiveModal,
+  openV10ProfileAndFavoritesSyncModal,
+  openV10ReadOnlyFamilyTickerModal,
+  openV10TimelineScrubberModal,
+  pushPrimaryStateToV10MeshIfActive,
+  recordV10TimelineCheckpoint,
+  startV10BackgroundMeshLoop,
+  toggleV10SplitCockpitMode,
+  getV10MeshConfig,
+} from './wave31V10MultiDeviceMeshSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -769,11 +784,12 @@ function isInFlagNoRunZone() {
   return nearMid || nearGoal;
 }
 
-// --- Snapshot Undo ---
+// --- Snapshot Undo & V10 Timeline Checkpoints ---
 function pushUndoSnapshot() {
   const clone = JSON.parse(JSON.stringify(game));
   undoStack.push(clone);
   if (undoStack.length > 35) undoStack.shift();
+  recordV10TimelineCheckpoint(game);
 }
 
 function undoLastAction() {
@@ -10258,6 +10274,99 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openOnsideHandsChecklistModal(openOverachieverModal);
     },
+    v10_mesh: () => {
+      closeToolbox();
+      openV10MultiDeviceMeshModal(game, familyRoster, openOverachieverModal, {
+        onNotify: notify,
+        isClockRunning: () => Boolean(clockInterval),
+        onPullRemoteGame: (remoteState) => {
+          if (!remoteState || typeof remoteState !== 'object') return;
+          const keepCloudId = game.cloudId;
+          game = { ...game, ...remoteState, cloudId: keepCloudId };
+          saveLocalState();
+          renderAll();
+        },
+        onMergeMprSnaps: (mprMap) => {
+          if (!mprMap || typeof mprMap !== 'object') return;
+          if (!game.playerSnaps || typeof game.playerSnaps !== 'object') game.playerSnaps = {};
+          let changed = false;
+          for (const [k, v] of Object.entries(mprMap)) {
+            const num = Number(v || 0);
+            if (num > Number(game.playerSnaps[k] || 0)) {
+              game.playerSnaps[k] = num;
+              changed = true;
+            }
+          }
+          if (changed) {
+            saveLocalState();
+            renderAll();
+          }
+        },
+      });
+    },
+    v10_ticker: () => {
+      closeToolbox();
+      const cfg = getV10MeshConfig();
+      if (cfg.tickerId) {
+        openV10ReadOnlyFamilyTickerModal(cfg.tickerId, openOverachieverModal, { onNotify: notify });
+      } else {
+        handlers.v10_mesh();
+      }
+    },
+    v10_profile_sync: () => {
+      closeToolbox();
+      openV10ProfileAndFavoritesSyncModal(game, openOverachieverModal, {
+        onNotify: notify,
+        onApplySyncedProfile: (prof) => {
+          if (prof.levelId && prof.levelId !== game.levelId) {
+            switchFootballLevel(prof.levelId);
+          }
+          if (prof.awayName) game.awayName = prof.awayName;
+          if (prof.homeName) game.homeName = prof.homeName;
+          if (prof.awayColor) game.awayColor = prof.awayColor;
+          if (prof.homeColor) game.homeColor = prof.homeColor;
+          renderTop8FavoritesBar(openOverachieverModal, { onNotify: notify });
+          saveLocalState();
+          renderAll();
+        },
+      });
+    },
+    v10_timeline: () => {
+      closeToolbox();
+      openV10TimelineScrubberModal(game, openOverachieverModal, {
+        onNotify: notify,
+        onRestoreGameSnapshot: (restoredState) => {
+          if (!restoredState) return;
+          const keepCloudId = game.cloudId;
+          game = { ...restoredState, cloudId: keepCloudId };
+          saveLocalState();
+          renderAll();
+          scheduleCloudAutoSync();
+        },
+      });
+    },
+    v10_archive: () => {
+      closeToolbox();
+      openV10PortableArchiveModal(game, savedGames, familyRoster, openOverachieverModal, {
+        onNotify: notify,
+        onApplyArchiveRestore: (bundle) => {
+          if (bundle.activeGame && typeof bundle.activeGame === 'object') {
+            const keepCloudId = game.cloudId;
+            game = { ...game, ...bundle.activeGame, cloudId: keepCloudId };
+          }
+          if (Array.isArray(bundle.savedGames)) {
+            savedGames = bundle.savedGames;
+          }
+          if (Array.isArray(bundle.familyRoster)) {
+            familyRoster = bundle.familyRoster;
+          }
+          renderTop8FavoritesBar(openOverachieverModal, { onNotify: notify });
+          saveLocalState();
+          renderAll();
+          notify('Restored V10 Portable Season Archive cleanly!');
+        },
+      });
+    },
   };
 
   function loadEspnMatchupIntoScorekeeper(match, mirrorLive) {
@@ -10423,10 +10532,72 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-st-puntledger')?.addEventListener('click', handlers.st_puntledger);
   $('btn-toolbox-st-onside')?.addEventListener('click', handlers.st_onside);
 
+  $('btn-toolbox-v10-mesh')?.addEventListener('click', handlers.v10_mesh);
+  $('btn-toolbox-v10-ticker')?.addEventListener('click', handlers.v10_ticker);
+  $('btn-toolbox-v10-profile-sync')?.addEventListener('click', handlers.v10_profile_sync);
+  $('btn-toolbox-v10-timeline')?.addEventListener('click', handlers.v10_timeline);
+  $('btn-toolbox-v10-archive')?.addEventListener('click', handlers.v10_archive);
+
+  // V10 Global Studio Search Button + Cmd+K / Ctrl+K Spotlight Shortcut
+  const launchGlobalStudioSearch = () => {
+    $('modal-toolbox')?.classList.remove('hidden');
+    setTimeout(() => {
+      const inp = $('inp-v5-toolbox-search');
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+    }, 60);
+  };
+  $('btn-global-studio-search')?.addEventListener('click', launchGlobalStudioSearch);
+  document.addEventListener('keydown', (ev) => {
+    if ((ev.metaKey || ev.ctrlKey) && String(ev.key).toLowerCase() === 'k') {
+      ev.preventDefault();
+      launchGlobalStudioSearch();
+    }
+  });
+
+  // V10 Adaptive Split-Pane Cockpit Toggle
+  const syncSplitBtnUi = () => {
+    const on = applyV10SplitCockpitAttribute();
+    const b = $('btn-v10-split-toggle');
+    if (b) {
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  };
+  syncSplitBtnUi();
+  $('btn-v10-split-toggle')?.addEventListener('click', () => {
+    toggleV10SplitCockpitMode(notify);
+    syncSplitBtnUi();
+  });
+
+  startV10BackgroundMeshLoop(
+    () => game,
+    () => Boolean(clockInterval),
+    (mprMap) => {
+      if (!mprMap || typeof mprMap !== 'object') return;
+      if (!game.playerSnaps || typeof game.playerSnaps !== 'object') game.playerSnaps = {};
+      let changed = false;
+      for (const [k, v] of Object.entries(mprMap)) {
+        const num = Number(v || 0);
+        if (num > Number(game.playerSnaps[k] || 0)) {
+          game.playerSnaps[k] = num;
+          changed = true;
+        }
+      }
+      if (changed) {
+        saveLocalState();
+        renderAll();
+      }
+    }
+  );
+
   renderTop8FavoritesBar(openOverachieverModal, { onNotify: notify });
 
   setTimeout(() => {
     checkIncomingV6ShareUrls(openOverachieverModal, notify);
+    checkIncomingV10TickerUrl(openOverachieverModal, { onNotify: notify });
   }, 420);
 }
 

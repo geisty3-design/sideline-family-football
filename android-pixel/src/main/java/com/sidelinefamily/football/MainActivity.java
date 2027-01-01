@@ -831,7 +831,23 @@ public class MainActivity extends Activity {
         titleCol.addView(sub);
         row1.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Quick action pills: Wake Lock, Whistle/Sound, OTA Auto-Update, Day/Night, Share
+        // Quick action pills: Global Studio Search, Wake Lock, Whistle/Sound, OTA, Jumbotron, Day/Night, Share
+        row1.addView(makeTopIconChip(
+                ProStudioUi.ICON_RADAR,
+                theme.primaryContainer,
+                theme.onPrimaryContainer,
+                "Global Sideline Studio Search",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        soundEngine.triggerTick();
+                        openGlobalStudioSearchNow = true;
+                        showSidelineToolboxSheet();
+                    }
+                }));
+
+        row1.addView(spaceH(5));
+
         row1.addView(makeTopIconChip(
                 ProStudioUi.ICON_BRIGHTNESS,
                 keepScreenAwake ? theme.secondaryContainer : theme.glassTileBg,
@@ -1668,6 +1684,7 @@ public class MainActivity extends Activity {
 
     private String activeStudioHubFilter = "all";
     private final Map<String, Boolean> studioHubExpanded = new HashMap<>();
+    private boolean openGlobalStudioSearchNow = false;
 
     private void showSidelineToolboxSheet() {
         LinearLayout body = new LinearLayout(this);
@@ -1720,26 +1737,37 @@ public class MainActivity extends Activity {
 
         // Live Instant Search Box
         final EditText etSearch = new EditText(this);
-        etSearch.setHint("Search any tool (Down-Box, AED, Playbook, O-Line, Carpool, BAYFL, Watch 4)...");
+        etSearch.setHint("Search any tool (Mesh, Timeline, Down-Box, AED, Playbook, O-Line, BAYFL, Watch 4)...");
         etSearch.setHintTextColor(0x88CBD5E1);
         etSearch.setTextColor(Color.WHITE);
         etSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
         etSearch.setSingleLine(true);
         etSearch.setInputType(InputType.TYPE_CLASS_TEXT);
         etSearch.setPadding(dp(13), dp(10), dp(13), dp(10));
-        etSearch.setBackground(UiTheme.roundedShape(this, 0xFF0B131E, 14f, 0x33FFFFFF, 1f));
+        etSearch.setBackground(UiTheme.roundedShape(this, 0xFF0B131E, 16f, 0x33FFFFFF, 1f));
         body.addView(etSearch);
         body.addView(spaceV(8));
+        if (openGlobalStudioSearchNow) {
+            openGlobalStudioSearchNow = false;
+            etSearch.postDelayed(
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            etSearch.requestFocus();
+                        }
+                    },
+                    80L);
+        }
 
         // 7 Clean Department Hubs
         final String[][] hubDefs = {
             {"all", "All 7 Hubs", ""},
-            {"officiating", "1. Game & Referee", "Down-box, chains, penalty spotter, clocks & rulings"},
+            {"officiating", "1. Game & Referee", "Down-box, timeline scrubber, chains, penalty spotter & clocks"},
             {"safety", "2. Safety & Medical", "AED/911 gate card, 30m lightning timer, medical holds & weather"},
             {"coaching", "3. Coach & Playbook", "Routes, wristbands, defensive fronts, sub buzzer, MPR & 4th-down AI"},
             {"positions", "4. Positions & Film", "O-Line, Kickers, DBs, D-Line, spray charts, Film Room & CSV/SMS"},
-            {"teamops", "5. Team & Parents", "My Athletes, practice roll call, Friday bulletin, carpool, budget & gear"},
-            {"broadcast", "6. Media & Watch 4", "PA speaker, Watch 4 sync, QR cast, video scorebug, foil cards & OLED saver"},
+            {"teamops", "5. Team & Parents", "Profile sync, portable archive, My Athletes, roll call, bulletin & gear"},
+            {"broadcast", "6. Media & Watch 4", "V10 Sideline Mesh, Family Ticker, PA speaker, Watch 4 sync & QR cast"},
             {"leagues", "7. Leagues & Pro Live", "BAYFL bylaws, standings, brackets, 800+ NFL/NCAA rosters & live scores"}
         };
 
@@ -1791,6 +1819,29 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 Wave21Watch4SuperpowersSuite.showGiantDownBoxModeSheet(MainActivity.this, theme, game, persistAndRenderState);
+            }
+        }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_CLOCK, "Play Timeline Scrubber", "Full-game Undo / Redo",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave31V10MultiDeviceMeshSuite.showV10TimelineScrubberSheet(
+                        MainActivity.this,
+                        theme,
+                        game,
+                        new Wave31V10MultiDeviceMeshSuite.TimelineRestoreCallback() {
+                            @Override
+                            public void onRestoreTimelineState(GameState restoredState) {
+                                stopClocks();
+                                long keepId = game.sqliteId;
+                                game = restoredState;
+                                game.sqliteId = keepId;
+                                lastRenderedAwayScore = game.awayScore;
+                                lastRenderedHomeScore = game.homeScore;
+                                dbHelper.saveActiveDraft(game);
+                                renderAllChromeAndContent();
+                            }
+                        });
             }
         }));
         tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_FOOTBALL, "Swipe Field Spotter", "Drag turf & hash spot",
@@ -2625,8 +2676,49 @@ public class MainActivity extends Activity {
         }));
 
         // --- HUB 5: TEAM OPERATIONS, PARENTS & EQUIPMENT ---
-        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_PLAYERS, "My Athletes Switcher", "Multi-kid 1-tap swap",
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_SYNC, "Profile & Top-8 Sync", "Cross-device PIN bridge",
                 theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave31V10MultiDeviceMeshSuite.showV10ProfileAndFavoritesSyncSheet(
+                        MainActivity.this,
+                        theme,
+                        game,
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                dbHelper.saveActiveDraft(game);
+                                renderAllChromeAndContent();
+                            }
+                        });
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_VAULT, "Portable Season Archive", "V10 .JSON & .CSV backup",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave31V10MultiDeviceMeshSuite.showV10PortableArchiveSheet(
+                        MainActivity.this,
+                        theme,
+                        game,
+                        dbHelper,
+                        new Wave31V10MultiDeviceMeshSuite.TimelineRestoreCallback() {
+                            @Override
+                            public void onRestoreTimelineState(GameState restoredState) {
+                                stopClocks();
+                                long keepId = game.sqliteId;
+                                game = restoredState;
+                                game.sqliteId = keepId;
+                                lastRenderedAwayScore = game.awayScore;
+                                lastRenderedHomeScore = game.homeScore;
+                                dbHelper.saveActiveDraft(game);
+                                renderAllChromeAndContent();
+                            }
+                        });
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_PLAYERS, "My Athletes Switcher", "Multi-kid 1-tap swap",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 Wave18V8MajorSuite.showMultiKidFamilySwitcherSheet(MainActivity.this, theme, game,
@@ -2767,6 +2859,49 @@ public class MainActivity extends Activity {
         }));
 
         // --- HUB 6: BROADCAST MEDIA, CARDS & WATCH 4 ---
+        tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_LIVE_SIGNAL, "Multi-Device Sideline Mesh", "Score + Spotter + MPR + Ticker",
+                theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave31V10MultiDeviceMeshSuite.showV10MultiDeviceMeshSheet(
+                        MainActivity.this,
+                        theme,
+                        game,
+                        dbHelper,
+                        gameClockRunning,
+                        new Wave31V10MultiDeviceMeshSuite.MeshCallbacks() {
+                            @Override
+                            public void onPullRemoteGameState(GameState remoteState) {
+                                if (remoteState == null) return;
+                                long keepId = game.sqliteId;
+                                game = remoteState;
+                                game.sqliteId = keepId;
+                                dbHelper.saveActiveDraft(game);
+                                renderAllChromeAndContent();
+                            }
+
+                            @Override
+                            public void onMergeMprSnaps(org.json.JSONObject mprSnaps) {
+                                if (mprSnaps == null) return;
+                                boolean changed = false;
+                                java.util.Iterator<String> keys = mprSnaps.keys();
+                                while (keys.hasNext()) {
+                                    String k = keys.next();
+                                    int val = mprSnaps.optInt(k, 0);
+                                    int cur = game.playerSnaps.containsKey(k) ? game.playerSnaps.get(k) : 0;
+                                    if (val > cur) {
+                                        game.playerSnaps.put(k, val);
+                                        changed = true;
+                                    }
+                                }
+                                if (changed) {
+                                    dbHelper.saveActiveDraft(game);
+                                    renderAllChromeAndContent();
+                                }
+                            }
+                        });
+            }
+        }));
         tiles.add(new StudioTileSpec("broadcast", ProStudioUi.ICON_WATCH, "PA & Watch 4 Sync",
                 paActive ? "Speaker & wrist live" : "Voice PA & Watch PIN",
                 paActive ? theme.secondary : theme.primaryContainer,
@@ -6908,6 +7043,9 @@ public class MainActivity extends Activity {
         if (undoStack.size() > 35) {
             undoStack.remove(undoStack.size() - 1);
         }
+        Wave31V10MultiDeviceMeshSuite.recordTimelineCheckpoint(this, game, null);
+        Wave31V10MultiDeviceMeshSuite.pushPrimaryStateAsyncIfActive(
+                this, game, gameClockRunning, null);
     }
 
     private void undoLastPlay() {
