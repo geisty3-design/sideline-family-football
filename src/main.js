@@ -313,6 +313,14 @@ import {
   openRunFitGapDiagrammerModal,
   openThirdDownStopGradeModal,
 } from './wave29DcWarRoomSuite.js';
+import {
+  openNetPuntFieldPosLedgerModal,
+  openOnsideHandsChecklistModal,
+  openReturnSchemeCanvasModal,
+  openSnapHoldKickStopwatchModal,
+  openWindAndHashFgAdvisorModal,
+  openYouthSpecialTeamsWalkOffModal,
+} from './wave30SpecialTeamsMasterySuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -10210,6 +10218,46 @@ function initWave14V6MajorSuite() {
       closeToolbox();
       openThirdDownStopGradeModal(game, openOverachieverModal);
     },
+    st_stopwatch: () => {
+      closeToolbox();
+      openSnapHoldKickStopwatchModal(openOverachieverModal, { onNotify: notify });
+    },
+    st_fgwind: () => {
+      closeToolbox();
+      openWindAndHashFgAdvisorModal(game, openOverachieverModal);
+    },
+    st_returns: () => {
+      closeToolbox();
+      openReturnSchemeCanvasModal(openOverachieverModal);
+    },
+    st_walkoff: () => {
+      closeToolbox();
+      openYouthSpecialTeamsWalkOffModal(game, openOverachieverModal, {
+        onApplyWalkOff: (nextSide, newBallOn, playLabel) => {
+          pushUndoSnapshot();
+          const lvl = getLevelById(game.levelId);
+          game.possession = nextSide;
+          scoringTargetSide = nextSide;
+          game.ballOn = Math.min(game.fieldLength - 1, Math.max(1, newBallOn));
+          game.down = 1;
+          game.yardsToGo = computeDefaultYardsToGo(lvl, game.ballOn, nextSide);
+          resetPlayClockToDefault(lvl);
+          recordPlay({ side: nextSide, points: 0, label: playLabel, isTD: false });
+          closeOverachieverModal();
+          saveLocalState();
+          renderAll();
+          scheduleCloudAutoSync();
+        },
+      });
+    },
+    st_puntledger: () => {
+      closeToolbox();
+      openNetPuntFieldPosLedgerModal(game, openOverachieverModal, { onNotify: notify });
+    },
+    st_onside: () => {
+      closeToolbox();
+      openOnsideHandsChecklistModal(openOverachieverModal);
+    },
   };
 
   function loadEspnMatchupIntoScorekeeper(match, mirrorLive) {
@@ -10367,6 +10415,13 @@ function initWave14V6MajorSuite() {
   $('btn-toolbox-dc-disguise')?.addEventListener('click', handlers.dc_disguise);
   $('btn-toolbox-dc-leaks')?.addEventListener('click', handlers.dc_leaks);
   $('btn-toolbox-dc-3rddown')?.addEventListener('click', handlers.dc_3rddown);
+
+  $('btn-toolbox-st-stopwatch')?.addEventListener('click', handlers.st_stopwatch);
+  $('btn-toolbox-st-fgwind')?.addEventListener('click', handlers.st_fgwind);
+  $('btn-toolbox-st-returns')?.addEventListener('click', handlers.st_returns);
+  $('btn-toolbox-st-walkoff')?.addEventListener('click', handlers.st_walkoff);
+  $('btn-toolbox-st-puntledger')?.addEventListener('click', handlers.st_puntledger);
+  $('btn-toolbox-st-onside')?.addEventListener('click', handlers.st_onside);
 
   renderTop8FavoritesBar(openOverachieverModal, { onNotify: notify });
 

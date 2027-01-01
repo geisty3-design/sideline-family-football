@@ -1603,6 +1603,20 @@ public final class WatchMainActivity extends Activity {
             col.addView(spaceV(5));
 
             col.addView(makeWatchPill(
+                    "ST Snap-Hold-Kick & Walk-Off",
+                    0xCC1F1A0D,
+                    GOLD_BG,
+                    10.5f,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            haptics.buttonClick();
+                            showWatchSpecialTeamsStopwatchDialog();
+                        }
+                    }));
+            col.addView(spaceV(5));
+
+            col.addView(makeWatchPill(
                     "Wrist Sub Rotation Auto-Buzzer",
                     0xCC152B23,
                     0xFF50E39A,
@@ -9883,6 +9897,297 @@ public final class WatchMainActivity extends Activity {
                                         0xCC1E2730,
                                         Color.WHITE,
                                         9.2f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                sp.edit().clear().apply();
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }));
+                    }
+                };
+
+        rebuild[0].run();
+        dlg.setContentView(sv);
+        dlg.show();
+    }
+
+    // =========================================================================
+    // WAVE 3 (v9.3.0) — WRIST SPECIAL TEAMS SNAP-HOLD-KICK 1.30s & PUNT WALK-OFF
+    // =========================================================================
+    private void showWatchSpecialTeamsStopwatchDialog() {
+        final Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final LinearLayout col = makeCircularScrollColumn();
+        final ScrollView sv = wrapInCircularScroll(col);
+        final SharedPreferences sp =
+                getSharedPreferences("sideline_watch_v93_special_teams", MODE_PRIVATE);
+
+        final Handler stHandler = new Handler(Looper.getMainLooper());
+        // mode: 0 = FG/PAT (1.30s), 1 = Punt (2.00s)
+        final int[] mode = {0};
+        // phase: 0 = idle, 1 = snapped (waiting hold/catch), 2 = held (waiting kick), 3 = done
+        final int[] phase = {0};
+        final long[] tSnap = {0L};
+        final long[] tHold = {0L};
+        final long[] tKick = {0L};
+
+        final TextView tvClock = makeWatchText("0.00s", 19.5f, GOLD_BG, true);
+        tvClock.setGravity(Gravity.CENTER);
+        final TextView tvSplits =
+                makeWatchText("Snap: — • Hold/Kick: —", 9.0f, 0xFFB8C6D6, false);
+        tvSplits.setGravity(Gravity.CENTER);
+
+        final Runnable tickRunnable =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (phase[0] == 1 || phase[0] == 2) {
+                            long elapsedMs = android.os.SystemClock.elapsedRealtime() - tSnap[0];
+                            float sec = elapsedMs / 1000f;
+                            float goal = mode[0] == 0 ? 1.30f : 2.00f;
+                            tvClock.setText(String.format(Locale.US, "%.2fs", sec));
+                            tvClock.setTextColor(sec <= goal ? 0xFF50E39A : 0xFFFF5C6C);
+                            stHandler.postDelayed(this, 25);
+                        }
+                    }
+                };
+
+        dlg.setOnDismissListener(
+                new android.content.DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(android.content.DialogInterface d) {
+                        stHandler.removeCallbacksAndMessages(null);
+                    }
+                });
+
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] =
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        col.removeAllViews();
+
+                        TextView title =
+                                makeWatchText("ST SNAP•HOLD•KICK", 10.6f, GOLD_BG, true);
+                        title.setGravity(Gravity.CENTER);
+                        col.addView(title);
+                        col.addView(spaceV(3));
+
+                        LinearLayout modeRow = new LinearLayout(WatchMainActivity.this);
+                        modeRow.setOrientation(LinearLayout.HORIZONTAL);
+                        modeRow.addView(
+                                makeWatchPill(
+                                        "FG 1.30s",
+                                        mode[0] == 0 ? GOLD_BG : 0xCC1B2430,
+                                        mode[0] == 0 ? GOLD_FG : Color.WHITE,
+                                        9.2f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                stHandler.removeCallbacksAndMessages(null);
+                                                mode[0] = 0;
+                                                phase[0] = 0;
+                                                tvClock.setText("0.00s");
+                                                tvClock.setTextColor(GOLD_BG);
+                                                tvSplits.setText("Snap: — • Hold/Kick: —");
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        modeRow.addView(spaceH(4));
+                        modeRow.addView(
+                                makeWatchPill(
+                                        "Punt 2.00s",
+                                        mode[0] == 1 ? GOLD_BG : 0xCC1B2430,
+                                        mode[0] == 1 ? GOLD_FG : Color.WHITE,
+                                        9.2f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                stHandler.removeCallbacksAndMessages(null);
+                                                mode[0] = 1;
+                                                phase[0] = 0;
+                                                tvClock.setText("0.00s");
+                                                tvClock.setTextColor(GOLD_BG);
+                                                tvSplits.setText("Snap: — • Catch/Kick: —");
+                                                haptics.buttonClick();
+                                                rebuild[0].run();
+                                            }
+                                        }),
+                                new LinearLayout.LayoutParams(
+                                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        col.addView(modeRow);
+                        col.addView(spaceV(4));
+
+                        if (tvClock.getParent() != null) {
+                            ((ViewGroup) tvClock.getParent()).removeView(tvClock);
+                        }
+                        if (tvSplits.getParent() != null) {
+                            ((ViewGroup) tvSplits.getParent()).removeView(tvSplits);
+                        }
+                        col.addView(tvClock);
+                        col.addView(tvSplits);
+                        col.addView(spaceV(4));
+
+                        String actionLabel;
+                        int actionBg;
+                        int actionFg;
+                        if (phase[0] == 0 || phase[0] == 3) {
+                            actionLabel = phase[0] == 3 ? "NEW REP: 1. SNAP!" : "1. SNAP! (START)";
+                            actionBg = 0xFF14532D;
+                            actionFg = 0xFF50E39A;
+                        } else if (phase[0] == 1) {
+                            actionLabel = mode[0] == 0 ? "2. HOLD DOWN!" : "2. CATCH!";
+                            actionBg = GOLD_BG;
+                            actionFg = GOLD_FG;
+                        } else {
+                            actionLabel = "3. KICK IMPACT!";
+                            actionBg = 0xFF7F1D1D;
+                            actionFg = Color.WHITE;
+                        }
+
+                        col.addView(
+                                makeWatchPill(
+                                        actionLabel,
+                                        actionBg,
+                                        actionFg,
+                                        10.4f,
+                                        new View.OnClickListener() {
+                                            @Override
+                                            public void onClick(View v) {
+                                                long now = android.os.SystemClock.elapsedRealtime();
+                                                if (phase[0] == 0 || phase[0] == 3) {
+                                                    tSnap[0] = now;
+                                                    tHold[0] = 0L;
+                                                    tKick[0] = 0L;
+                                                    phase[0] = 1;
+                                                    haptics.buttonClick();
+                                                    stHandler.removeCallbacksAndMessages(null);
+                                                    stHandler.post(tickRunnable);
+                                                    rebuild[0].run();
+                                                } else if (phase[0] == 1) {
+                                                    tHold[0] = now;
+                                                    phase[0] = 2;
+                                                    float s1 = (tHold[0] - tSnap[0]) / 1000f;
+                                                    tvSplits.setText(
+                                                            String.format(
+                                                                    Locale.US,
+                                                                    "Snap: %.2fs • Kick: ...",
+                                                                    s1));
+                                                    haptics.crownTick();
+                                                    rebuild[0].run();
+                                                } else if (phase[0] == 2) {
+                                                    tKick[0] = now;
+                                                    phase[0] = 3;
+                                                    stHandler.removeCallbacksAndMessages(null);
+                                                    float s1 = (tHold[0] - tSnap[0]) / 1000f;
+                                                    float s2 = (tKick[0] - tHold[0]) / 1000f;
+                                                    float tot = (tKick[0] - tSnap[0]) / 1000f;
+                                                    float goal = mode[0] == 0 ? 1.30f : 2.00f;
+                                                    boolean ok = tot <= goal;
+                                                    tvClock.setText(
+                                                            String.format(
+                                                                    Locale.US,
+                                                                    "%.2fs %s",
+                                                                    tot,
+                                                                    ok ? "✓" : "▲"));
+                                                    tvClock.setTextColor(
+                                                            ok ? 0xFF50E39A : 0xFFFF5C6C);
+                                                    tvSplits.setText(
+                                                            String.format(
+                                                                    Locale.US,
+                                                                    "Snap %.2fs + Op %.2fs",
+                                                                    s1,
+                                                                    s2));
+                                                    int reps = sp.getInt("st_reps", 0) + 1;
+                                                    int hits =
+                                                            sp.getInt("st_hits", 0) + (ok ? 1 : 0);
+                                                    sp.edit()
+                                                            .putInt("st_reps", reps)
+                                                            .putInt("st_hits", hits)
+                                                            .apply();
+                                                    if (ok) {
+                                                        haptics.buttonClick();
+                                                    } else {
+                                                        haptics.expiredHorn();
+                                                    }
+                                                    rebuild[0].run();
+                                                }
+                                            }
+                                        }));
+                        col.addView(spaceV(4));
+
+                        int reps = sp.getInt("st_reps", 0);
+                        int hits = sp.getInt("st_hits", 0);
+                        TextView tvRepSummary =
+                                makeWatchText(
+                                        "On-Target Reps: " + hits + "/" + reps,
+                                        9.3f,
+                                        reps > 0 ? 0xFF50E39A : 0xFF9FB0C2,
+                                        true);
+                        tvRepSummary.setGravity(Gravity.CENTER);
+                        col.addView(tvRepSummary);
+                        col.addView(spaceV(5));
+
+                        // Declared Youth Punt Walk-Off (+20 / +25 / +30 yds)
+                        TextView tvWalkHdr =
+                                makeWatchText(
+                                        "YOUTH PUNT WALK-OFF ⇄",
+                                        9.5f,
+                                        GOLD_BG,
+                                        true);
+                        tvWalkHdr.setGravity(Gravity.CENTER);
+                        col.addView(tvWalkHdr);
+                        col.addView(spaceV(3));
+
+                        final int fl = Math.max(40, game.fieldLength);
+                        final String nextSide =
+                                "away".equals(game.possession) ? "home" : "away";
+                        final int dir = "away".equals(game.possession) ? 1 : -1;
+                        final int minPin = fl <= 60 ? 5 : 10;
+
+                        LinearLayout wkRow = new LinearLayout(WatchMainActivity.this);
+                        wkRow.setOrientation(LinearLayout.HORIZONTAL);
+                        int[] walkYds = {20, 25, 30};
+                        for (int idx = 0; idx < walkYds.length; idx++) {
+                            final int wy = walkYds[idx];
+                            int raw = game.ballOn + dir * wy;
+                            final int clamped =
+                                    dir > 0
+                                            ? Math.min(fl - minPin, Math.max(1, raw))
+                                            : Math.max(minPin, Math.min(fl - 1, raw));
+                            wkRow.addView(
+                                    makeWatchPill(
+                                            "+" + wy + "y",
+                                            0xCC162536,
+                                            0xFF38BDF8,
+                                            9.4f,
+                                            new View.OnClickListener() {
+                                                @Override
+                                                public void onClick(View v) {
+                                                    dlg.dismiss();
+                                                    applyWatchTurnoverSpot(
+                                                            nextSide,
+                                                            clamped,
+                                                            "Declared Punt +" + wy + "y");
+                                                }
+                                            }),
+                                    new LinearLayout.LayoutParams(
+                                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                            if (idx < walkYds.length - 1) wkRow.addView(spaceH(3));
+                        }
+                        col.addView(wkRow);
+                        col.addView(spaceV(5));
+
+                        col.addView(
+                                makeWatchPill(
+                                        "Reset ST Reps (0)",
+                                        0xCC1E2730,
+                                        Color.WHITE,
+                                        9.0f,
                                         new View.OnClickListener() {
                                             @Override
                                             public void onClick(View v) {

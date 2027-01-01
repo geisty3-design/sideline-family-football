@@ -1769,6 +1769,39 @@ public class MainActivity extends Activity {
                 openWave28DriveStartTurnoverSheet();
             }
         }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_FOOTBALL, "Youth Punt Walk-Off", "+15/+20/+25/+30y declared",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave30SpecialTeamsMasterySuite.showYouthSpecialTeamsWalkOffSheet(
+                        MainActivity.this,
+                        theme,
+                        game,
+                        new Wave30SpecialTeamsMasterySuite.WalkOffApplyCallback() {
+                            @Override
+                            public void onApplyWalkOff(
+                                    String nextPossessionSide, int newBallOn, String playLabel) {
+                                pushUndo();
+                                FootballRulesEngine.LevelSpec lvl =
+                                        FootballRulesEngine.getLevelById(game.levelId);
+                                game.possession = nextPossessionSide;
+                                scoringTargetSide = nextPossessionSide;
+                                game.prevBallOn = -1;
+                                game.ballOn =
+                                        Math.min(game.fieldLength - 1, Math.max(1, newBallOn));
+                                game.down = 1;
+                                game.yardsToGo =
+                                        GameState.computeDefaultYardsToGo(
+                                                lvl, game.ballOn, nextPossessionSide);
+                                resetPlayClockToLevelDefault(lvl);
+                                recordScoringOrHighlightPlay(
+                                        nextPossessionSide, 0, playLabel, false);
+                                dbHelper.saveActiveDraft(game);
+                                renderAllChromeAndContent();
+                            }
+                        });
+            }
+        }));
         tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_CLOCK, "Qtr & Halftime Check", "2H defer, TOs & MPR",
                 theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2332,6 +2365,20 @@ public class MainActivity extends Activity {
                 Wave29DcWarRoomSuite.showCoverageDisguiseAnimatorSheet(MainActivity.this, theme);
             }
         }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FORMATION, "Return Wall Schemes", "Wedge, L/R wall & Hands",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave30SpecialTeamsMasterySuite.showReturnSchemeCanvasSheet(MainActivity.this, theme);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_CARD, "Onside & Hands Check", "4×4, 10-yd & hands box",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave30SpecialTeamsMasterySuite.showOnsideHandsChecklistSheet(MainActivity.this, theme);
+            }
+        }));
         tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_TROPHY, "★ Pin Top-8 Tools", "Customize quick-launch",
                 GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2364,6 +2411,30 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 Wave29DcWarRoomSuite.showThirdDownStopGradeSheet(MainActivity.this, theme);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_STOPWATCH, "Snap-Hold-Kick 1.30s", "0.01s FG & 2.00s Punt",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave30SpecialTeamsMasterySuite.showSnapHoldKickStopwatchSheet(
+                        MainActivity.this, theme, soundEngine);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_FOOTBALL, "Wind & Hash FG Aim", "Upright reticle & range",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave30SpecialTeamsMasterySuite.showWindAndHashFgAdvisorSheet(
+                        MainActivity.this, theme, game);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_CARD, "Net Punt & Field Pos", "Gross/Net, In-20 & CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave30SpecialTeamsMasterySuite.showNetPuntFieldPosLedgerSheet(
+                        MainActivity.this, theme, game);
             }
         }));
         tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_FOOTBALL, "Kicker FG Hash Map", "L/M/R uprights + green line",
