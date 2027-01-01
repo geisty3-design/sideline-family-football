@@ -1448,6 +1448,184 @@ public final class ProStudioUi {
             }
         };
     }
+
+    /**
+     * Enables real-time Android 18 Beta GPU Gaussian background & behind-window frosted glass blur
+     * on Google Pixel 10 Pro XL (SDK 31–36), with graceful dim-scrim fallback when window blur is disabled.
+     */
+    public static void applyAndroid18WindowBlur(android.view.Window w, boolean isNight) {
+        if (w == null) return;
+        try {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            w.setDimAmount(isNight ? 0.50f : 0.30f);
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+                android.view.WindowManager.LayoutParams lp = w.getAttributes();
+                lp.setBlurBehindRadius(36);
+                w.setAttributes(lp);
+                w.setBackgroundBlurRadius(56);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Builds an authentic Android 18 Beta • Google Pixel 10 Pro XL floating concentric bottom sheet
+     * (36dp Super Actua bezel-matched squircle corners, 8dp floating edge inset, GPU frosted window blur,
+     * 46×5dp luminous drag handle, Material 3 Expressive tonal kicker pill & 120Hz spring Done button).
+     */
+    public static android.app.Dialog createPixel10Android18Sheet(
+            final android.app.Activity activity,
+            UiTheme activeTheme,
+            String kicker,
+            String title,
+            LinearLayout bodyHost) {
+        final UiTheme th = activeTheme != null ? activeTheme : new UiTheme(true);
+        final android.app.Dialog dlg = new android.app.Dialog(activity);
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+        LinearLayout wrapper = new LinearLayout(activity);
+        wrapper.setOrientation(LinearLayout.VERTICAL);
+        wrapper.setPadding(
+                UiTheme.dp(activity, 18),
+                UiTheme.dp(activity, 10),
+                UiTheme.dp(activity, 18),
+                UiTheme.dp(activity, 20));
+        wrapper.setBackground(
+                UiTheme.roundedShape(
+                        activity, th.glassSheetBg, 36f, th.glassRimStroke, 1.25f));
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            wrapper.setElevation(UiTheme.dp(activity, 18));
+        }
+
+        // Android 18 Beta Expressive Drag Handle Pill (46dp x 5dp)
+        View handle = new View(activity);
+        handle.setBackground(
+                UiTheme.roundedShape(activity, th.textSecondary, 999f, Color.TRANSPARENT, 0f));
+        handle.setAlpha(0.48f);
+        LinearLayout.LayoutParams hlp =
+                new LinearLayout.LayoutParams(
+                        UiTheme.dp(activity, 46), UiTheme.dp(activity, 5));
+        hlp.gravity = Gravity.CENTER_HORIZONTAL;
+        hlp.bottomMargin = UiTheme.dp(activity, 12);
+        wrapper.addView(handle, hlp);
+
+        // Material 3 Expressive Sheet Header (Tonal Kicker Capsule + Title + Spring Done Pill)
+        if ((kicker != null && !kicker.isEmpty()) || (title != null && !title.isEmpty())) {
+            LinearLayout hdr = new LinearLayout(activity);
+            hdr.setOrientation(LinearLayout.HORIZONTAL);
+            hdr.setGravity(Gravity.CENTER_VERTICAL);
+
+            LinearLayout titleCol = new LinearLayout(activity);
+            titleCol.setOrientation(LinearLayout.VERTICAL);
+
+            if (kicker != null && !kicker.isEmpty()) {
+                TextView tvKicker = new TextView(activity);
+                tvKicker.setText(kicker);
+                tvKicker.setTextColor(th.onPrimaryContainer);
+                tvKicker.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 9.8f);
+                applyMicroLabel(tvKicker);
+                tvKicker.setPadding(
+                        UiTheme.dp(activity, 9),
+                        UiTheme.dp(activity, 3),
+                        UiTheme.dp(activity, 9),
+                        UiTheme.dp(activity, 3));
+                tvKicker.setBackground(
+                        UiTheme.roundedShape(
+                                activity, th.primaryContainer, 999f, th.glassRimStroke, 1f));
+                LinearLayout.LayoutParams klp =
+                        new LinearLayout.LayoutParams(
+                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+                klp.bottomMargin = UiTheme.dp(activity, 5);
+                titleCol.addView(tvKicker, klp);
+            }
+
+            if (title != null && !title.isEmpty()) {
+                TextView tvTitle = new TextView(activity);
+                tvTitle.setText(title);
+                tvTitle.setTextColor(th.textPrimary);
+                tvTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17.5f);
+                tvTitle.setTypeface(SANS_BOLD);
+                tvTitle.setLetterSpacing(-0.015f);
+                titleCol.addView(tvTitle);
+            }
+
+            hdr.addView(
+                    titleCol,
+                    new LinearLayout.LayoutParams(
+                            0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView btnDone = new TextView(activity);
+            btnDone.setText("Done");
+            btnDone.setTextColor(th.textPrimary);
+            btnDone.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            btnDone.setTypeface(SANS_BOLD);
+            btnDone.setGravity(Gravity.CENTER);
+            btnDone.setMinimumHeight(UiTheme.dp(activity, 38));
+            btnDone.setPadding(
+                    UiTheme.dp(activity, 15),
+                    UiTheme.dp(activity, 8),
+                    UiTheme.dp(activity, 15),
+                    UiTheme.dp(activity, 8));
+            btnDone.setBackground(
+                    UiTheme.roundedShape(
+                            activity, th.glassTileBg, 999f, th.glassRimStroke, 1f));
+            btnDone.setOnClickListener(
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            dlg.dismiss();
+                        }
+                    });
+            UiTheme.attachSpringPress(btnDone);
+            LinearLayout.LayoutParams dlp =
+                    new LinearLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            dlp.leftMargin = UiTheme.dp(activity, 10);
+            hdr.addView(btnDone, dlp);
+
+            wrapper.addView(hdr);
+
+            View spacer = new View(activity);
+            spacer.setLayoutParams(new LinearLayout.LayoutParams(1, UiTheme.dp(activity, 12)));
+            wrapper.addView(spacer);
+        }
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(
+                bodyHost,
+                new FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        wrapper.addView(
+                scroll,
+                new LinearLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        FrameLayout marginHost = new FrameLayout(activity);
+        marginHost.setPadding(
+                UiTheme.dp(activity, 8),
+                UiTheme.dp(activity, 28),
+                UiTheme.dp(activity, 8),
+                UiTheme.dp(activity, 10));
+        marginHost.addView(wrapper);
+
+        dlg.setContentView(marginHost);
+        android.view.Window w = dlg.getWindow();
+        if (w != null) {
+            applyAndroid18WindowBlur(w, th.isNight);
+            w.setLayout(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.BOTTOM);
+        }
+        return dlg;
+    }
 }
 
 

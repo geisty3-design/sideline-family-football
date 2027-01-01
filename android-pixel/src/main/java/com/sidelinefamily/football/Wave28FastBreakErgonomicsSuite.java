@@ -125,10 +125,12 @@ public final class Wave28FastBreakErgonomicsSuite {
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         tv.setGravity(Gravity.CENTER);
-        tv.setPadding(dp(ctx, 11), dp(ctx, 7), dp(ctx, 11), dp(ctx, 7));
-        tv.setBackground(roundedBg(bg, 0x33FFFFFF, dp(ctx, 1), dp(ctx, 16)));
+        tv.setMinimumHeight(dp(ctx, 38));
+        tv.setPadding(dp(ctx, 13), dp(ctx, 8), dp(ctx, 13), dp(ctx, 8));
+        tv.setBackground(roundedBg(bg, 0x30FFFFFF, dp(ctx, 1), dp(ctx, 999)));
         if (listener != null) {
             tv.setOnClickListener(listener);
+            UiTheme.attachSpringPress(tv);
         }
         return tv;
     }
@@ -148,8 +150,8 @@ public final class Wave28FastBreakErgonomicsSuite {
     private static LinearLayout makeCard(Context ctx, int bg, int stroke) {
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(ctx, 13), dp(ctx, 11), dp(ctx, 13), dp(ctx, 11));
-        card.setBackground(roundedBg(bg, stroke, dp(ctx, 1), dp(ctx, 16)));
+        card.setPadding(dp(ctx, 15), dp(ctx, 13), dp(ctx, 15), dp(ctx, 13));
+        card.setBackground(roundedBg(bg, stroke, dp(ctx, 1), dp(ctx, 22)));
         return card;
     }
 
@@ -167,63 +169,12 @@ public final class Wave28FastBreakErgonomicsSuite {
 
     private static Dialog createSheetDialog(
             final Activity activity, String kicker, String title, LinearLayout bodyHost) {
-        final Dialog dlg = new Dialog(activity);
-        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
-
-        LinearLayout outer = new LinearLayout(activity);
-        outer.setOrientation(LinearLayout.VERTICAL);
-        outer.setBackground(
-                roundedBg(DEEP_SURFACE, 0x38FCC934, dp(activity, 1), dp(activity, 22)));
-        outer.setPadding(dp(activity, 16), dp(activity, 14), dp(activity, 16), dp(activity, 16));
-
-        LinearLayout hdr = new LinearLayout(activity);
-        hdr.setOrientation(LinearLayout.HORIZONTAL);
-        hdr.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout titleCol = new LinearLayout(activity);
-        titleCol.setOrientation(LinearLayout.VERTICAL);
-        TextView tvKicker = makeLabel(activity, kicker, 10.5f, GOLD, true);
-        tvKicker.setLetterSpacing(0.08f);
-        titleCol.addView(tvKicker);
-        titleCol.addView(makeLabel(activity, title, 17.0f, Color.WHITE, true));
-        hdr.addView(
-                titleCol,
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        hdr.addView(
-                makePillBtn(
-                        activity,
-                        "Done",
-                        0xFF1A2535,
-                        Color.WHITE,
-                        12.0f,
-                        new View.OnClickListener() {
-                            @Override
-                            public void onClick(View v) {
-                                dlg.dismiss();
-                            }
-                        }));
-        outer.addView(hdr);
-        outer.addView(spaceV(activity, 10));
-
-        ScrollView sv = new ScrollView(activity);
-        sv.addView(
-                bodyHost,
-                new ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        outer.addView(
-                sv,
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        dlg.setContentView(outer);
-        if (dlg.getWindow() != null) {
-            dlg.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width =
-                    (int) (activity.getResources().getDisplayMetrics().widthPixels * 0.95f);
-            dlg.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-        return dlg;
+        UiTheme activeTheme =
+                (activity instanceof MainActivity)
+                        ? ((MainActivity) activity).getActiveUiTheme()
+                        : new UiTheme(true);
+        return ProStudioUi.createPixel10Android18Sheet(
+                activity, activeTheme, kicker, title, bodyHost);
     }
 
     public static String formatFootballYardSpot(GameState game) {

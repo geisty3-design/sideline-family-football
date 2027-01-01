@@ -554,9 +554,23 @@ public class MainActivity extends Activity {
             Window w = getWindow();
             w.setStatusBarColor(Color.TRANSPARENT);
             w.setNavigationBarColor(Color.TRANSPARENT);
+            if (Build.VERSION.SDK_INT >= 29) {
+                w.setStatusBarContrastEnforced(false);
+                w.setNavigationBarContrastEnforced(false);
+            }
             if (Build.VERSION.SDK_INT >= 30) {
                 w.setDecorFitsSystemWindows(false);
+                WindowManager.LayoutParams lp = w.getAttributes();
+                lp.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+                w.setAttributes(lp);
             } else {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    WindowManager.LayoutParams lp = w.getAttributes();
+                    lp.layoutInDisplayCutoutMode =
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                    w.setAttributes(lp);
+                }
                 w.getDecorView().setSystemUiVisibility(
                         View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
@@ -570,7 +584,12 @@ public class MainActivity extends Activity {
     private void updateStatusBarIconContrast() {
         try {
             Window w = getWindow();
-            if (Build.VERSION.SDK_INT >= 23) {
+            if (Build.VERSION.SDK_INT >= 30 && w.getInsetsController() != null) {
+                int mask =
+                        android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                w.getInsetsController().setSystemBarsAppearance(!theme.isNight ? mask : 0, mask);
+            } else if (Build.VERSION.SDK_INT >= 23) {
                 int vis = w.getDecorView().getSystemUiVisibility();
                 if (!theme.isNight) {
                     vis |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
@@ -581,6 +600,10 @@ public class MainActivity extends Activity {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    public UiTheme getActiveUiTheme() {
+        return theme != null ? theme : new UiTheme(true);
     }
 
     private boolean resolveIsNightMode() {
@@ -761,7 +784,7 @@ public class MainActivity extends Activity {
     }
 
     // =========================================================================
-    // ANDROID 18 FLOATING TOP BAR & LIVE UPDATES PILL (PRO-STUDIO VECTOR ICONS)
+    // ANDROID 18 BETA • PIXEL 10 PRO XL FROSTED TOP CAPSULE ISLAND & LIVE PILL
     // =========================================================================
     private void renderTopAppBar() {
         topBarContainer.removeAllViews();
@@ -769,29 +792,41 @@ public class MainActivity extends Activity {
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
         row1.setGravity(Gravity.CENTER_VERTICAL);
+        row1.setPadding(dp(11), dp(9), dp(11), dp(9));
+        row1.setBackground(UiTheme.roundedShape(
+                this, theme.glassDockBg, 28f, theme.glassRimStroke, 1.25f));
+        if (Build.VERSION.SDK_INT >= 21) {
+            row1.setElevation(dp(8));
+        }
 
-        // Geometric 2dp Football vector emblem badge (replaces cartoon OS emoji)
+        // Geometric 2dp Football vector emblem squircle badge
         FrameLayout badge = new FrameLayout(this);
         badge.setBackground(UiTheme.roundedShape(
-                this, theme.primaryContainer, 14f, theme.glassRimStroke, 1f));
+                this, theme.primaryContainer, 16f, theme.glassRimStroke, 1f));
         ImageView badgeIcon = ProStudioUi.makeIconView(
-                this, ProStudioUi.ICON_FOOTBALL, theme.onPrimaryContainer, 20f);
+                this, ProStudioUi.ICON_FOOTBALL, theme.onPrimaryContainer, 19.5f);
         badge.addView(badgeIcon, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER));
-        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(dp(38), dp(38));
+        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(dp(40), dp(40));
         badgeLp.rightMargin = dp(10);
         row1.addView(badge, badgeLp);
 
         LinearLayout titleCol = new LinearLayout(this);
         titleCol.setOrientation(LinearLayout.VERTICAL);
-        TextView title = makeText("Sideline Family", 16.5f, theme.textPrimary, true);
+        TextView title = makeText("Sideline Family", 16f, theme.textPrimary, true);
         title.setSingleLine(true);
+        title.setLetterSpacing(-0.015f);
         title.setEllipsize(TextUtils.TruncateAt.END);
         TextView sub = makeText(
-                "Gridiron Pro · v" + getInstalledVersionName(), 11f, theme.textSecondary, false);
+                "PIXEL 10 PRO XL · A18 BETA · v" + getInstalledVersionName(),
+                9.8f,
+                theme.textSecondary,
+                true);
         sub.setSingleLine(true);
+        sub.setLetterSpacing(0.05f);
+        sub.setEllipsize(TextUtils.TruncateAt.END);
         titleCol.addView(title);
         titleCol.addView(sub);
         row1.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -930,17 +965,17 @@ public class MainActivity extends Activity {
             topBarContainer.addView(banner, bannerLp);
         }
 
-        // Android 18 Live Updates Capsule (shown when clock is running or off Scoreboard tab)
+        // Android 18 Beta Live Updates Capsule (shown when clock is running or off Scoreboard tab)
         liveUpdatesPill = makeText("", 12f, theme.bugText, true);
         ProStudioUi.applyTabularSans(liveUpdatesPill, 0.01f);
         liveUpdatesPill.setGravity(Gravity.CENTER);
-        liveUpdatesPill.setPadding(dp(14), dp(6), dp(14), dp(6));
+        liveUpdatesPill.setPadding(dp(15), dp(7), dp(15), dp(7));
         liveUpdatesPill.setBackground(UiTheme.roundedShape(
-                this, theme.bugChassisBg, 999f, 0x33FFFFFF, 1f));
+                this, theme.bugChassisBg, 999f, theme.glassRimStroke, 1.2f));
         LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         pillLp.gravity = Gravity.CENTER_HORIZONTAL;
-        pillLp.topMargin = dp(6);
+        pillLp.topMargin = dp(7);
         liveUpdatesPill.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -957,8 +992,8 @@ public class MainActivity extends Activity {
     private View makeTopIconChip(
             int iconId, int bg, int fg, String contentDesc, View.OnClickListener onClick) {
         FrameLayout box = new FrameLayout(this);
-        box.setMinimumHeight(dp(36));
-        box.setMinimumWidth(dp(36));
+        box.setMinimumHeight(dp(38));
+        box.setMinimumWidth(dp(38));
         box.setPadding(dp(9), dp(7), dp(9), dp(7));
         box.setBackground(UiTheme.roundedShape(this, bg, 999f, theme.glassRimStroke, 1f));
         box.setContentDescription(contentDesc);
@@ -975,9 +1010,9 @@ public class MainActivity extends Activity {
     private TextView makeTopChip(String label, int bg, int fg, View.OnClickListener onClick) {
         TextView tv = makeText(label, 12.5f, fg, true);
         tv.setGravity(Gravity.CENTER);
-        tv.setMinHeight(dp(36));
-        tv.setMinimumWidth(dp(36));
-        tv.setPadding(dp(11), dp(6), dp(11), dp(6));
+        tv.setMinHeight(dp(38));
+        tv.setMinimumWidth(dp(38));
+        tv.setPadding(dp(12), dp(6), dp(12), dp(6));
         tv.setBackground(UiTheme.roundedShape(this, bg, 999f, theme.glassRimStroke, 1f));
         tv.setOnClickListener(onClick);
         UiTheme.attachSpringPress(tv);
@@ -997,12 +1032,15 @@ public class MainActivity extends Activity {
     }
 
     // =========================================================================
-    // ANDROID 18 FLOATING FROSTED-GLASS CAPSULE BOTTOM NAVIGATION DOCK
+    // ANDROID 18 BETA • PIXEL 10 PRO XL FROSTED CAPSULE BOTTOM NAVIGATION DOCK
     // =========================================================================
     private void renderFloatingBottomDock() {
         bottomDock.removeAllViews();
         bottomDock.setBackground(UiTheme.roundedShape(
-                this, theme.glassDockBg, 999f, theme.glassRimStroke, 1f));
+                this, theme.glassDockBg, 999f, theme.glassRimStroke, 1.25f));
+        if (Build.VERSION.SDK_INT >= 21) {
+            bottomDock.setElevation(dp(14));
+        }
 
         int playerCount = dbHelper.listFamilyPlayers().size();
         int gamesCount = dbHelper.listSavedGames().size();
@@ -1020,20 +1058,20 @@ public class MainActivity extends Activity {
         LinearLayout item = new LinearLayout(this);
         item.setOrientation(LinearLayout.VERTICAL);
         item.setGravity(Gravity.CENTER);
-        item.setPadding(dp(2), dp(4), dp(2), dp(4));
+        item.setPadding(dp(2), dp(5), dp(2), dp(5));
 
         int iconTint = active ? theme.onSecondaryContainer : theme.textSecondary;
         LinearLayout pill = new LinearLayout(this);
         pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER);
-        pill.setMinimumWidth(dp(48));
-        pill.setMinimumHeight(dp(30));
-        pill.setPadding(dp(8), dp(4), dp(8), dp(4));
+        pill.setMinimumWidth(dp(54));
+        pill.setMinimumHeight(dp(32));
+        pill.setPadding(dp(10), dp(5), dp(10), dp(5));
         if (active) {
             pill.setBackground(UiTheme.roundedShape(
                     this, theme.secondaryContainer, 999f, theme.glassRimStroke, 1f));
         }
-        pill.addView(ProStudioUi.makeIconView(this, iconId, iconTint, 16f));
+        pill.addView(ProStudioUi.makeIconView(this, iconId, iconTint, 16.5f));
         if (count > 0) {
             TextView countTv = makeText(String.valueOf(count), 10.8f, iconTint, true);
             ProStudioUi.applyTabularSans(countTv, 0f);
@@ -1045,7 +1083,7 @@ public class MainActivity extends Activity {
 
         TextView lbl = makeText(
                 label,
-                10.5f,
+                10.6f,
                 active ? theme.textPrimary : theme.textSecondary,
                 active);
         lbl.setGravity(Gravity.CENTER);
@@ -6133,33 +6171,37 @@ public class MainActivity extends Activity {
 
         LinearLayout wrapper = new LinearLayout(this);
         wrapper.setOrientation(LinearLayout.VERTICAL);
-        wrapper.setPadding(dp(16), dp(10), dp(16), dp(20));
+        wrapper.setPadding(dp(18), dp(10), dp(18), dp(20));
         wrapper.setBackground(UiTheme.roundedShape(
-                this, theme.glassSheetBg, 30f, theme.glassRimStroke, 1f));
+                this, theme.glassSheetBg, 36f, theme.glassRimStroke, 1.25f));
+        if (Build.VERSION.SDK_INT >= 21) {
+            wrapper.setElevation(dp(18));
+        }
 
-        // Drag handle pill
+        // Android 18 Beta Expressive Drag Handle Pill (46dp x 5dp)
         View handle = new View(this);
         handle.setBackground(UiTheme.roundedShape(this, theme.textSecondary, 999f, 0, 0f));
-        handle.setAlpha(0.45f);
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(42), dp(5));
+        handle.setAlpha(0.48f);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(46), dp(5));
         hlp.gravity = Gravity.CENTER_HORIZONTAL;
         hlp.bottomMargin = dp(12);
         wrapper.addView(handle, hlp);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(sheetBodyOut, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         wrapper.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         FrameLayout marginHost = new FrameLayout(this);
-        marginHost.setPadding(dp(8), dp(24), dp(8), dp(10));
+        marginHost.setPadding(dp(8), dp(28), dp(8), dp(10));
         marginHost.addView(wrapper);
 
         dlg.setContentView(marginHost);
         Window w = dlg.getWindow();
         if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            ProStudioUi.applyAndroid18WindowBlur(w, theme.isNight);
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setGravity(Gravity.BOTTOM);
         }
