@@ -1,73 +1,74 @@
 :root {
-  /* Dynamic Team-Reactive Mesh & Highlighted Team Palette Seeds (updated live by src/main.js) */
-  --away-team-hex: #c44d21;
-  --home-team-hex: #1b5e3a;
-  --active-team-hex: #c44d21;
-  --passive-team-hex: #1b5e3a;
+  /* Dynamic Team Palette Seeds (updated live by src/main.js) */
+  --away-team-hex: #d50a0a;
+  --home-team-hex: #0b4f9f;
+  --active-team-hex: #d50a0a;
+  --passive-team-hex: #0b4f9f;
 
-  /* Android 18 Spatial Frosted Glass & Expressive Tonal Tokens — Daylight */
-  --m3-surface: hsl(96, 22%, 96%);
-  --m3-surface-low: hsl(96, 18%, 93%);
-  --m3-surface-container: hsl(96, 16%, 89.5%);
-  --m3-surface-high: hsl(96, 15%, 85.5%);
-  --m3-surface-highest: hsl(96, 14%, 81.5%);
+  /* ESPN / FOX Sports Broadcast Platinum Tokens — Daylight */
+  --m3-surface: #f2f4f8;
+  --m3-surface-low: #ffffff;
+  --m3-surface-container: #e9edf4;
+  --m3-surface-high: #dde3ed;
+  --m3-surface-highest: #cfd7e4;
 
-  /* Translucent Frosted Glass Layers + Team-Tinted Specular Refraction Rim */
-  --a18-glass-panel: color-mix(in srgb, hsla(96, 30%, 98.5%, 0.78) 95%, var(--active-team-hex));
-  --a18-glass-elevated: color-mix(in srgb, hsla(96, 26%, 97%, 0.85) 93%, var(--active-team-hex));
-  --a18-glass-dock: color-mix(in srgb, hsla(96, 28%, 96%, 0.80) 92%, var(--active-team-hex));
-  --a18-glass-sheet: hsla(96, 26%, 97%, 0.92);
-  --a18-glass-tile: color-mix(in srgb, hsla(96, 22%, 94%, 0.82) 93%, var(--active-team-hex));
+  /* Crisp Neutral Broadcast Cards & Surfaces (Zero muddy team-color wash!) */
+  --a18-glass-panel: rgba(255, 255, 255, 0.96);
+  --a18-glass-elevated: #ffffff;
+  --a18-glass-dock: rgba(255, 255, 255, 0.96);
+  --a18-glass-sheet: rgba(255, 255, 255, 0.98);
+  --a18-glass-tile: #f3f6fa;
   --a18-glass-rim:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    inset 0 0 0 1px color-mix(in srgb, var(--active-team-hex) 22%, rgba(255, 255, 255, 0.52));
-  --a18-mesh-opacity: 0.24;
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+  --a18-mesh-opacity: 0.06;
 
-  --m3-on-surface: hsl(142, 22%, 10%);
-  --m3-on-surface-variant: hsl(136, 11%, 33%);
-  --m3-outline-variant: hsla(138, 16%, 22%, 0.11);
+  --m3-on-surface: #0b111a;
+  --m3-on-surface-variant: #475569;
+  --m3-outline-variant: rgba(15, 23, 42, 0.09);
 
   /* Highlighted Team Primary & Secondary Accents (dynamically derived in src/main.js) */
-  --m3-primary: hsl(17, 76%, 43%);
-  --m3-primary-hover: hsl(17, 78%, 37%);
+  --m3-primary: #d50a0a;
+  --m3-primary-hover: #b80808;
   --m3-on-primary: #ffffff;
-  --m3-primary-container: hsla(18, 84%, 88%, 0.88);
-  --m3-on-primary-container: hsl(16, 84%, 16%);
+  --m3-primary-container: rgba(213, 10, 10, 0.12);
+  --m3-on-primary-container: #7f0606;
 
-  --m3-secondary: hsl(17, 76%, 43%);
+  --m3-secondary: #d50a0a;
   --m3-on-secondary: #ffffff;
-  --m3-secondary-container: hsla(18, 80%, 89%, 0.88);
-  --m3-on-secondary-container: hsl(16, 84%, 16%);
+  --m3-secondary-container: rgba(213, 10, 10, 0.12);
+  --m3-on-secondary-container: #7f0606;
 
-  --m3-tertiary-container: hsla(44, 94%, 82%, 0.88);
-  --m3-on-tertiary-container: hsl(35, 88%, 15%);
+  --m3-tertiary-container: rgba(252, 201, 52, 0.24);
+  --m3-on-tertiary-container: #5c4200;
 
-  --m3-error: hsl(356, 72%, 45%);
-  --m3-error-container: hsla(356, 84%, 90%, 0.88);
-  --m3-on-error-container: hsl(356, 78%, 20%);
+  --m3-error: #dc2626;
+  --m3-error-container: rgba(220, 38, 38, 0.12);
+  --m3-on-error-container: #7f1d1d;
 
-  /* Android 18 Live Activity Stadium Scorebug Chassis */
-  --bug-bg: hsl(210, 28%, 11%);
-  --bug-panel: hsla(210, 24%, 18%, 0.72);
-  --bug-pill: hsla(210, 25%, 96%, 0.09);
-  --bug-pill-hover: hsla(210, 25%, 96%, 0.16);
-  --bug-text: hsl(96, 24%, 97%);
-  --bug-muted: hsl(208, 14%, 72%);
-  --bug-led: hsl(42, 96%, 60%);
-  --bug-running: hsl(142, 76%, 64%);
+  /* Broadcast Network Scorebug Chassis */
+  --bug-bg: #0b1018;
+  --bug-panel: rgba(7, 10, 16, 0.88);
+  --bug-pill: rgba(255, 255, 255, 0.09);
+  --bug-pill-hover: rgba(255, 255, 255, 0.16);
+  --bug-text: #f8fafc;
+  --bug-muted: #94a3b8;
+  --bug-led: #fcc934;
+  --bug-running: #4ade80;
 
-  --shadow-elevated: 0 14px 36px rgba(14, 22, 17, 0.065), 0 2px 6px rgba(14, 22, 17, 0.03);
-  --shadow-bug: 0 22px 48px rgba(10, 17, 24, 0.22), 0 4px 12px rgba(10, 17, 24, 0.08);
-  --shadow-nav: 0 14px 38px rgba(12, 20, 15, 0.16), 0 3px 10px rgba(12, 20, 15, 0.07);
+  --shadow-elevated: 0 10px 28px rgba(11, 17, 26, 0.06), 0 2px 6px rgba(11, 17, 26, 0.03);
+  --shadow-bug: 0 18px 42px rgba(6, 10, 16, 0.28), 0 4px 12px rgba(6, 10, 16, 0.1);
+  --shadow-nav: 0 14px 36px rgba(11, 17, 26, 0.16), 0 3px 10px rgba(11, 17, 26, 0.07);
 
-  /* Android 18 Fluid Geometry & 120Hz Spring Curves */
-  --radius-xl: 30px;
-  --radius-lg: 26px;
-  --radius-md: 20px;
-  --radius-sm: 14px;
+  /* Clean Broadcast Geometry */
+  --radius-2xl: 22px;
+  --radius-xl: 18px;
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 10px;
   --radius-pill: 999px;
 
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-spring: cubic-bezier(0.22, 1.35, 0.36, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   --font-display: 'Barlow Condensed', 'Arial Narrow', Impact, sans-serif;
@@ -76,53 +77,53 @@
 }
 
 html[data-theme='night'] {
-  /* Android 18 Pixel OLED Night — Tinted subtly with the highlighted team's color */
-  --m3-surface: hsl(208, 20%, 6%);
-  --m3-surface-low: hsl(208, 18%, 9.5%);
-  --m3-surface-container: hsl(208, 17%, 13.5%);
-  --m3-surface-high: hsl(208, 16%, 17.5%);
-  --m3-surface-highest: hsl(208, 15%, 22%);
+  /* ESPN / FOX Sports Broadcast Carbon — Pure Neutral Obsidian */
+  --m3-surface: #090c11;
+  --m3-surface-low: #0f141d;
+  --m3-surface-container: #141b26;
+  --m3-surface-high: #1b2432;
+  --m3-surface-highest: #243042;
 
-  --a18-glass-panel: color-mix(in srgb, hsla(208, 20%, 11.5%, 0.76) 91%, var(--active-team-hex));
-  --a18-glass-elevated: color-mix(in srgb, hsla(208, 19%, 14.5%, 0.82) 89%, var(--active-team-hex));
-  --a18-glass-dock: color-mix(in srgb, hsla(208, 20%, 13%, 0.80) 88%, var(--active-team-hex));
-  --a18-glass-sheet: hsla(208, 20%, 11.5%, 0.92);
-  --a18-glass-tile: color-mix(in srgb, hsla(208, 18%, 16%, 0.80) 88%, var(--active-team-hex));
+  --a18-glass-panel: rgba(16, 22, 31, 0.95);
+  --a18-glass-elevated: rgba(21, 28, 40, 0.96);
+  --a18-glass-dock: rgba(12, 17, 25, 0.95);
+  --a18-glass-sheet: rgba(14, 19, 28, 0.98);
+  --a18-glass-tile: rgba(24, 32, 45, 0.94);
   --a18-glass-rim:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    inset 0 0 0 1px color-mix(in srgb, var(--active-team-hex) 34%, rgba(255, 255, 255, 0.06));
-  --a18-mesh-opacity: 0.30;
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --a18-mesh-opacity: 0.09;
 
-  --m3-on-surface: hsl(96, 18%, 95%);
-  --m3-on-surface-variant: hsl(206, 12%, 71%);
-  --m3-outline-variant: hsla(206, 18%, 84%, 0.11);
+  --m3-on-surface: #f8fafc;
+  --m3-on-surface-variant: #94a3b8;
+  --m3-outline-variant: rgba(255, 255, 255, 0.09);
 
-  --m3-primary: hsl(18, 88%, 64%);
-  --m3-primary-hover: hsl(18, 90%, 70%);
-  --m3-on-primary: hsl(16, 78%, 12%);
-  --m3-primary-container: hsla(17, 60%, 24%, 0.86);
-  --m3-on-primary-container: hsl(18, 92%, 91%);
+  --m3-primary: #ef4444;
+  --m3-primary-hover: #f87171;
+  --m3-on-primary: #ffffff;
+  --m3-primary-container: rgba(239, 68, 68, 0.22);
+  --m3-on-primary-container: #fee2e2;
 
-  --m3-secondary: hsl(18, 88%, 64%);
-  --m3-on-secondary: hsl(16, 78%, 12%);
-  --m3-secondary-container: hsla(17, 52%, 22%, 0.86);
-  --m3-on-secondary-container: hsl(18, 90%, 90%);
+  --m3-secondary: #ef4444;
+  --m3-on-secondary: #ffffff;
+  --m3-secondary-container: rgba(239, 68, 68, 0.2);
+  --m3-on-secondary-container: #fee2e2;
 
-  --m3-tertiary-container: hsla(42, 72%, 23%, 0.85);
-  --m3-on-tertiary-container: hsl(44, 96%, 87%);
+  --m3-tertiary-container: rgba(252, 201, 52, 0.16);
+  --m3-on-tertiary-container: #fde68a;
 
-  --m3-error: hsl(356, 86%, 68%);
-  --m3-error-container: hsla(356, 56%, 23%, 0.85);
-  --m3-on-error-container: hsl(356, 90%, 90%);
+  --m3-error: #f87171;
+  --m3-error-container: rgba(239, 68, 68, 0.22);
+  --m3-on-error-container: #fecaca;
 
-  --bug-bg: hsl(208, 24%, 9.5%);
-  --bug-panel: hsla(208, 20%, 15%, 0.74);
-  --bug-pill: hsla(208, 22%, 96%, 0.08);
-  --bug-pill-hover: hsla(208, 22%, 96%, 0.15);
+  --bug-bg: #0b1018;
+  --bug-panel: rgba(7, 10, 16, 0.88);
+  --bug-pill: rgba(255, 255, 255, 0.08);
+  --bug-pill-hover: rgba(255, 255, 255, 0.15);
 
-  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.44);
-  --shadow-bug: 0 24px 52px rgba(0, 0, 0, 0.54);
-  --shadow-nav: 0 16px 44px rgba(0, 0, 0, 0.62);
+  --shadow-elevated: 0 14px 34px rgba(0, 0, 0, 0.44);
+  --shadow-bug: 0 22px 48px rgba(0, 0, 0, 0.56);
+  --shadow-nav: 0 16px 42px rgba(0, 0, 0, 0.64);
 }
 
 *,
@@ -5337,162 +5338,747 @@ html[data-theme='night'] .pat-choice-btn.skip {
 }
 
 /* ==========================================================================
-   v9.3.1 — ANDROID 18 BETA ON GOOGLE PIXEL 10 PRO XL (6.8" SUPER ACTUA OLED)
-   Material 3 Expressive Shape-Morphing Physics • 36px Concentric Bezel Squircles
-   Spatial Frosted Obsidian • Floating Top Capsule Island • Bottom-Anchored Sheets
+   v11.0.0 — ESPN / FOX SPORTS BROADCAST NETWORK DESIGN SYSTEM
+   Pure Broadcast Carbon & Platinum • Bold Team-Color Scorebug Wings
+   Field-First Gamecast Hierarchy • Compact 1-Thumb Scoring • 5-Tab Nav
    ========================================================================== */
-:root {
-  --radius-2xl: 36px;
-  --radius-xl: 34px;
-  --radius-lg: 26px;
-  --radius-md: 20px;
-  --radius-sm: 15px;
-  --ease-spring: cubic-bezier(0.22, 1.45, 0.36, 1);
+
+/* Subtle top-only stadium floodlight wash instead of muddy full-page blobs */
+.a18-ambient-mesh {
+  background:
+    radial-gradient(62% 34% at 18% 0%, color-mix(in srgb, var(--away-team-hex) 65%, transparent) 0%, transparent 76%),
+    radial-gradient(62% 34% at 82% 0%, color-mix(in srgb, var(--home-team-hex) 65%, transparent) 0%, transparent 76%);
+  filter: none;
 }
 
-html[data-theme='night'] {
-  --m3-surface: hsl(214, 32%, 4.2%);
-  --m3-surface-low: hsl(213, 26%, 7.8%);
-  --m3-surface-container: hsl(212, 23%, 11.4%);
-  --m3-surface-high: hsl(212, 20%, 15.6%);
-  --m3-surface-highest: hsl(212, 18%, 20.2%);
-  --a18-glass-panel: color-mix(in srgb, hsla(213, 26%, 9.8%, 0.74) 89%, var(--active-team-hex));
-  --a18-glass-elevated: color-mix(in srgb, hsla(212, 24%, 13%, 0.80) 87%, var(--active-team-hex));
-  --a18-glass-dock: color-mix(in srgb, hsla(213, 26%, 11%, 0.78) 86%, var(--active-team-hex));
-  --a18-glass-sheet: color-mix(in srgb, hsla(213, 28%, 8.8%, 0.86) 91%, var(--active-team-hex));
-  --a18-glass-tile: color-mix(in srgb, hsla(212, 22%, 14.5%, 0.78) 87%, var(--active-team-hex));
-  --a18-glass-rim:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 0 0 1px color-mix(in srgb, var(--active-team-hex) 40%, rgba(255, 255, 255, 0.09));
-  --a18-mesh-opacity: 0.34;
+html[data-active-side='home'] .a18-ambient-mesh {
+  background:
+    radial-gradient(62% 34% at 18% 0%, color-mix(in srgb, var(--away-team-hex) 55%, transparent) 0%, transparent 76%),
+    radial-gradient(62% 34% at 82% 0%, color-mix(in srgb, var(--home-team-hex) 75%, transparent) 0%, transparent 76%);
 }
 
-/* Floating Android 18 Beta Top Status & Quick-Settings Capsule Island */
-.topbar {
-  padding: calc(8px + env(safe-area-inset-top)) 12px 4px;
+/* 1. BROADCAST NETWORK TOP HEADER */
+.broadcast-topbar {
+  padding: calc(6px + env(safe-area-inset-top)) 12px 4px;
 }
 
-.topbar-inner {
-  max-width: 1220px;
-  padding: 0.52rem 0.78rem;
-  border-radius: 28px;
-  background: var(--a18-glass-dock);
-  backdrop-filter: blur(32px) saturate(180%);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
-  box-shadow: var(--a18-glass-rim), 0 12px 34px rgba(0, 0, 0, 0.28);
-}
-
-.brand-football {
-  width: 42px;
-  height: 42px;
+.broadcast-topbar-inner {
+  max-width: 1320px;
+  padding: 0.48rem 0.82rem;
   border-radius: 16px;
+  background: var(--a18-glass-dock);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  box-shadow: var(--a18-glass-rim), 0 10px 28px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: nowrap;
 }
 
-.brand-subtitle {
+.broadcast-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  flex: 0 0 auto;
+}
+
+.brand-network-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #d50a0a;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.broadcast-topbar .brand-title {
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.broadcast-division-pill {
+  padding: 0.34rem 0.72rem;
+  border-radius: 10px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  min-height: 34px;
+  max-width: 210px;
+  overflow: hidden;
+}
+
+.broadcast-division-pill .level-active-badge {
+  background: transparent;
+  color: var(--m3-on-surface);
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.broadcast-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  flex: 0 0 auto;
+}
+
+.broadcast-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.36rem;
+  min-height: 36px;
+  padding: 0.36rem 0.78rem;
+  border-radius: 10px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  font-size: 0.79rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.broadcast-nav-btn:hover {
+  background: var(--m3-surface-high);
+}
+
+.broadcast-nav-btn--gold {
+  background: #fcc934;
+  color: #090c11;
+  font-weight: 800;
+  box-shadow: none;
+}
+
+.broadcast-nav-btn--gold:hover {
+  background: #ffd659;
+}
+
+.broadcast-nav-btn--primary {
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  font-weight: 800;
+  box-shadow: none;
+}
+
+.broadcast-nav-btn--primary:hover {
+  background: var(--m3-primary-hover);
+}
+
+/* Broadcast More Menu Popover */
+.broadcast-more-menu {
+  position: relative;
+}
+
+.broadcast-menu-trigger {
+  list-style: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.broadcast-menu-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.broadcast-menu-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(320px, calc(100vw - 24px));
+  padding: 0.85rem;
+  border-radius: 16px;
+  background: var(--a18-glass-sheet);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  box-shadow: var(--a18-glass-rim), 0 22px 48px rgba(0, 0, 0, 0.55);
+  z-index: 950;
+}
+
+.broadcast-menu-section-lbl {
   font-size: 0.66rem;
   font-weight: 800;
-  letter-spacing: 0.075em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  opacity: 0.86;
+  color: var(--m3-on-surface-variant);
+  margin-bottom: 0.48rem;
 }
 
-/* Android 18 Beta Material 3 Expressive 120Hz Shape-Morphing Touch Physics */
-button:active:not(:disabled) {
-  transform: scale(0.952);
+.broadcast-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.42rem;
 }
 
-.m3-tonal-pill:active:not(:disabled),
-.m3-icon-only-btn:active:not(:disabled),
-.signin-btn:active:not(:disabled),
-.photo-glass-btn:active:not(:disabled) {
+.broadcast-menu-item {
+  min-height: 38px;
+  padding: 0.42rem 0.65rem;
+  border-radius: 10px;
+  background: var(--a18-glass-tile);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface);
+  font-size: 0.77rem;
+  font-weight: 700;
+  text-align: left;
+  display: flex;
+  align-items: center;
+}
+
+.broadcast-menu-item:hover {
+  background: var(--m3-surface-high);
+}
+
+.broadcast-menu-item--gold {
+  background: rgba(252, 201, 52, 0.18);
+  color: #fcc934;
+}
+
+html:not([data-theme='night']) .broadcast-menu-item--gold {
+  background: rgba(252, 201, 52, 0.28);
+  color: #5c4200;
+}
+
+.broadcast-menu-divider {
+  height: 1px;
+  background: var(--m3-outline-variant);
+  margin: 0.72rem 0;
+}
+
+.broadcast-menu-toggles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+/* 2. ESPN / FOX SPORTS HORIZONTAL NETWORK SCOREBUG */
+.app-shell {
+  padding: 0.75rem 1rem calc(112px + env(safe-area-inset-bottom));
+}
+
+.scorebug.broadcast-scorebug {
+  border-radius: 18px;
+  background: #0b1018;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 20px 44px rgba(0, 0, 0, 0.42);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 260px) minmax(0, 1fr);
+  align-items: stretch;
+  margin-bottom: 1rem;
+}
+
+.scorebug.broadcast-scorebug::before {
+  background-image:
+    linear-gradient(
+      95deg,
+      color-mix(in srgb, var(--away-team-hex) 52%, #0b1018) 0%,
+      rgba(11, 16, 24, 0.86) 38%,
+      rgba(9, 13, 20, 0.92) 50%,
+      rgba(11, 16, 24, 0.86) 62%,
+      color-mix(in srgb, var(--home-team-hex) 52%, #0b1018) 100%
+    ),
+    url('/images/stadium-hero.jpg');
+  background-size: cover;
+  background-position: center 54%;
+}
+
+.broadcast-scorebug .team-column {
+  margin: 0;
+  border-radius: 0;
+  padding: 1rem 1.25rem;
+  justify-content: center;
+  opacity: 1;
+}
+
+.broadcast-scorebug .team-column.is-highlighted-team {
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: inset 0 -3px 0 #fcc934;
+}
+
+.broadcast-scorebug .team-swatch-bar {
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  border-radius: 0;
+}
+
+.broadcast-scorebug .away-column .team-swatch-bar {
+  left: 0;
+}
+
+.broadcast-scorebug .home-column .team-swatch-bar {
+  right: 0;
+}
+
+.broadcast-wing-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  width: 100%;
+}
+
+.broadcast-team-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.52rem;
+  min-width: 0;
+}
+
+.broadcast-team-meta--home {
+  align-items: flex-end;
+}
+
+.broadcast-role-poss {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.broadcast-role-poss--right {
+  justify-content: flex-end;
+}
+
+.broadcast-scorebug .poss-toggle {
+  width: 26px;
+  height: 20px;
+  border-radius: 6px;
+}
+
+.broadcast-scorebug .team-name-display {
+  font-size: clamp(1.32rem, 2.5vw, 1.95rem);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 210px;
+}
+
+.broadcast-scorebug .score-numeral {
+  font-size: clamp(3.1rem, 6.2vw, 4.65rem);
+  margin: 0;
+  line-height: 0.9;
+  letter-spacing: -0.015em;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.broadcast-scorebug .timeout-pill-btn {
+  padding: 0.22rem 0.58rem;
+  border-radius: 8px;
+  background: rgba(5, 8, 13, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.broadcast-scorebug .to-dot {
+  width: 15px;
+  height: 5px;
+  border-radius: 3px;
+}
+
+/* Center Broadcast Clock & FOX/ESPN Gold Situation Pod */
+.broadcast-scorebug .clock-column {
+  margin: 0;
+  border-radius: 0;
+  background: rgba(6, 9, 14, 0.9);
+  border-left: 1px solid rgba(255, 255, 255, 0.09);
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  padding: 0.8rem 0.85rem;
+  gap: 0.42rem;
+}
+
+.broadcast-scorebug .status-tag {
+  font-size: 0.82rem;
+  letter-spacing: 0.12em;
+  color: #cbd5e1;
+}
+
+.broadcast-scorebug .clock-readout {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 0.95;
+}
+
+.broadcast-scorebug .down-distance-display {
+  width: 100%;
+  text-align: center;
+  background: #fcc934;
+  color: #090c11;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.24rem 0.65rem;
+  border-radius: 6px;
+}
+
+.broadcast-scorebug .clock-play-btn {
+  min-height: 32px;
+  padding: 0.28rem 0.78rem;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.broadcast-scorebug .clock-gear-summary {
+  min-height: 32px;
+  padding: 0.28rem 0.64rem;
+  border-radius: 8px;
+  font-size: 0.73rem;
+}
+
+/* Mobile Broadcast Scorebug: True 2-Col Team Wings + Compact Docked Bottom Clock Bar */
+@media (max-width: 740px) {
+  .broadcast-topbar-inner {
+    padding: 0.42rem 0.62rem;
+    gap: 0.4rem;
+  }
+
+  .broadcast-topbar .brand-title {
+    display: none;
+  }
+
+  .broadcast-division-pill {
+    max-width: 145px;
+    padding: 0.3rem 0.56rem;
+  }
+
+  .broadcast-nav-btn {
+    padding: 0.34rem 0.58rem;
+    font-size: 0.75rem;
+  }
+
+  .scorebug.broadcast-scorebug {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .broadcast-scorebug .away-column {
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 0.85rem 0.85rem 0.85rem 1rem;
+  }
+
+  .broadcast-scorebug .home-column {
+    padding: 0.85rem 1rem 0.85rem 0.85rem;
+  }
+
+  .broadcast-scorebug .team-crest-badge svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .broadcast-scorebug .team-name-display {
+    font-size: 1.18rem;
+    max-width: 96px;
+  }
+
+  .broadcast-scorebug .score-numeral {
+    font-size: 2.65rem;
+  }
+
+  .broadcast-scorebug .clock-column {
+    grid-column: 1 / -1;
+    order: 3;
+    border-left: none;
+    border-right: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 0.58rem 0.8rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.45rem;
+  }
+
+  .broadcast-scorebug .down-distance-display {
+    width: auto;
+    flex: 1 1 auto;
+    font-size: 0.88rem;
+  }
+}
+
+/* 3. BROADCAST CARDS & FIELD-FIRST GAMECAST HIERARCHY */
+.panel-card {
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+  background: var(--a18-glass-panel);
+  box-shadow: var(--a18-glass-rim), var(--shadow-elevated);
+}
+
+.broadcast-card-header {
+  margin-bottom: 0.72rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--m3-outline-variant);
+}
+
+.broadcast-card-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+}
+
+.broadcast-live-pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+}
+
+.broadcast-card-header .panel-title {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* 4. EFFORTLESS 1-THUMB HORIZONTAL BROADCAST SCORING TILES */
+.scoring-buttons-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.55rem;
+  margin-bottom: 0.65rem;
+}
+
+.score-action-btn {
+  min-height: 56px;
+  border-radius: 12px;
+  padding: 0.65rem 0.9rem;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.68rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 6px 16px rgba(0, 0, 0, 0.24);
+}
+
+.score-action-btn.td-primary {
+  min-height: 68px;
   border-radius: 14px;
-  transform: scale(0.945);
+  padding: 0.75rem 1.1rem;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(252, 201, 52, 0.72),
+    0 10px 24px rgba(0, 0, 0, 0.32);
 }
 
-/* Scorebug & Floating Dock Pixel 10 Pro XL Concentric Super Actua Geometry */
-.scorebug {
-  border-radius: var(--radius-2xl);
+.score-action-btn .score-pts-badge {
+  font-size: 1.75rem;
+  min-width: 42px;
+  text-align: center;
+  padding: 0.16rem 0.42rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.42);
+  color: #fcc934;
 }
 
+.score-action-btn.td-primary .score-pts-badge {
+  font-size: 2.05rem;
+  background: #fcc934;
+  color: #090c11;
+}
+
+.score-action-btn .score-action-name {
+  font-family: var(--font-display);
+  font-size: 1.14rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.score-action-btn.td-primary .score-action-name {
+  font-size: 1.38rem;
+  letter-spacing: 0.05em;
+}
+
+/* 5. PROGRESSIVE DRAWERS & CLEAN SECONDARY HEROES */
+.broadcast-shortcuts-drawer,
+.broadcast-subtools-drawer,
+.highlights-drawer {
+  border-radius: 14px;
+  background: var(--a18-glass-panel);
+  box-shadow: var(--a18-glass-rim);
+  padding: 0.62rem 0.9rem;
+  margin-bottom: 0.85rem;
+}
+
+.highlights-drawer {
+  background: var(--a18-glass-tile);
+  margin-top: 0.5rem;
+  margin-bottom: 0;
+  padding: 0.45rem 0.72rem;
+}
+
+.broadcast-shortcuts-summary,
+.broadcast-subtools-summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--m3-on-surface-variant);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.broadcast-shortcuts-summary::-webkit-details-marker,
+.broadcast-subtools-summary::-webkit-details-marker {
+  display: none;
+}
+
+.broadcast-shortcuts-body {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.broadcast-subtools-grid {
+  margin-top: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.5rem;
+}
+
+.broadcast-subtools-grid .secondary-btn {
+  min-height: 38px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  padding: 0.4rem 0.7rem;
+}
+
+.broadcast-section-hero {
+  min-height: 132px;
+  border-radius: 18px;
+  padding: 1.15rem 1.35rem;
+  margin-bottom: 0.85rem;
+}
+
+/* Live Scores Clean Horizontal Subnav */
+.broadcast-live-subnav {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding: 0.25rem 0 0.85rem;
+  scrollbar-width: none;
+}
+
+.broadcast-live-subnav::-webkit-scrollbar {
+  display: none;
+}
+
+.broadcast-subnav-pill {
+  min-height: 36px;
+  padding: 0.4rem 0.92rem;
+  border-radius: 999px;
+  background: var(--a18-glass-panel);
+  box-shadow: var(--a18-glass-rim);
+  color: var(--m3-on-surface-variant);
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.broadcast-subnav-pill.active,
+.broadcast-subnav-pill.photo-glass-btn--gold {
+  background: #fcc934;
+  color: #090c11;
+  box-shadow: none;
+}
+
+/* 6. FIXED 5-COLUMN BROADCAST BOTTOM NAVIGATION BAR */
 .m3-bottom-nav {
-  max-width: 500px;
-  backdrop-filter: blur(36px) saturate(185%);
-  -webkit-backdrop-filter: blur(36px) saturate(185%);
-  padding: 0.48rem 0.68rem;
-  bottom: calc(12px + env(safe-area-inset-bottom));
+  max-width: 560px;
+  grid-template-columns: repeat(5, 1fr);
+  border-radius: 18px;
+  padding: 0.36rem 0.45rem;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  background: var(--a18-glass-dock);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  box-shadow: var(--a18-glass-rim), var(--shadow-nav);
 }
 
-/* Pixel 10 Pro XL Concentric Floating Frosted Glass Sheets & Backdrop Blur */
+.m3-nav-pill {
+  width: 48px;
+  height: 28px;
+  border-radius: 10px;
+}
+
+.m3-nav-pill::before {
+  border-radius: 10px;
+}
+
+/* Clean Broadcast Modals & Sheets */
 .modal-backdrop {
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  background: rgba(4, 8, 14, 0.52);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  background: rgba(5, 8, 13, 0.62);
 }
 
 .modal-card {
-  border-radius: var(--radius-2xl);
-  backdrop-filter: blur(38px) saturate(185%);
-  -webkit-backdrop-filter: blur(38px) saturate(185%);
+  border-radius: 22px;
+  background: var(--a18-glass-sheet);
   box-shadow:
     var(--a18-glass-rim),
-    0 28px 64px rgba(0, 0, 0, 0.58);
+    0 26px 58px rgba(0, 0, 0, 0.56);
 }
 
-.sheet-handle {
-  width: 46px;
-  height: 5px;
-  opacity: 0.5;
-}
-
-/* On Pixel 10 Pro XL (412px–448px CSS width) & phone viewports, anchor sheets cleanly at the bottom bezel */
 @media (max-width: 760px) {
   .modal-backdrop {
     align-items: flex-end;
-    padding: 12px 8px calc(8px + env(safe-area-inset-bottom));
+    padding: 10px 8px calc(8px + env(safe-area-inset-bottom));
   }
 
   .modal-card,
   .modal-card.modal-wide,
   .modal-card.modal-directory-xl {
     max-width: 100%;
-    border-radius: 36px;
-    padding: 0.72rem 1.08rem 1.2rem;
+    border-radius: 22px;
+    padding: 0.72rem 1rem 1.15rem;
     max-height: 89dvh;
   }
 }
 
-/* Unified Android 18 Beta Expressive Controls inside all Sideline Studio Wave Modals */
-#overachiever-modal-body button {
-  border-radius: 999px;
-  transition:
-    transform 0.18s var(--ease-spring),
-    border-radius 0.2s var(--ease-spring),
-    filter 0.16s ease,
-    box-shadow 0.18s ease;
-}
-
-#overachiever-modal-body button:active:not(:disabled) {
-  border-radius: 15px;
-  transform: scale(0.95);
-}
-
-#overachiever-modal-body input:not([type='checkbox']):not([type='radio']):not([type='range']),
-#overachiever-modal-body select,
-#overachiever-modal-body textarea {
-  border-radius: 16px !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-#overachiever-modal-body canvas {
-  border-radius: 22px !important;
-}
-
-/* ==========================================================================
-   v10.0.0 — EDGE-TO-EDGE ADAPTIVE SPLIT-PANE SCOREBOARD COCKPIT
-   Docks Scoring Controller & Interactive Stadium Turf side-by-side on
-   landscape Pixel 10 Pro XL, foldables, tablets & desktop screens.
-   ========================================================================== */
+/* Adaptive Split-Pane Scoreboard Cockpit */
 @media (min-width: 860px) {
   html[data-v10-split='on'] .app-shell,
   html[data-v10-split='on'] .topbar-inner {
@@ -5501,10 +6087,12 @@ button:active:not(:disabled) {
 
   html[data-v10-split='on'] .controls-stack {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
     gap: 1rem;
     align-items: start;
   }
+
+  html[data-v10-split='on'] .broadcast-shortcuts-drawer {
+    grid-column: 1 / -1;
+  }
 }
-
-

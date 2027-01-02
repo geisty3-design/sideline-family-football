@@ -57,7 +57,7 @@ public final class UiTheme {
     public final int activeTeamColor;
 
     public UiTheme(boolean isNight) {
-        this(isNight, 0xFFC44D21);
+        this(isNight, 0xFFD50A0A);
     }
 
     public UiTheme(boolean isNight, int rawTeamColor) {
@@ -67,87 +67,87 @@ public final class UiTheme {
         double teamLum = relativeLuminance(teamRgb);
 
         if (isNight) {
-            // Android 18 Beta • Pixel 10 Pro XL Super Actua OLED Obsidian tinted with highlighted team seed
-            surfaceBg = blendColors(0xFF06090E, teamRgb, 0.075f);
-            glassCardBg = withAlpha(blendColors(0xFF111720, teamRgb, 0.13f), 198);
-            glassTileBg = withAlpha(blendColors(0xFF19222E, teamRgb, 0.17f), 208);
-            glassDockBg = withAlpha(blendColors(0xFF121A24, teamRgb, 0.19f), 218);
-            glassSheetBg = withAlpha(blendColors(0xFF0E151E, teamRgb, 0.13f), 226);
-            glassRimStroke = withAlpha(blendColors(0xFFFFFFFF, teamRgb, 0.54f), 68);
+            // ESPN / FOX Sports Broadcast Carbon — Pure Neutral Obsidian (zero muddy tint)
+            surfaceBg = 0xFF090C11;
+            glassCardBg = 0xF211161F;
+            glassTileBg = 0xF218202D;
+            glassDockBg = 0xF50C1119;
+            glassSheetBg = 0xFA0E131C;
+            glassRimStroke = 0x16FFFFFF;
 
-            textPrimary = 0xFFF5F8F6;
-            textSecondary = 0xFFB0BDCA;
+            textPrimary = 0xFFF8FAFC;
+            textSecondary = 0xFF94A3B8;
 
             int liftedPrimary = teamRgb;
             if (teamLum < 0.12) {
-                liftedPrimary = blendColors(teamRgb, 0xFFFFFFFF, 0.40f);
+                liftedPrimary = blendColors(teamRgb, 0xFFFFFFFF, 0.38f);
             } else if (teamLum < 0.28) {
-                liftedPrimary = blendColors(teamRgb, 0xFFFFFFFF, 0.24f);
+                liftedPrimary = blendColors(teamRgb, 0xFFFFFFFF, 0.22f);
             }
             primary = liftedPrimary;
-            onPrimary = relativeLuminance(primary) > 0.40 ? 0xFF0A1016 : 0xFFFFFFFF;
-            primaryContainer = withAlpha(blendColors(0xFF121A23, primary, 0.48f), 228);
-            onPrimaryContainer = blendColors(0xFFFFFFFF, primary, 0.24f);
+            onPrimary = relativeLuminance(primary) > 0.40 ? 0xFF090C11 : 0xFFFFFFFF;
+            primaryContainer = withAlpha(blendColors(0xFF141B26, primary, 0.38f), 232);
+            onPrimaryContainer = blendColors(0xFFFFFFFF, primary, 0.20f);
 
             secondary = primary;
             onSecondary = onPrimary;
-            secondaryContainer = withAlpha(blendColors(0xFF131C25, primary, 0.38f), 224);
-            onSecondaryContainer = blendColors(0xFFFFFFFF, primary, 0.20f);
+            secondaryContainer = withAlpha(blendColors(0xFF141B26, primary, 0.32f), 228);
+            onSecondaryContainer = blendColors(0xFFFFFFFF, primary, 0.18f);
 
-            tertiaryContainer = 0xDE5A430D;
-            onTertiaryContainer = 0xFFFFE5A3;
+            tertiaryContainer = 0x33FCC934;
+            onTertiaryContainer = 0xFFFDE68A;
 
-            errorContainer = 0xDE5C1920;
-            onErrorContainer = 0xFFFFD9DC;
+            errorContainer = 0x38EF4444;
+            onErrorContainer = 0xFFFECACA;
 
-            bugChassisBg = withAlpha(blendColors(0xFF0C121A, teamRgb, 0.16f), 236);
-            bugIslandBg = 0xD417202C;
-            bugPillBg = 0x22FFFFFF;
-            bugText = 0xFFF7FAF6;
-            bugMuted = 0xFFAAB8C5;
+            bugChassisBg = 0xFF0B1018;
+            bugIslandBg = 0xE6070A10;
+            bugPillBg = 0x1FFFFFFF;
+            bugText = 0xFFF8FAFC;
+            bugMuted = 0xFF94A3B8;
             bugLedGold = 0xFFFCC934;
-            bugRunningGreen = 0xFF5CE085;
+            bugRunningGreen = 0xFF4ADE80;
         } else {
-            // Android 18 Beta • Pixel 10 Pro XL Super Actua Daylight Spatial Glass
-            surfaceBg = blendColors(0xFFF3F6F4, teamRgb, 0.065f);
-            glassCardBg = withAlpha(blendColors(0xFFFFFFFF, teamRgb, 0.05f), 214);
-            glassTileBg = withAlpha(blendColors(0xFFEAF0ED, teamRgb, 0.12f), 222);
-            glassDockBg = withAlpha(blendColors(0xFFECF2EF, teamRgb, 0.14f), 228);
-            glassSheetBg = withAlpha(blendColors(0xFFF6F9F7, teamRgb, 0.08f), 234);
-            glassRimStroke = withAlpha(blendColors(0xFFFFFFFF, teamRgb, 0.36f), 192);
+            // ESPN / FOX Sports Broadcast Platinum — Clean Neutral White & Deep Ink
+            surfaceBg = 0xFFF2F4F8;
+            glassCardBg = 0xFAFFFFFF;
+            glassTileBg = 0xFFF1F5F9;
+            glassDockBg = 0xFAFFFFFF;
+            glassSheetBg = 0xFCFFFFFF;
+            glassRimStroke = 0x160F172A;
 
-            textPrimary = 0xFF111A15;
-            textSecondary = 0xFF47564D;
+            textPrimary = 0xFF0B111A;
+            textSecondary = 0xFF475569;
 
             int crispPrimary = teamRgb;
             if (teamLum > 0.72) {
-                crispPrimary = blendColors(teamRgb, 0xFF10171E, 0.28f);
+                crispPrimary = blendColors(teamRgb, 0xFF0B111A, 0.28f);
             } else if (teamLum > 0.56) {
-                crispPrimary = blendColors(teamRgb, 0xFF10171E, 0.16f);
+                crispPrimary = blendColors(teamRgb, 0xFF0B111A, 0.16f);
             }
             primary = crispPrimary;
-            onPrimary = relativeLuminance(primary) > 0.44 ? 0xFF0E151B : 0xFFFFFFFF;
-            primaryContainer = withAlpha(blendColors(0xFFFFFFFF, primary, 0.22f), 236);
-            onPrimaryContainer = blendColors(0xFF0F171E, primary, 0.46f);
+            onPrimary = relativeLuminance(primary) > 0.44 ? 0xFF0B111A : 0xFFFFFFFF;
+            primaryContainer = withAlpha(blendColors(0xFFFFFFFF, primary, 0.16f), 242);
+            onPrimaryContainer = blendColors(0xFF0B111A, primary, 0.46f);
 
             secondary = primary;
             onSecondary = onPrimary;
-            secondaryContainer = withAlpha(blendColors(0xFFFFFFFF, primary, 0.18f), 234);
+            secondaryContainer = withAlpha(blendColors(0xFFFFFFFF, primary, 0.14f), 240);
             onSecondaryContainer = onPrimaryContainer;
 
-            tertiaryContainer = 0xEEFCE4A6;
-            onTertiaryContainer = 0xFF3D2A00;
+            tertiaryContainer = 0x44FCC934;
+            onTertiaryContainer = 0xFF5C4200;
 
-            errorContainer = 0xEEFAD6D9;
-            onErrorContainer = 0xFF5C1118;
+            errorContainer = 0x26DC2626;
+            onErrorContainer = 0xFF7F1D1D;
 
-            bugChassisBg = withAlpha(blendColors(0xFF101822, teamRgb, 0.17f), 242);
-            bugIslandBg = 0xD41D2835;
-            bugPillBg = 0x22FFFFFF;
-            bugText = 0xFFF7FAF5;
-            bugMuted = 0xFFABB8C4;
+            bugChassisBg = 0xFF0B1018;
+            bugIslandBg = 0xE6070A10;
+            bugPillBg = 0x1FFFFFFF;
+            bugText = 0xFFF8FAFC;
+            bugMuted = 0xFF94A3B8;
             bugLedGold = 0xFFFCC934;
-            bugRunningGreen = 0xFF5CE085;
+            bugRunningGreen = 0xFF4ADE80;
         }
     }
 
@@ -186,15 +186,14 @@ public final class UiTheme {
 
     public static GradientDrawable scorebugGradient(
             Context ctx, int awayColor, int homeColor, boolean awayHighlighted, int baseChassis) {
-        int leftBlend = blendColors(baseChassis, awayColor, awayHighlighted ? 0.48f : 0.20f);
-        int midBlend = blendColors(baseChassis, awayHighlighted ? awayColor : homeColor, 0.16f);
-        int rightBlend = blendColors(baseChassis, homeColor, awayHighlighted ? 0.20f : 0.48f);
+        int leftBlend = blendColors(baseChassis, awayColor, 0.42f);
+        int midBlend = 0xFF090D14;
+        int rightBlend = blendColors(baseChassis, homeColor, 0.42f);
         GradientDrawable gd = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[] {leftBlend, midBlend, rightBlend});
-        gd.setCornerRadius(dp(ctx, 34f));
-        int activeRim = withAlpha(awayHighlighted ? awayColor : homeColor, 158);
-        gd.setStroke(Math.max(1, dp(ctx, 1.5f)), activeRim);
+        gd.setCornerRadius(dp(ctx, 18f));
+        gd.setStroke(Math.max(1, dp(ctx, 1f)), 0x22FFFFFF);
         return gd;
     }
 

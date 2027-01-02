@@ -815,18 +815,28 @@ public final class WatchMainActivity extends Activity {
         face.setGravity(Gravity.CENTER);
         face.setPadding(safePad, safePad + dp(3), safePad, safePad);
 
-        // Top situation & sync line
+        // Top FOX/ESPN Broadcast Gold Situation Pill (or Live Sync badge)
+        String sitText = (game.getPeriodShortLabel(game.period) + " • " + shortDownAndSpot())
+                .toUpperCase(Locale.US);
         String topBadge = store.isSyncEnabled()
                 ? (syncStatusBadge.isEmpty() ? ("● SYNC " + store.formatPin()) : syncStatusBadge)
-                : (game.getPeriodShortLabel(game.period) + " • " + shortDownAndSpot());
-        TextView topPill = makeWatchText(topBadge, 10.5f,
-                store.isSyncEnabled() ? 0xFF5CE085 : 0xFFD6E0E8, true);
-        ProStudioUi.applyTabularDisplay(topPill, 0.03f);
+                : sitText;
+        TextView topPill = makeWatchText(
+                topBadge,
+                10.5f,
+                store.isSyncEnabled() ? 0xFF4ADE80 : 0xFF090C11,
+                true);
+        ProStudioUi.applyTabularDisplay(topPill, 0.04f);
         topPill.setSingleLine(true);
         topPill.setEllipsize(TextUtils.TruncateAt.END);
         topPill.setGravity(Gravity.CENTER);
-        topPill.setPadding(dp(8), dp(2), dp(8), dp(2));
-        topPill.setBackground(UiTheme.roundedShape(this, 0x33FFFFFF, 999f, 0, 0f));
+        topPill.setPadding(dp(9), dp(2), dp(9), dp(2));
+        topPill.setBackground(UiTheme.roundedShape(
+                this,
+                store.isSyncEnabled() ? 0x2614532D : GOLD_BG,
+                6f,
+                store.isSyncEnabled() ? 0x554ADE80 : 0,
+                store.isSyncEnabled() ? 1f : 0f));
         topPill.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -836,10 +846,9 @@ public final class WatchMainActivity extends Activity {
         face.addView(topPill);
 
         if (store.isSyncEnabled()) {
-            TextView subSit = makeWatchText(
-                    game.getPeriodShortLabel(game.period) + " • " + shortDownAndSpot(),
-                    10f, 0xFFAAB6C2, true);
-            ProStudioUi.applyTabularDisplay(subSit, 0.02f);
+            face.addView(spaceV(2));
+            TextView subSit = makeWatchText(sitText, 9.8f, GOLD_BG, true);
+            ProStudioUi.applyTabularDisplay(subSit, 0.03f);
             subSit.setGravity(Gravity.CENTER);
             subSit.setSingleLine(true);
             face.addView(subSit);
@@ -847,7 +856,7 @@ public final class WatchMainActivity extends Activity {
 
         face.addView(spaceV(4));
 
-        // Center 3-column circular row: [Away Crest+Score] [Dual Clocks] [Home Crest+Score]
+        // Center 3-column circular broadcast row: [Away Wing] [Dual Clocks] [Home Wing]
         LinearLayout midRow = new LinearLayout(this);
         midRow.setOrientation(LinearLayout.HORIZONTAL);
         midRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -866,7 +875,7 @@ public final class WatchMainActivity extends Activity {
 
         face.addView(spaceV(4));
 
-        // Bottom Chin-Safe Action Dock (Instant PAT choices right after TD, else +Score & Next Down)
+        // Bottom Chin-Safe Broadcast Action Dock
         if (game.pendingPatSide != null) {
             face.addView(buildInlinePatDock());
         } else {
@@ -892,8 +901,8 @@ public final class WatchMainActivity extends Activity {
 
             TextView downBtn = makeWatchPill(
                     ordinalDown(game.down) + " ›",
-                    0xCC1E2832,
-                    0xFFF3F6F2,
+                    0xEE141B26,
+                    0xFFF8FAFC,
                     11.5f,
                     new View.OnClickListener() {
                         @Override
@@ -922,7 +931,6 @@ public final class WatchMainActivity extends Activity {
             final String side, String rawName, int score, int rawColor, String logoUrl) {
         boolean isHighlighted = side.equals(highlightedSide);
         boolean hasBall = side.equals(game.possession);
-        int lifted = WatchRingOverlayView.liftForOled(rawColor);
 
         LinearLayout orb = new LinearLayout(this);
         orb.setOrientation(LinearLayout.VERTICAL);
@@ -930,10 +938,10 @@ public final class WatchMainActivity extends Activity {
         orb.setPadding(dp(4), dp(5), dp(4), dp(5));
         orb.setBackground(UiTheme.roundedShape(
                 this,
-                UiTheme.withAlpha(rawColor, isHighlighted ? 88 : 30),
-                18f,
-                isHighlighted ? lifted : UiTheme.withAlpha(lifted, 95),
-                isHighlighted ? 2.2f : 1f));
+                UiTheme.withAlpha(rawColor, isHighlighted ? 128 : 64),
+                12f,
+                isHighlighted ? GOLD_BG : 0x26FFFFFF,
+                isHighlighted ? 1.8f : 1f));
 
         ProStudioUi.TeamCrestView crest = new ProStudioUi.TeamCrestView(this);
         crest.bindTeam(rawName, rawColor, logoUrl, isHighlighted);
@@ -945,13 +953,13 @@ public final class WatchMainActivity extends Activity {
         TextView lbl = makeWatchText(
                 hasBall ? ("● " + shortCode) : shortCode,
                 9.5f,
-                hasBall ? GOLD_BG : 0xFFE2E8EE,
+                hasBall ? GOLD_BG : 0xFFF8FAFC,
                 true);
         ProStudioUi.applyMicroLabel(lbl);
         lbl.setSingleLine(true);
         orb.addView(lbl);
 
-        TextView num = makeWatchText(String.valueOf(score), 24f, Color.WHITE, true);
+        TextView num = makeWatchText(String.valueOf(score), 25f, Color.WHITE, true);
         ProStudioUi.applyTabularDisplay(num, -0.02f);
         orb.addView(num);
 
@@ -4236,7 +4244,7 @@ public final class WatchMainActivity extends Activity {
             scRow.setGravity(Gravity.CENTER_VERTICAL);
 
             ProStudioUi.TeamCrestView cAway = new ProStudioUi.TeamCrestView(this);
-            cAway.bindTeam(g.awayAbbrev, parseWatchHex(g.awayColorHex, 0xFFC44D21), g.awayLogoUrl, false);
+            cAway.bindTeam(g.awayAbbrev, parseWatchHex(g.awayColorHex, 0xFFD50A0A), g.awayLogoUrl, false);
             LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(dp(20), dp(20));
             aLp.rightMargin = dp(5);
             scRow.addView(cAway, aLp);
@@ -4251,7 +4259,7 @@ public final class WatchMainActivity extends Activity {
             scRow.addView(scTv);
 
             ProStudioUi.TeamCrestView cHome = new ProStudioUi.TeamCrestView(this);
-            cHome.bindTeam(g.homeAbbrev, parseWatchHex(g.homeColorHex, 0xFF1B5E3A), g.homeLogoUrl, false);
+            cHome.bindTeam(g.homeAbbrev, parseWatchHex(g.homeColorHex, 0xFF0B4F9F), g.homeLogoUrl, false);
             LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(dp(20), dp(20));
             hLp.leftMargin = dp(5);
             scRow.addView(cHome, hLp);

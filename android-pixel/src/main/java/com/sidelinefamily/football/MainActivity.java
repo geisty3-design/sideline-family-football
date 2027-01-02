@@ -146,6 +146,11 @@ public class MainActivity extends Activity {
     private int lastRenderedAwayScore = 0;
     private int lastRenderedHomeScore = 0;
 
+    private boolean scoreboardShortcutsExpanded = false;
+    private boolean scoreboardHighlightsExpanded = false;
+    private boolean rosterToolsExpanded = false;
+    private boolean seasonToolsExpanded = false;
+
     // Root views rebuilt cleanly on theme switch
     private FrameLayout rootFrame;
     private AmbientMeshView ambientMeshView;
@@ -784,177 +789,123 @@ public class MainActivity extends Activity {
     }
 
     // =========================================================================
-    // ANDROID 18 BETA • PIXEL 10 PRO XL FROSTED TOP CAPSULE ISLAND & LIVE PILL
+    // ESPN / FOX SPORTS BROADCAST NETWORK HEADER, QUICK MENU & 5-TAB DOCK
     // =========================================================================
     private void renderTopAppBar() {
         topBarContainer.removeAllViews();
+        final FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
 
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
         row1.setGravity(Gravity.CENTER_VERTICAL);
-        row1.setPadding(dp(11), dp(9), dp(11), dp(9));
+        row1.setPadding(dp(10), dp(8), dp(10), dp(8));
         row1.setBackground(UiTheme.roundedShape(
-                this, theme.glassDockBg, 28f, theme.glassRimStroke, 1.25f));
+                this, theme.glassDockBg, 16f, theme.glassRimStroke, 1f));
         if (Build.VERSION.SDK_INT >= 21) {
             row1.setElevation(dp(8));
         }
 
-        // Geometric 2dp Football vector emblem squircle badge
-        FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(UiTheme.roundedShape(
-                this, theme.primaryContainer, 16f, theme.glassRimStroke, 1f));
-        ImageView badgeIcon = ProStudioUi.makeIconView(
-                this, ProStudioUi.ICON_FOOTBALL, theme.onPrimaryContainer, 19.5f);
-        badge.addView(badgeIcon, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                Gravity.CENTER));
-        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(dp(40), dp(40));
-        badgeLp.rightMargin = dp(10);
-        row1.addView(badge, badgeLp);
+        // Bold Red Broadcast Network Emblem ("SF")
+        TextView netMark = makeText("SF", 14.5f, Color.WHITE, true);
+        ProStudioUi.applyTabularDisplay(netMark, 0.04f);
+        netMark.setGravity(Gravity.CENTER);
+        netMark.setBackground(UiTheme.roundedShape(this, 0xFFD50A0A, 8f, 0x38FFFFFF, 1f));
+        LinearLayout.LayoutParams markLp = new LinearLayout.LayoutParams(dp(32), dp(32));
+        markLp.rightMargin = dp(8);
+        row1.addView(netMark, markLp);
 
-        LinearLayout titleCol = new LinearLayout(this);
-        titleCol.setOrientation(LinearLayout.VERTICAL);
-        TextView title = makeText("Sideline Family", 16f, theme.textPrimary, true);
-        title.setSingleLine(true);
-        title.setLetterSpacing(-0.015f);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        TextView sub = makeText(
-                "PIXEL 10 PRO XL · A18 BETA · v" + getInstalledVersionName(),
-                9.8f,
-                theme.textSecondary,
-                true);
-        sub.setSingleLine(true);
-        sub.setLetterSpacing(0.05f);
-        sub.setEllipsize(TextUtils.TruncateAt.END);
-        titleCol.addView(title);
-        titleCol.addView(sub);
-        row1.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // Inline Tappable Division Selector Pill (Replaces stacked ruleBar + crushed title)
+        TextView divPill = makeText(lvl.shortName + " ▾", 12.5f, theme.textPrimary, true);
+        divPill.setSingleLine(true);
+        divPill.setEllipsize(TextUtils.TruncateAt.END);
+        divPill.setGravity(Gravity.CENTER_VERTICAL);
+        divPill.setMinHeight(dp(34));
+        divPill.setPadding(dp(10), dp(6), dp(10), dp(6));
+        divPill.setBackground(UiTheme.roundedShape(this, theme.glassTileBg, 10f, theme.glassRimStroke, 1f));
+        divPill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                soundEngine.triggerTick();
+                showRulebookPickerSheet();
+            }
+        });
+        UiTheme.attachSpringPress(divPill);
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        divLp.rightMargin = dp(8);
+        row1.addView(divPill, divLp);
 
-        // Quick action pills: Global Studio Search, Wake Lock, Whistle/Sound, OTA, Jumbotron, Day/Night, Share
-        row1.addView(makeTopIconChip(
-                ProStudioUi.ICON_RADAR,
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                "Global Sideline Studio Search",
+        // 3 Clean Primary Broadcast Controls + 1 Menu Button
+        TextView matchupChip = makeBroadcastNavChip(
+                "Matchup",
+                theme.glassTileBg,
+                theme.textPrimary,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         soundEngine.triggerTick();
-                        openGlobalStudioSearchNow = true;
+                        showSetupSheet();
+                    }
+                });
+        row1.addView(matchupChip);
+        row1.addView(spaceH(5));
+
+        TextView toolsChip = makeBroadcastNavChip(
+                "Tools",
+                GOLD_BANNER_BG,
+                GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        soundEngine.triggerTick();
                         showSidelineToolboxSheet();
                     }
-                }));
-
+                });
+        row1.addView(toolsChip);
         row1.addView(spaceH(5));
 
-        row1.addView(makeTopIconChip(
-                ProStudioUi.ICON_BRIGHTNESS,
-                keepScreenAwake ? theme.secondaryContainer : theme.glassTileBg,
-                keepScreenAwake ? theme.onSecondaryContainer : theme.textSecondary,
-                "Keep screen awake",
+        TextView saveChip = makeBroadcastNavChip(
+                game.sqliteId > 0 ? "Saved" : "Save",
+                theme.primary,
+                theme.onPrimary,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        keepScreenAwake = !keepScreenAwake;
-                        if (keepScreenAwake) {
-                            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                            toast("Screen Wake Lock enabled for sideline scoring");
-                        } else {
-                            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                            toast("Screen Wake Lock off");
-                        }
+                        game.sqliteId = dbHelper.upsertSavedGame(game);
+                        soundEngine.triggerTick();
+                        toast("Saved '" + game.title + "'");
                         renderTopAppBar();
+                        renderFloatingBottomDock();
                     }
-                }));
-
-        row1.addView(spaceH(5));
-
-        boolean snd = soundEngine.isEnabled();
-        row1.addView(makeTopIconChip(
-                snd ? ProStudioUi.ICON_SPEAKER_ON : ProStudioUi.ICON_SPEAKER_OFF,
-                snd ? theme.secondaryContainer : theme.glassTileBg,
-                snd ? theme.onSecondaryContainer : theme.textSecondary,
-                "Sound & whistle",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        soundEngine.setEnabled(!soundEngine.isEnabled());
-                        if (soundEngine.isEnabled()) soundEngine.triggerTick();
-                        renderTopAppBar();
-                    }
-                }));
-
+                });
+        row1.addView(saveChip);
         row1.addView(spaceH(5));
 
         boolean hasNewerOta = latestUpdateInfo != null && latestUpdateInfo.isNewer;
-        row1.addView(makeTopIconChip(
-                ProStudioUi.ICON_DOWNLOAD,
+        TextView menuBtn = makeBroadcastNavChip(
+                hasNewerOta ? "≡ •" : "≡",
                 hasNewerOta ? GOLD_BANNER_BG : theme.glassTileBg,
                 hasNewerOta ? GOLD_BANNER_FG : theme.textPrimary,
-                "GitHub OTA Updates",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showOtaUpdateSheet();
-                    }
-                }));
-
-        row1.addView(spaceH(5));
-
-        row1.addView(makeTopIconChip(
-                ProStudioUi.ICON_JUMBOTRON,
-                theme.glassTileBg,
-                GOLD_BANNER_BG,
-                "Jumbotron Arena Scoreboard",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         soundEngine.triggerTick();
-                        showJumbotronArenaDialog();
-                    }
-                }));
-
-        row1.addView(spaceH(5));
-
-        row1.addView(makeTopIconChip(
-                theme.isNight ? ProStudioUi.ICON_SUN : ProStudioUi.ICON_MOON,
-                theme.glassTileBg,
-                theme.textPrimary,
-                "Toggle Day/Night",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        toggleDayNightTheme();
-                    }
-                }));
-
-        row1.addView(spaceH(5));
-
-        TextView shareChip = makeTopChip(
-                "Share",
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        shareGameRecapNative();
+                        showBroadcastQuickMenuSheet();
                     }
                 });
-        ProStudioUi.attachStartIcon(
-                this, shareChip, ProStudioUi.ICON_SHARE, theme.onPrimaryContainer, 14.5f, 5f);
-        row1.addView(shareChip);
+        menuBtn.setMinimumWidth(dp(36));
+        row1.addView(menuBtn);
 
         topBarContainer.addView(row1);
 
-        // Floating Gold Capsule Update Banner when GitHub Release is newer (Geist Command Center parity)
+        // Gold Update Banner when GitHub Release is newer
         if (hasNewerOta) {
             LinearLayout banner = new LinearLayout(this);
             banner.setOrientation(LinearLayout.HORIZONTAL);
             banner.setGravity(Gravity.CENTER_VERTICAL);
-            banner.setPadding(dp(16), dp(9), dp(16), dp(9));
+            banner.setPadding(dp(14), dp(8), dp(14), dp(8));
             banner.setBackground(UiTheme.roundedShape(
-                    this, GOLD_BANNER_BG, 999f, 0x3314221B, 1f));
+                    this, GOLD_BANNER_BG, 12f, 0x3314221B, 1f));
 
             TextView leftTxt = makeText(
                     "Update " + latestUpdateInfo.tagName + " ready to install",
@@ -977,21 +928,21 @@ public class MainActivity extends Activity {
 
             LinearLayout.LayoutParams bannerLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            bannerLp.topMargin = dp(8);
+            bannerLp.topMargin = dp(6);
             topBarContainer.addView(banner, bannerLp);
         }
 
-        // Android 18 Beta Live Updates Capsule (shown when clock is running or off Scoreboard tab)
+        // Live Score Pill (shown only when clock is running on another tab)
         liveUpdatesPill = makeText("", 12f, theme.bugText, true);
         ProStudioUi.applyTabularSans(liveUpdatesPill, 0.01f);
         liveUpdatesPill.setGravity(Gravity.CENTER);
-        liveUpdatesPill.setPadding(dp(15), dp(7), dp(15), dp(7));
+        liveUpdatesPill.setPadding(dp(14), dp(6), dp(14), dp(6));
         liveUpdatesPill.setBackground(UiTheme.roundedShape(
-                this, theme.bugChassisBg, 999f, theme.glassRimStroke, 1.2f));
+                this, theme.bugChassisBg, 999f, 0x24FFFFFF, 1f));
         LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         pillLp.gravity = Gravity.CENTER_HORIZONTAL;
-        pillLp.topMargin = dp(7);
+        pillLp.topMargin = dp(6);
         liveUpdatesPill.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1005,15 +956,181 @@ public class MainActivity extends Activity {
         refreshLiveUpdatesPill();
     }
 
+    private TextView makeBroadcastNavChip(
+            String label, int bg, int fg, View.OnClickListener onClick) {
+        TextView tv = makeText(label, 12f, fg, true);
+        tv.setGravity(Gravity.CENTER);
+        tv.setMinHeight(dp(34));
+        tv.setPadding(dp(10), dp(5), dp(10), dp(5));
+        tv.setBackground(UiTheme.roundedShape(this, bg, 10f, theme.glassRimStroke, 1f));
+        tv.setOnClickListener(onClick);
+        UiTheme.attachSpringPress(tv);
+        return tv;
+    }
+
+    private void showBroadcastQuickMenuSheet() {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog dlg = createAndroid18BottomSheet(body);
+
+        TextView hdr = makeText("GAMEDAY BOOTH & SETTINGS", 17f, theme.textPrimary, true);
+        ProStudioUi.applyTabularDisplay(hdr, 0.04f);
+        body.addView(hdr);
+        body.addView(makeText(
+                "Sideline Family Broadcast Edition • v" + getInstalledVersionName(),
+                11.5f, theme.textSecondary, false));
+        body.addView(spaceV(12));
+
+        // 2-Column Clean Broadcast Booth Grid
+        LinearLayout r1 = new LinearLayout(this);
+        r1.setOrientation(LinearLayout.HORIZONTAL);
+        r1.addView(makePillButton("Search Tools", theme.primaryContainer, theme.onPrimaryContainer,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        openGlobalStudioSearchNow = true;
+                        showSidelineToolboxSheet();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        r1.addView(spaceH(8));
+        r1.addView(makePillButton("Voice Play Caller", GOLD_BANNER_BG, GOLD_BANNER_FG,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        launchVoicePlayCaller();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        body.addView(r1);
+        body.addView(spaceV(8));
+
+        LinearLayout r2 = new LinearLayout(this);
+        r2.setOrientation(LinearLayout.HORIZONTAL);
+        r2.addView(makePillButton("Film Room", theme.glassTileBg, theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        Wave12FlagshipSuite.showFilmRoomTelestratorSheet(
+                                MainActivity.this, theme, game);
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        r2.addView(spaceH(8));
+        r2.addView(makePillButton("Highlight Cam", theme.glassTileBg, theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showBroadcastHighlightCamSheet();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        body.addView(r2);
+        body.addView(spaceV(8));
+
+        LinearLayout r3 = new LinearLayout(this);
+        r3.setOrientation(LinearLayout.HORIZONTAL);
+        r3.addView(makePillButton("Jumbotron TV", theme.glassTileBg, theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showJumbotronArenaDialog();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        r3.addView(spaceH(8));
+        r3.addView(makePillButton("Share Recap", theme.glassTileBg, theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        shareGameRecapNative();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        body.addView(r3);
+        body.addView(spaceV(8));
+
+        boolean hasNewerOta = latestUpdateInfo != null && latestUpdateInfo.isNewer;
+        body.addView(makePillButton(
+                hasNewerOta
+                        ? ("Install App Update (" + latestUpdateInfo.tagName + ")")
+                        : ("Check App Updates (v" + getInstalledVersionName() + ")"),
+                hasNewerOta ? GOLD_BANNER_BG : theme.glassTileBg,
+                hasNewerOta ? GOLD_BANNER_FG : theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        showOtaUpdateSheet();
+                    }
+                }));
+        body.addView(spaceV(14));
+
+        body.addView(makeSectionMicroKicker("QUICK PREFERENCES"));
+        body.addView(spaceV(8));
+
+        LinearLayout prefsRow = new LinearLayout(this);
+        prefsRow.setOrientation(LinearLayout.HORIZONTAL);
+        boolean snd = soundEngine.isEnabled();
+        prefsRow.addView(makePillButton(
+                snd ? "Sound: ON" : "Sound: OFF",
+                snd ? theme.secondaryContainer : theme.glassTileBg,
+                snd ? theme.onSecondaryContainer : theme.textSecondary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        soundEngine.setEnabled(!soundEngine.isEnabled());
+                        if (soundEngine.isEnabled()) soundEngine.triggerTick();
+                        dlg.dismiss();
+                        renderTopAppBar();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        prefsRow.addView(spaceH(6));
+        prefsRow.addView(makePillButton(
+                keepScreenAwake ? "Awake: ON" : "Awake: OFF",
+                keepScreenAwake ? theme.secondaryContainer : theme.glassTileBg,
+                keepScreenAwake ? theme.onSecondaryContainer : theme.textSecondary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        keepScreenAwake = !keepScreenAwake;
+                        if (keepScreenAwake) {
+                            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                            toast("Screen Wake Lock enabled");
+                        } else {
+                            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                            toast("Screen Wake Lock off");
+                        }
+                        dlg.dismiss();
+                        renderTopAppBar();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        prefsRow.addView(spaceH(6));
+        prefsRow.addView(makePillButton(
+                theme.isNight ? "Daylight" : "Night",
+                theme.glassTileBg,
+                theme.textPrimary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        toggleDayNightTheme();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f));
+        body.addView(prefsRow);
+
+        dlg.show();
+    }
+
     private View makeTopIconChip(
             int iconId, int bg, int fg, String contentDesc, View.OnClickListener onClick) {
         FrameLayout box = new FrameLayout(this);
-        box.setMinimumHeight(dp(38));
-        box.setMinimumWidth(dp(38));
-        box.setPadding(dp(9), dp(7), dp(9), dp(7));
-        box.setBackground(UiTheme.roundedShape(this, bg, 999f, theme.glassRimStroke, 1f));
+        box.setMinimumHeight(dp(36));
+        box.setMinimumWidth(dp(36));
+        box.setPadding(dp(8), dp(6), dp(8), dp(6));
+        box.setBackground(UiTheme.roundedShape(this, bg, 10f, theme.glassRimStroke, 1f));
         box.setContentDescription(contentDesc);
-        ImageView iv = ProStudioUi.makeIconView(this, iconId, fg, 16.5f);
+        ImageView iv = ProStudioUi.makeIconView(this, iconId, fg, 16f);
         box.addView(iv, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1024,12 +1141,12 @@ public class MainActivity extends Activity {
     }
 
     private TextView makeTopChip(String label, int bg, int fg, View.OnClickListener onClick) {
-        TextView tv = makeText(label, 12.5f, fg, true);
+        TextView tv = makeText(label, 12.2f, fg, true);
         tv.setGravity(Gravity.CENTER);
-        tv.setMinHeight(dp(38));
-        tv.setMinimumWidth(dp(38));
-        tv.setPadding(dp(12), dp(6), dp(12), dp(6));
-        tv.setBackground(UiTheme.roundedShape(this, bg, 999f, theme.glassRimStroke, 1f));
+        tv.setMinHeight(dp(36));
+        tv.setMinimumWidth(dp(36));
+        tv.setPadding(dp(11), dp(5), dp(11), dp(5));
+        tv.setBackground(UiTheme.roundedShape(this, bg, 10f, theme.glassRimStroke, 1f));
         tv.setOnClickListener(onClick);
         UiTheme.attachSpringPress(tv);
         return tv;
@@ -1037,7 +1154,7 @@ public class MainActivity extends Activity {
 
     private void refreshLiveUpdatesPill() {
         if (liveUpdatesPill == null) return;
-        boolean show = gameClockRunning || !"scoreboard".equals(activeTab);
+        boolean show = !"scoreboard".equals(activeTab);
         liveUpdatesPill.setVisibility(show ? View.VISIBLE : View.GONE);
         if (show) {
             String dot = gameClockRunning ? "● LIVE  " : "";
@@ -1048,12 +1165,12 @@ public class MainActivity extends Activity {
     }
 
     // =========================================================================
-    // ANDROID 18 BETA • PIXEL 10 PRO XL FROSTED CAPSULE BOTTOM NAVIGATION DOCK
+    // 5-TAB BROADCAST BOTTOM NAVIGATION BAR (GAME • LIVE • ROSTERS • SEASON • RULES)
     // =========================================================================
     private void renderFloatingBottomDock() {
         bottomDock.removeAllViews();
         bottomDock.setBackground(UiTheme.roundedShape(
-                this, theme.glassDockBg, 999f, theme.glassRimStroke, 1.25f));
+                this, theme.glassDockBg, 18f, theme.glassRimStroke, 1f));
         if (Build.VERSION.SDK_INT >= 21) {
             bottomDock.setElevation(dp(14));
         }
@@ -1062,11 +1179,11 @@ public class MainActivity extends Activity {
         int gamesCount = dbHelper.listSavedGames().size();
         int liveCount = liveHubCtrl != null ? liveHubCtrl.getInProgressCount() : 0;
 
-        addDockItem("scoreboard", "Score", ProStudioUi.ICON_FOOTBALL, 0);
+        addDockItem("scoreboard", "Game", ProStudioUi.ICON_FOOTBALL, 0);
         addDockItem("live", "Live", ProStudioUi.ICON_LIVE_SIGNAL, liveCount);
-        addDockItem("roster", "Players", ProStudioUi.ICON_PLAYERS, playerCount);
-        addDockItem("games", "Season", ProStudioUi.ICON_SAVE, gamesCount);
-        addDockItem("rules", "Rules", ProStudioUi.ICON_RULES, 19);
+        addDockItem("roster", "Rosters", ProStudioUi.ICON_PLAYERS, playerCount);
+        addDockItem("games", "Season", ProStudioUi.ICON_TROPHY, gamesCount);
+        addDockItem("rules", "Rules", ProStudioUi.ICON_RULES, 0);
     }
 
     private void addDockItem(final String tabId, String label, int iconId, int count) {
@@ -1076,20 +1193,20 @@ public class MainActivity extends Activity {
         item.setGravity(Gravity.CENTER);
         item.setPadding(dp(2), dp(5), dp(2), dp(5));
 
-        int iconTint = active ? theme.onSecondaryContainer : theme.textSecondary;
+        int iconTint = active ? GOLD_BANNER_FG : theme.textSecondary;
         LinearLayout pill = new LinearLayout(this);
         pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER);
-        pill.setMinimumWidth(dp(54));
-        pill.setMinimumHeight(dp(32));
-        pill.setPadding(dp(10), dp(5), dp(10), dp(5));
+        pill.setMinimumWidth(dp(50));
+        pill.setMinimumHeight(dp(28));
+        pill.setPadding(dp(9), dp(4), dp(9), dp(4));
         if (active) {
             pill.setBackground(UiTheme.roundedShape(
-                    this, theme.secondaryContainer, 999f, theme.glassRimStroke, 1f));
+                    this, GOLD_BANNER_BG, 10f, 0, 0f));
         }
-        pill.addView(ProStudioUi.makeIconView(this, iconId, iconTint, 16.5f));
+        pill.addView(ProStudioUi.makeIconView(this, iconId, iconTint, 16f));
         if (count > 0) {
-            TextView countTv = makeText(String.valueOf(count), 10.8f, iconTint, true);
+            TextView countTv = makeText(String.valueOf(count), 10.5f, iconTint, true);
             ProStudioUi.applyTabularSans(countTv, 0f);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1181,35 +1298,32 @@ public class MainActivity extends Activity {
     }
 
     // =========================================================================
-    // TAB 1: LIVE SCOREBOARD, CLOCKS, OVERTIME, PENALTY & CANVAS FIELD
+    // TAB 1: ESPN / FOX SPORTS GAMECAST SCOREBOARD, LIVE FIELD & 1-THUMB SCORING
     // =========================================================================
     private void buildScoreboardTab() {
         final FootballRulesEngine.LevelSpec lvl = FootballRulesEngine.getLevelById(game.levelId);
         boolean castOn = safetyCastMgr != null && safetyCastMgr.isBleacherCastEnabled();
         boolean ltgActive = safetyCastMgr != null && safetyCastMgr.isLightningDelayActive();
-        boolean paActive = paAnnouncer != null && paAnnouncer.getPaMode() != StadiumPaAnnouncer.MODE_OFF;
-        String activeMatchId = PlayoffGazetteAndAwards.getActiveBracketMatchId(this);
 
-        // 1. Clean Single-Line Active Division Capsule
-        LinearLayout ruleBar = new LinearLayout(this);
-        ruleBar.setOrientation(LinearLayout.HORIZONTAL);
-        ruleBar.setGravity(Gravity.CENTER_VERTICAL);
-        ruleBar.setPadding(dp(14), dp(10), dp(12), dp(10));
-        ruleBar.setBackground(UiTheme.roundedShape(
-                this, theme.glassCardBg, 22f, theme.glassRimStroke, 1f));
-
-        TextView ruleNameTv = makeText(lvl.shortName.toUpperCase(Locale.US), 13.5f, theme.textPrimary, true);
-        ProStudioUi.applyTabularDisplay(ruleNameTv, 0.03f);
-        ProStudioUi.attachStartIcon(
-                this, ruleNameTv, ProStudioUi.ICON_SHIELD, theme.primary, 15.5f, 6f);
-        ruleBar.addView(ruleNameTv, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
+        // Compact BAYFL Division Status Bar (only shown when a BAYFL division is active)
         if (BayflLeagueManager.isBayflLevel(game.levelId)) {
-            boolean playoffOt = BayflLeagueManager.isPlayoffOvertimeEnabled(this);
+            LinearLayout bayflBar = new LinearLayout(this);
+            bayflBar.setOrientation(LinearLayout.HORIZONTAL);
+            bayflBar.setGravity(Gravity.CENTER_VERTICAL);
+            bayflBar.setPadding(dp(12), dp(8), dp(12), dp(8));
+            bayflBar.setBackground(UiTheme.roundedShape(
+                    this, theme.glassCardBg, 14f, theme.glassRimStroke, 1f));
+
+            TextView bLbl = makeText("2026 BAYFL • " + lvl.shortName.toUpperCase(Locale.US),
+                    11.5f, theme.textPrimary, true);
+            ProStudioUi.applyTabularDisplay(bLbl, 0.03f);
+            bayflBar.addView(bLbl, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
             if (!"bayfl_flag".equals(game.levelId)) {
-                ruleBar.addView(makeTopChip(
-                        playoffOt ? "OT ON" : "Reg Ties",
+                boolean playoffOt = BayflLeagueManager.isPlayoffOvertimeEnabled(this);
+                bayflBar.addView(makeTopChip(
+                        playoffOt ? "Playoff OT" : "Reg Ties",
                         playoffOt ? GOLD_BANNER_BG : theme.glassTileBg,
                         playoffOt ? GOLD_BANNER_FG : theme.textSecondary,
                         new View.OnClickListener() {
@@ -1219,132 +1333,31 @@ public class MainActivity extends Activity {
                                 BayflLeagueManager.setPlayoffOvertimeEnabled(MainActivity.this, next);
                                 soundEngine.triggerTick();
                                 toast(next
-                                        ? "BAYFL Playoffs / Championship Mode: PIAA 10-Yd Overtime enabled"
-                                        : "BAYFL Regular Season Mode: Ties stand (+1 Standings Pt)");
+                                        ? "BAYFL Playoffs Mode: PIAA 10-Yd Overtime enabled"
+                                        : "BAYFL Regular Season Mode: Ties stand (+1 Pt)");
                                 renderCurrentTab();
                             }
                         }));
-                ruleBar.addView(spaceH(6));
+                bayflBar.addView(spaceH(6));
             }
-            ruleBar.addView(makeTopChip(
-                    "BAYFL",
-                    theme.secondaryContainer,
-                    theme.onSecondaryContainer,
+            bayflBar.addView(makeTopChip("Clubs", theme.glassTileBg, theme.textPrimary,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
                             showBayflYouthHubSheet();
                         }
                     }));
-            ruleBar.addView(spaceH(6));
+            contentColumn.addView(bayflBar);
+            contentColumn.addView(spaceV(10));
         }
-
-        ruleBar.addView(makeTopChip(
-                "Switch ▾",
-                theme.primaryContainer,
-                theme.onPrimaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showRulebookPickerSheet();
-                    }
-                }));
-        ruleBar.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showRulebookPickerSheet();
-            }
-        });
-        contentColumn.addView(ruleBar);
-        contentColumn.addView(spaceV(10));
-
-        // 2. Spacious 4-Pill Primary Gameday Action Bar (custom 2dp geometric vector icons)
-        LinearLayout actionRow = new LinearLayout(this);
-        actionRow.setOrientation(LinearLayout.HORIZONTAL);
-        actionRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView voiceBtn = makePillButton(
-                "Voice",
-                GOLD_BANNER_BG,
-                GOLD_BANNER_FG,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        launchVoicePlayCaller();
-                    }
-                });
-        ProStudioUi.attachStartIcon(this, voiceBtn, ProStudioUi.ICON_MIC, GOLD_BANNER_FG, 15.5f, 5f);
-        actionRow.addView(voiceBtn, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        actionRow.addView(spaceH(8));
-
-        TextView camBtn = makePillButton(
-                "Cam",
-                theme.secondaryContainer,
-                theme.onSecondaryContainer,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showBroadcastHighlightCamSheet();
-                    }
-                });
-        ProStudioUi.attachStartIcon(
-                this, camBtn, ProStudioUi.ICON_CAM, theme.onSecondaryContainer, 15.5f, 5f);
-        actionRow.addView(camBtn, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.95f));
-        actionRow.addView(spaceH(8));
-
-        boolean anyLiveTool = paActive || castOn || ltgActive || liveEspnSyncActive || !activeMatchId.isEmpty();
-        TextView toolboxBtn = makePillButton(
-                anyLiveTool ? "Tools •" : "Tools",
-                theme.glassCardBg,
-                theme.textPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showSidelineToolboxSheet();
-                    }
-                });
-        ProStudioUi.attachStartIcon(
-                this, toolboxBtn, ProStudioUi.ICON_TOOLS, theme.textPrimary, 15.5f, 5f);
-        actionRow.addView(toolboxBtn, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.05f));
-        actionRow.addView(spaceH(8));
-
-        TextView saveBtn = makePillButton(
-                game.sqliteId > 0 ? "Saved" : "Save",
-                theme.primary,
-                theme.onPrimary,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        game.sqliteId = dbHelper.upsertSavedGame(game);
-                        soundEngine.triggerTick();
-                        toast("Saved '" + game.title + "' to your Pixel!");
-                        renderFloatingBottomDock();
-                        renderCurrentTab();
-                    }
-                });
-        ProStudioUi.attachStartIcon(
-                this,
-                saveBtn,
-                game.sqliteId > 0 ? ProStudioUi.ICON_CHECK : ProStudioUi.ICON_SAVE,
-                theme.onPrimary,
-                15f,
-                5f);
-        actionRow.addView(saveBtn, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.95f));
-
-        contentColumn.addView(actionRow);
-        contentColumn.addView(spaceV(14));
 
         // Active 30-Minute PIAA / NFHS Lightning Delay Safety Banner
         if (ltgActive) {
             LinearLayout ltgBar = new LinearLayout(this);
             ltgBar.setOrientation(LinearLayout.VERTICAL);
-            ltgBar.setPadding(dp(16), dp(13), dp(16), dp(13));
+            ltgBar.setPadding(dp(14), dp(11), dp(14), dp(11));
             ltgBar.setBackground(UiTheme.roundedShape(
-                    this, theme.errorContainer, 22f, 0x66FF5C6C, 1.5f));
+                    this, theme.errorContainer, 16f, 0x66FF5C6C, 1.5f));
 
             int rem = safetyCastMgr.getLightningRemainingSeconds();
             tvLightningBannerCountdown = makeText(
@@ -1356,7 +1369,7 @@ public class MainActivity extends Activity {
 
             LinearLayout ltgActs = new LinearLayout(this);
             ltgActs.setOrientation(LinearLayout.HORIZONTAL);
-            ltgActs.addView(makeTopChip("New Flash / Thunder (Reset 30:00)", GOLD_BANNER_BG, GOLD_BANNER_FG,
+            ltgActs.addView(makeTopChip("New Flash (Reset 30:00)", GOLD_BANNER_BG, GOLD_BANNER_FG,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -1370,13 +1383,13 @@ public class MainActivity extends Activity {
                         public void onClick(View v) {
                             safetyCastMgr.clearLightningDelay();
                             soundEngine.triggerTick();
-                            toast("Lightning Delay cleared — safe to resume warmup & play.");
+                            toast("Lightning Delay cleared — safe to resume play.");
                             renderCurrentTab();
                         }
                     }));
             ltgBar.addView(ltgActs);
             contentColumn.addView(ltgBar);
-            contentColumn.addView(spaceV(14));
+            contentColumn.addView(spaceV(10));
         }
 
         // Active Live Bleacher QR Cast Strip
@@ -1384,9 +1397,9 @@ public class MainActivity extends Activity {
             LinearLayout castBar = new LinearLayout(this);
             castBar.setOrientation(LinearLayout.HORIZONTAL);
             castBar.setGravity(Gravity.CENTER_VERTICAL);
-            castBar.setPadding(dp(15), dp(10), dp(15), dp(10));
+            castBar.setPadding(dp(14), dp(9), dp(14), dp(9));
             castBar.setBackground(UiTheme.roundedShape(
-                    this, theme.secondaryContainer, 20f, theme.glassRimStroke, 1f));
+                    this, theme.secondaryContainer, 14f, theme.glassRimStroke, 1f));
 
             String queueNote = safetyCastMgr.isOfflineQueued()
                     ? " (Offline Queued)"
@@ -1402,24 +1415,24 @@ public class MainActivity extends Activity {
                 }
             }));
             contentColumn.addView(castBar);
-            contentColumn.addView(spaceV(14));
+            contentColumn.addView(spaceV(10));
         }
 
         if (liveEspnSyncActive && !liveEspnEventId.isEmpty()) {
             LinearLayout syncBar = new LinearLayout(this);
             syncBar.setOrientation(LinearLayout.HORIZONTAL);
             syncBar.setGravity(Gravity.CENTER_VERTICAL);
-            syncBar.setPadding(dp(15), dp(10), dp(15), dp(10));
+            syncBar.setPadding(dp(14), dp(9), dp(14), dp(9));
             syncBar.setBackground(UiTheme.roundedShape(
-                    this, theme.secondaryContainer, 20f, theme.glassRimStroke, 1f));
+                    this, theme.secondaryContainer, 14f, theme.glassRimStroke, 1f));
 
             TextView syncTxt = makeText(
-                    "ESPN AUTO-SYNC (20s) • " + liveEspnMatchLabel,
+                    "ESPN AUTO-SYNC • " + liveEspnMatchLabel,
                     12f, theme.onSecondaryContainer, true);
             syncBar.addView(syncTxt, new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            syncBar.addView(makeTopChip("Sync Now", theme.primary, theme.onPrimary, new View.OnClickListener() {
+            syncBar.addView(makeTopChip("Sync", theme.primary, theme.onPrimary, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     syncAttachedLiveEspnGameOnce(false);
@@ -1434,14 +1447,15 @@ public class MainActivity extends Activity {
             }));
 
             contentColumn.addView(syncBar);
-            contentColumn.addView(spaceV(14));
+            contentColumn.addView(spaceV(10));
         }
 
+        // 1. Live NFL & NCAA Score Ticker Crawl (when active)
         if (liveHubCtrl != null) {
             View rzTicker = liveHubCtrl.buildScoreboardRedZoneTicker(theme);
             if (rzTicker != null) {
                 contentColumn.addView(rzTicker);
-                contentColumn.addView(spaceV(12));
+                contentColumn.addView(spaceV(10));
             }
         }
 
@@ -1457,46 +1471,64 @@ public class MainActivity extends Activity {
                 });
         if (scoutBanner != null) {
             contentColumn.addView(scoutBanner);
+            contentColumn.addView(spaceV(10));
+        }
+
+        // 2. ESPN / FOX Sports Horizontal Network Scorebug
+        contentColumn.addView(buildScorebugCard(lvl));
+        contentColumn.addView(spaceV(12));
+
+        // Overtime & Post-TD Conversion Prompts (only when active)
+        if (game.getOtNumber() > 0 && !"final".equals(game.status)) {
+            contentColumn.addView(buildOvertimeCard(lvl));
             contentColumn.addView(spaceV(12));
         }
 
-        // 2b. V6.0 Role-Adaptive Persona Workspace Dock (All-Pro, Family Fan, Head Coach, Referee)
-        contentColumn.addView(
-                Wave14V6MajorSuite.buildPersonaWorkspaceDockView(
-                        this, theme, game, dbHelper, soundEngine, buildV6PersonaCallbacks()));
-        contentColumn.addView(spaceV(12));
-
-        // 3. Android 18 Photographic Broadcast Scorebug
-        contentColumn.addView(buildScorebugCard(lvl));
-        contentColumn.addView(spaceV(10));
-
-        // 3b. Wave 1 Fast-Break Shortcuts, One-Thumb Quick-Correction Bar & 0:00 Transition Banner
-        contentColumn.addView(
-                Wave28FastBreakErgonomicsSuite.buildFastBreakScoreboardDeckView(
-                        this, theme, game, lvl, soundEngine, buildWave28FastBreakCallbacks()));
-        contentColumn.addView(spaceV(12));
-
-        // 4. Step-by-Step Overtime Engine Card (when in OT)
-        if (game.getOtNumber() > 0 && !"final".equals(game.status)) {
-            contentColumn.addView(buildOvertimeCard(lvl));
-            contentColumn.addView(spaceV(16));
-        }
-
-        // 5. Post-Touchdown Extra Point / Conversion Prompt Card
         if (game.pendingPatSide != null) {
             contentColumn.addView(buildPatConversionCard(lvl));
-            contentColumn.addView(spaceV(16));
+            contentColumn.addView(spaceV(12));
         }
 
-        // 6. Photographic Scoring Action Studio
-        contentColumn.addView(buildScoringPadCard(lvl));
-        contentColumn.addView(spaceV(16));
-
-        // 7. Interactive Native Canvas Football Field & Single-Row Snap Bar
+        // 3. Interactive Canvas Broadcast Field & Drive Snap Bar (Directly beneath Scorebug like ESPN Gamecast)
         contentColumn.addView(buildFieldTrackerCard(lvl));
-        contentColumn.addView(spaceV(16));
+        contentColumn.addView(spaceV(12));
 
-        // 8. Unified 4-Tab Broadcast Telemetry Dock (BOX | PLAYS | WIN AI | DRIVES) + 3 Photo Mini-Cards
+        // 4. Effortless 1-Thumb Broadcast Scoring Pad
+        contentColumn.addView(buildScoringPadCard(lvl));
+        contentColumn.addView(spaceV(12));
+
+        // 5. Tucked Quick-Fix Score & Role Presets Drawer (Zero permanent main-screen clutter)
+        LinearLayout shortcutsCard = makeGlassCard(theme.glassCardBg);
+        shortcutsCard.setPadding(dp(14), dp(10), dp(14), dp(10));
+        LinearLayout scHdr = new LinearLayout(this);
+        scHdr.setOrientation(LinearLayout.HORIZONTAL);
+        scHdr.setGravity(Gravity.CENTER_VERTICAL);
+        scHdr.addView(makeText("Quick-Fix Score & Role Presets", 12.5f, theme.textSecondary, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        scHdr.addView(makeText(scoreboardShortcutsExpanded ? "▴" : "▾", 14f, theme.textSecondary, true));
+        scHdr.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                scoreboardShortcutsExpanded = !scoreboardShortcutsExpanded;
+                soundEngine.triggerTick();
+                renderCurrentTab();
+            }
+        });
+        shortcutsCard.addView(scHdr);
+        if (scoreboardShortcutsExpanded) {
+            shortcutsCard.addView(spaceV(10));
+            shortcutsCard.addView(
+                    Wave28FastBreakErgonomicsSuite.buildFastBreakScoreboardDeckView(
+                            this, theme, game, lvl, soundEngine, buildWave28FastBreakCallbacks()));
+            shortcutsCard.addView(spaceV(10));
+            shortcutsCard.addView(
+                    Wave14V6MajorSuite.buildPersonaWorkspaceDockView(
+                            this, theme, game, dbHelper, soundEngine, buildV6PersonaCallbacks()));
+        }
+        contentColumn.addView(shortcutsCard);
+        contentColumn.addView(spaceV(12));
+
+        // 6. Clean ESPN Box Score, Play-by-Play, Win Prob & Drive Chart Card
         contentColumn.addView(buildTelemetryDockCard(lvl));
     }
 
@@ -3770,87 +3802,115 @@ public class MainActivity extends Activity {
     private View buildScorebugCard(final FootballRulesEngine.LevelSpec lvl) {
         LinearLayout bug = new LinearLayout(this);
         bug.setOrientation(LinearLayout.VERTICAL);
-        bug.setPadding(dp(18), dp(18), dp(18), dp(18));
+        bug.setPadding(dp(2), dp(2), dp(2), dp(2));
         bug.setBackground(ProStudioUi.createPhotographicCardDrawable(
                 this,
                 R.drawable.bg_stadium_hero,
                 game.parseAwayColor(),
                 game.parseHomeColor(),
-                28f,
-                136));
+                18f,
+                156));
 
-        // Top Center Clock & Situation Island (translucent glass so floodlit stadium photo shines through)
-        LinearLayout island = new LinearLayout(this);
-        island.setOrientation(LinearLayout.VERTICAL);
-        island.setGravity(Gravity.CENTER_HORIZONTAL);
-        island.setPadding(dp(14), dp(12), dp(14), dp(12));
-        island.setBackground(UiTheme.roundedShape(this, 0x8C070D14, 24f, 0x26FFFFFF, 1f));
+        // 1. Horizontal ESPN / FOX Broadcast Matchup Wings: [AWAY WING | Divider | HOME WING]
+        LinearLayout teamsRow = new LinearLayout(this);
+        teamsRow.setOrientation(LinearLayout.HORIZONTAL);
+        teamsRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        LinearLayout statusRow = new LinearLayout(this);
-        statusRow.setOrientation(LinearLayout.HORIZONTAL);
-        statusRow.setGravity(Gravity.CENTER);
-        TextView periodFullTv = makeText(game.getPeriodFullLabel(), 12.5f, theme.bugText, true);
-        ProStudioUi.applyMicroLabel(periodFullTv);
-        statusRow.addView(periodFullTv);
-        int diff = Math.abs(game.awayScore - game.homeScore);
-        if (isMercyRunningClockActive(lvl)) {
-            statusRow.addView(spaceH(8));
-            String mercyTxt = (BayflLeagueManager.isBayflLevel(lvl.id) && diff >= 35)
-                    ? "35+ PIAA MERCY"
-                    : (BayflLeagueManager.isBayflLevel(lvl.id) ? "22+ MERCY CLOCK" : "RUNNING CLOCK");
-            TextView mercy = makeText(mercyTxt, 10.5f, theme.bugLedGold, true);
-            ProStudioUi.applyMicroLabel(mercy);
-            mercy.setPadding(dp(8), dp(2), dp(8), dp(2));
-            mercy.setBackground(UiTheme.roundedShape(this, 0x33FCC934, 999f, 0, 0f));
-            statusRow.addView(mercy);
-        }
-        island.addView(statusRow);
-        island.addView(spaceV(8));
+        teamsRow.addView(
+                buildTeamBugColumn("away", game.awayName, game.awayScore, game.awayTimeouts,
+                        game.parseAwayColor(), game.awayLogoUrl, lvl.timeoutsPerHalf, false),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Dual Clocks Row (Main Game Clock + Secondary Play/Pass/5-Miss Clock)
-        LinearLayout dualClocks = new LinearLayout(this);
-        dualClocks.setOrientation(LinearLayout.HORIZONTAL);
-        dualClocks.setGravity(Gravity.CENTER);
+        View midDivider = new View(this);
+        midDivider.setBackgroundColor(0x22FFFFFF);
+        teamsRow.addView(midDivider, new LinearLayout.LayoutParams(
+                dp(1), ViewGroup.LayoutParams.MATCH_PARENT));
+
+        teamsRow.addView(
+                buildTeamBugColumn("home", game.homeName, game.homeScore, game.homeTimeouts,
+                        game.parseHomeColor(), game.homeLogoUrl, lvl.timeoutsPerHalf, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        bug.addView(teamsRow);
+
+        // 2. Docked Broadcast Lower-Third Clock & FOX/ESPN Gold Situation Strip
+        LinearLayout lowerThird = new LinearLayout(this);
+        lowerThird.setOrientation(LinearLayout.VERTICAL);
+        lowerThird.setPadding(dp(12), dp(9), dp(12), dp(10));
+        lowerThird.setBackground(UiTheme.roundedShape(this, 0xE6070A10, 15f, 0x1AFFFFFF, 1f));
+
+        LinearLayout clockSitRow = new LinearLayout(this);
+        clockSitRow.setOrientation(LinearLayout.HORIZONTAL);
+        clockSitRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        // Period + Game Clock + Play Clock on Left
+        LinearLayout leftClockGroup = new LinearLayout(this);
+        leftClockGroup.setOrientation(LinearLayout.HORIZONTAL);
+        leftClockGroup.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView periodShortTv = makeText(game.getPeriodFullLabel(), 11f, 0xFFCBD5E1, true);
+        ProStudioUi.applyTabularDisplay(periodShortTv, 0.06f);
+        leftClockGroup.addView(periodShortTv);
+        leftClockGroup.addView(spaceH(8));
 
         tvClockReadout = makeText(
                 GameState.formatClock(game.clockSeconds),
-                34f,
-                gameClockRunning ? theme.bugRunningGreen : theme.bugLedGold,
+                24f,
+                gameClockRunning ? theme.bugRunningGreen : Color.WHITE,
                 true);
-        ProStudioUi.applyTabularDisplay(tvClockReadout, 0.03f);
-        tvClockReadout.setPadding(dp(18), dp(5), dp(18), dp(5));
-        tvClockReadout.setBackground(UiTheme.roundedShape(this, 0x66000000, 18f, 0x24FFFFFF, 1f));
-        dualClocks.addView(tvClockReadout);
-
-        dualClocks.addView(spaceH(10));
+        ProStudioUi.applyTabularDisplay(tvClockReadout, 0.02f);
+        leftClockGroup.addView(tvClockReadout);
+        leftClockGroup.addView(spaceH(8));
 
         LinearLayout pcBox = new LinearLayout(this);
-        pcBox.setOrientation(LinearLayout.VERTICAL);
-        pcBox.setGravity(Gravity.CENTER);
-        pcBox.setPadding(dp(14), dp(5), dp(14), dp(5));
-        pcBox.setBackground(UiTheme.roundedShape(this, 0x66000000, 18f, 0x24FFFFFF, 1f));
-        tvPlayClockCaption = makeText(playClockLabel, 9.5f, theme.bugMuted, true);
+        pcBox.setOrientation(LinearLayout.HORIZONTAL);
+        pcBox.setGravity(Gravity.CENTER_VERTICAL);
+        pcBox.setPadding(dp(7), dp(3), dp(7), dp(3));
+        pcBox.setBackground(UiTheme.roundedShape(this, 0x22FFFFFF, 6f, 0, 0f));
+        tvPlayClockCaption = makeText(playClockLabel, 9f, theme.bugMuted, true);
         ProStudioUi.applyMicroLabel(tvPlayClockCaption);
-        tvPlayClockReadout = makeText(formatPlayClock(), 17f, 0xFFFF945C, true);
-        ProStudioUi.applyTabularDisplay(tvPlayClockReadout, 0.02f);
         pcBox.addView(tvPlayClockCaption);
+        pcBox.addView(spaceH(4));
+        tvPlayClockReadout = makeText(formatPlayClock(), 12.5f, 0xFFFF945C, true);
+        ProStudioUi.applyTabularDisplay(tvPlayClockReadout, 0.02f);
         pcBox.addView(tvPlayClockReadout);
-        dualClocks.addView(pcBox);
+        leftClockGroup.addView(pcBox);
 
-        island.addView(dualClocks);
-        island.addView(spaceV(8));
+        clockSitRow.addView(leftClockGroup, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView downPill = makeText(game.formatDownAndDistance().toUpperCase(Locale.US), 12.5f, theme.bugText, true);
+        // FOX / ESPN Gold Down & Distance Pill on Right
+        TextView downPill = makeText(
+                game.formatDownAndDistance().toUpperCase(Locale.US),
+                12f,
+                0xFF090C11,
+                true);
         ProStudioUi.applyTabularDisplay(downPill, 0.04f);
-        downPill.setPadding(dp(14), dp(5), dp(14), dp(5));
-        downPill.setBackground(UiTheme.roundedShape(this, theme.bugPillBg, 999f, 0, 0f));
-        island.addView(downPill);
-        island.addView(spaceV(10));
+        downPill.setSingleLine(true);
+        downPill.setEllipsize(TextUtils.TruncateAt.END);
+        downPill.setPadding(dp(10), dp(4), dp(10), dp(4));
+        downPill.setBackground(UiTheme.roundedShape(this, GOLD_BANNER_BG, 6f, 0, 0f));
+        clockSitRow.addView(downPill);
 
-        // 1 Clean Primary Broadcast Clock Row: Start/Pause | ▶ Play Clock | Clock & Qtr ▾
+        lowerThird.addView(clockSitRow);
+
+        int diff = Math.abs(game.awayScore - game.homeScore);
+        if (isMercyRunningClockActive(lvl)) {
+            lowerThird.addView(spaceV(5));
+            String mercyTxt = (BayflLeagueManager.isBayflLevel(lvl.id) && diff >= 35)
+                    ? "35+ PIAA RUNNING MERCY CLOCK ACTIVE"
+                    : (BayflLeagueManager.isBayflLevel(lvl.id) ? "22+ BAYFL MERCY CLOCK ACTIVE" : "RUNNING MERCY CLOCK ACTIVE");
+            TextView mercy = makeText(mercyTxt, 10f, theme.bugLedGold, true);
+            ProStudioUi.applyMicroLabel(mercy);
+            lowerThird.addView(mercy);
+        }
+
+        lowerThird.addView(spaceV(8));
+
+        // Single Clean Clock Control Bar: Start/Pause | ▶ Play Clock | Clock ▾
         LinearLayout primaryClockRow = new LinearLayout(this);
         primaryClockRow.setOrientation(LinearLayout.HORIZONTAL);
-        primaryClockRow.setGravity(Gravity.CENTER);
+        primaryClockRow.setGravity(Gravity.CENTER_VERTICAL);
 
         btnClockToggle = makeBugChip(
                 gameClockRunning ? "Pause Clock" : "Start Clock",
@@ -3862,12 +3922,13 @@ public class MainActivity extends Activity {
                         toggleMainClock();
                     }
                 });
-        primaryClockRow.addView(btnClockToggle);
-        primaryClockRow.addView(spaceH(8));
+        primaryClockRow.addView(btnClockToggle, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f));
+        primaryClockRow.addView(spaceH(6));
 
         btnPlayClockToggle = makeBugChip(
                 playClockRunning ? "Stop Timer" : ("▶ " + playClockLabel),
-                0x33FCC934,
+                0x2EFCC934,
                 theme.bugLedGold,
                 new View.OnClickListener() {
                     @Override
@@ -3875,11 +3936,12 @@ public class MainActivity extends Activity {
                         toggleSecondaryPlayClock();
                     }
                 });
-        primaryClockRow.addView(btnPlayClockToggle);
-        primaryClockRow.addView(spaceH(8));
+        primaryClockRow.addView(btnPlayClockToggle, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.95f));
+        primaryClockRow.addView(spaceH(6));
 
         primaryClockRow.addView(makeBugChip(
-                scorebugClockDrawerExpanded ? "Clock & Qtr ▴" : "Clock & Qtr ▾",
+                scorebugClockDrawerExpanded ? "Clock ▴" : "Clock ▾",
                 scorebugClockDrawerExpanded ? 0x38FFFFFF : theme.bugPillBg,
                 theme.bugText,
                 new View.OnClickListener() {
@@ -3889,12 +3951,13 @@ public class MainActivity extends Activity {
                         soundEngine.triggerTick();
                         renderCurrentTab();
                     }
-                }));
-        island.addView(primaryClockRow);
+                }), new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.85f));
+        lowerThird.addView(primaryClockRow);
 
-        // Collapsible Clock Adjustments, Presets & Quarter/OT Admin Drawer
+        // Progressive Clock & Period Admin Drawer
         if (scorebugClockDrawerExpanded) {
-            island.addView(spaceV(10));
+            lowerThird.addView(spaceV(8));
 
             HorizontalScrollView pcScroll = new HorizontalScrollView(this);
             pcScroll.setHorizontalScrollBarEnabled(false);
@@ -3931,8 +3994,8 @@ public class MainActivity extends Activity {
                 }));
             }
             pcScroll.addView(pcRow);
-            island.addView(pcScroll);
-            island.addView(spaceV(8));
+            lowerThird.addView(pcScroll);
+            lowerThird.addView(spaceV(6));
 
             HorizontalScrollView perScroll = new HorizontalScrollView(this);
             perScroll.setHorizontalScrollBarEnabled(false);
@@ -3996,29 +4059,10 @@ public class MainActivity extends Activity {
                 }
             }));
             perScroll.addView(perRow);
-            island.addView(perScroll);
+            lowerThird.addView(perScroll);
         }
 
-        bug.addView(island);
-        bug.addView(spaceV(14));
-
-        // Away vs Home Team Score Columns Side-by-Side (tapping either team highlights it & colors the app!)
-        LinearLayout teamsRow = new LinearLayout(this);
-        teamsRow.setOrientation(LinearLayout.HORIZONTAL);
-
-        teamsRow.addView(
-                buildTeamBugColumn("away", game.awayName, game.awayScore, game.awayTimeouts,
-                        game.parseAwayColor(), game.awayLogoUrl, lvl.timeoutsPerHalf, false),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        teamsRow.addView(spaceH(14));
-
-        teamsRow.addView(
-                buildTeamBugColumn("home", game.homeName, game.homeScore, game.homeTimeouts,
-                        game.parseHomeColor(), game.homeLogoUrl, lvl.timeoutsPerHalf, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        bug.addView(teamsRow);
+        bug.addView(lowerThird);
         return bug;
     }
 
@@ -4032,68 +4076,51 @@ public class MainActivity extends Activity {
             final int maxTimeouts,
             boolean alignRight) {
         boolean isHighlighted = side.equals(scoringTargetSide);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(alignRight ? Gravity.END : Gravity.START);
-        col.setPadding(dp(14), dp(13), dp(14), dp(13));
-        col.setBackground(UiTheme.roundedShape(
-                this,
-                UiTheme.withAlpha(teamColor, isHighlighted ? 82 : 30),
-                24f,
-                UiTheme.withAlpha(teamColor, isHighlighted ? 245 : 92),
-                isHighlighted ? 2.4f : 1.1f));
+        boolean hasBall = side.equals(game.possession);
 
-        col.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (!side.equals(scoringTargetSide)) {
-                    scoringTargetSide = side;
-                    soundEngine.triggerTick();
-                    renderAllChromeAndContent();
-                }
-            }
-        });
-        UiTheme.attachSpringPress(col);
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setBackgroundColor(UiTheme.withAlpha(teamColor, isHighlighted ? 78 : 42));
 
-        // Top row: Broadcast Team Shield Crest + Role/Possession Chip
-        LinearLayout crestRow = new LinearLayout(this);
-        crestRow.setOrientation(LinearLayout.HORIZONTAL);
-        crestRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout wingRow = new LinearLayout(this);
+        wingRow.setOrientation(LinearLayout.HORIZONTAL);
+        wingRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        // Bold 6dp Pure Team-Color Vertical Broadcast Edge Bar
+        View edgeBar = new View(this);
+        edgeBar.setBackgroundColor(0xFF000000 | (teamColor & 0x00FFFFFF));
+        LinearLayout.LayoutParams edgeLp = new LinearLayout.LayoutParams(
+                dp(6), ViewGroup.LayoutParams.MATCH_PARENT);
+
+        // Inner horizontal content: [Team Meta | Giant Tabular Score] (mirrored for Home)
+        LinearLayout contentRow = new LinearLayout(this);
+        contentRow.setOrientation(LinearLayout.HORIZONTAL);
+        contentRow.setGravity(Gravity.CENTER_VERTICAL);
+        contentRow.setPadding(dp(10), dp(10), dp(10), dp(10));
+
+        LinearLayout metaCol = new LinearLayout(this);
+        metaCol.setOrientation(LinearLayout.VERTICAL);
+        metaCol.setGravity(alignRight ? Gravity.END : Gravity.START);
+
+        LinearLayout topIdentity = new LinearLayout(this);
+        topIdentity.setOrientation(LinearLayout.HORIZONTAL);
+        topIdentity.setGravity(Gravity.CENTER_VERTICAL);
 
         ProStudioUi.TeamCrestView crest = new ProStudioUi.TeamCrestView(this);
         crest.bindTeam(teamName, teamColor, logoUrl, isHighlighted);
-        LinearLayout.LayoutParams crestLp = new LinearLayout.LayoutParams(dp(38), dp(38));
+        LinearLayout.LayoutParams crestLp = new LinearLayout.LayoutParams(dp(34), dp(34));
 
-        boolean hasBall = side.equals(game.possession);
-        String roleText;
-        if (hasBall && isHighlighted) {
-            roleText = "● " + side.toUpperCase(Locale.US) + " BALL";
-        } else if (hasBall) {
-            roleText = "● BALL";
-        } else if (isHighlighted) {
-            roleText = "ACTIVE";
-        } else {
-            roleText = side.toUpperCase(Locale.US);
-        }
+        LinearLayout nameStack = new LinearLayout(this);
+        nameStack.setOrientation(LinearLayout.VERTICAL);
+        nameStack.setGravity(alignRight ? Gravity.END : Gravity.START);
 
-        TextView roleChip = makeText(
-                roleText,
-                10f,
-                (hasBall || isHighlighted) ? theme.bugLedGold : theme.bugMuted,
+        TextView rolePossTv = makeText(
+                hasBall ? (side.toUpperCase(Locale.US) + " • BALL") : side.toUpperCase(Locale.US),
+                9.2f,
+                hasBall ? GOLD_BANNER_BG : 0xFFCBD5E1,
                 true);
-        ProStudioUi.applyMicroLabel(roleChip);
-        roleChip.setPadding(dp(9), dp(4), dp(9), dp(4));
-        roleChip.setBackground(UiTheme.roundedShape(
-                this,
-                hasBall ? 0x36FCC934 : (isHighlighted ? UiTheme.withAlpha(teamColor, 110) : theme.bugPillBg),
-                999f,
-                0,
-                0f));
-        if (hasBall) {
-            ProStudioUi.attachStartIcon(
-                    this, roleChip, ProStudioUi.ICON_FOOTBALL, theme.bugLedGold, 12f, 4f);
-        }
-        roleChip.setOnClickListener(new View.OnClickListener() {
+        ProStudioUi.applyMicroLabel(rolePossTv);
+        rolePossTv.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 pushUndo();
@@ -4107,49 +4134,39 @@ public class MainActivity extends Activity {
                 renderAllChromeAndContent();
             }
         });
+        nameStack.addView(rolePossTv);
+
+        TextView nameTv = makeText(teamName.toUpperCase(Locale.US), 15.5f, Color.WHITE, true);
+        ProStudioUi.applyTabularDisplay(nameTv, 0.02f);
+        nameTv.setSingleLine(true);
+        nameTv.setEllipsize(TextUtils.TruncateAt.END);
+        nameStack.addView(nameTv);
 
         if (alignRight) {
-            crestRow.addView(roleChip);
-            crestLp.leftMargin = dp(8);
-            crestRow.addView(crest, crestLp);
+            topIdentity.addView(nameStack, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            crestLp.leftMargin = dp(7);
+            topIdentity.addView(crest, crestLp);
         } else {
-            crestLp.rightMargin = dp(8);
-            crestRow.addView(crest, crestLp);
-            crestRow.addView(roleChip);
+            crestLp.rightMargin = dp(7);
+            topIdentity.addView(crest, crestLp);
+            topIdentity.addView(nameStack, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
-        col.addView(crestRow);
-        col.addView(spaceV(7));
+        metaCol.addView(topIdentity);
+        metaCol.addView(spaceV(5));
 
-        TextView nameTv = makeText(teamName.toUpperCase(Locale.US), 19f, theme.bugText, true);
-        ProStudioUi.applyTabularDisplay(nameTv, 0.02f);
-        nameTv.setMaxLines(1);
-        nameTv.setEllipsize(TextUtils.TruncateAt.END);
-        col.addView(nameTv);
-
-        TextView scoreTv = makeText(String.valueOf(score), 50f, theme.bugText, true);
-        ProStudioUi.applyTabularDisplay(scoreTv, -0.02f);
-        col.addView(scoreTv);
-
-        if ("away".equals(side) && score != lastRenderedAwayScore) {
-            if (score > lastRenderedAwayScore) UiTheme.pulseScoreView(scoreTv);
-            lastRenderedAwayScore = score;
-        } else if ("home".equals(side) && score != lastRenderedHomeScore) {
-            if (score > lastRenderedHomeScore) UiTheme.pulseScoreView(scoreTv);
-            lastRenderedHomeScore = score;
-        }
-
-        col.addView(spaceV(4));
-
-        // Timeouts row
-        LinearLayout toRow = new LinearLayout(this);
-        toRow.setOrientation(LinearLayout.HORIZONTAL);
-        toRow.setGravity(Gravity.CENTER_VERTICAL);
+        // Compact Broadcast Timeout Dash Strip
         StringBuilder dots = new StringBuilder("TO ");
         int totalDots = Math.max(maxTimeouts, timeouts);
         for (int i = 0; i < totalDots; i++) {
-            dots.append(i < timeouts ? "●" : "○");
+            dots.append(i < timeouts ? "▬" : "▭");
         }
-        TextView toBtn = makeBugChip(dots.toString(), theme.bugPillBg, theme.bugLedGold, new View.OnClickListener() {
+        TextView toBtn = makeText(dots.toString(), 9.8f, theme.bugLedGold, true);
+        ProStudioUi.applyTabularSans(toBtn, 0.04f);
+        toBtn.setPadding(dp(7), dp(2), dp(7), dp(2));
+        toBtn.setBackground(UiTheme.roundedShape(this, 0x6605080D, 6f, 0x22FFFFFF, 1f));
+        toBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 pushUndo();
@@ -4164,10 +4181,57 @@ public class MainActivity extends Activity {
                 renderCurrentTab();
             }
         });
-        toRow.addView(toBtn);
-        col.addView(toRow);
+        metaCol.addView(toBtn);
 
-        return col;
+        TextView scoreTv = makeText(String.valueOf(score), 42f, Color.WHITE, true);
+        ProStudioUi.applyTabularDisplay(scoreTv, -0.02f);
+
+        if ("away".equals(side) && score != lastRenderedAwayScore) {
+            if (score > lastRenderedAwayScore) UiTheme.pulseScoreView(scoreTv);
+            lastRenderedAwayScore = score;
+        } else if ("home".equals(side) && score != lastRenderedHomeScore) {
+            if (score > lastRenderedHomeScore) UiTheme.pulseScoreView(scoreTv);
+            lastRenderedHomeScore = score;
+        }
+
+        if (alignRight) {
+            contentRow.addView(scoreTv);
+            contentRow.addView(spaceH(8));
+            contentRow.addView(metaCol, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            wingRow.addView(contentRow, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            wingRow.addView(edgeBar, edgeLp);
+        } else {
+            wingRow.addView(edgeBar, edgeLp);
+            contentRow.addView(metaCol, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            contentRow.addView(spaceH(8));
+            contentRow.addView(scoreTv);
+            wingRow.addView(contentRow, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+
+        outer.addView(wingRow);
+
+        // Clean 3dp Gold Broadcast Active Indicator Bar on Highlighted Team
+        View activeBar = new View(this);
+        activeBar.setBackgroundColor(isHighlighted ? GOLD_BANNER_BG : Color.TRANSPARENT);
+        outer.addView(activeBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
+
+        outer.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!side.equals(scoringTargetSide)) {
+                    scoringTargetSide = side;
+                    soundEngine.triggerTick();
+                    renderAllChromeAndContent();
+                }
+            }
+        });
+        UiTheme.attachSpringPress(outer);
+        return outer;
     }
 
     private View buildOvertimeCard(FootballRulesEngine.LevelSpec lvl) {
@@ -4504,22 +4568,43 @@ public class MainActivity extends Activity {
             card.addView(spaceV(10));
         }
 
-        // Clean 0-Pt Highlight Chip Strip (no text caption header)
-        HorizontalScrollView hlScroll = new HorizontalScrollView(this);
-        hlScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout hlRow = new LinearLayout(this);
-        hlRow.setOrientation(LinearLayout.HORIZONTAL);
-        for (final String hl : lvl.highlights) {
-            hlRow.addView(makeTopChip(hl, theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    recordScoringOrHighlightPlay(scoringTargetSide, 0, hl, false);
-                }
-            }));
-            hlRow.addView(spaceH(7));
+        // Collapsible 0-Pt Big Play Highlight Strip (Sack, INT, TFL)
+        LinearLayout hlToggleRow = new LinearLayout(this);
+        hlToggleRow.setOrientation(LinearLayout.HORIZONTAL);
+        hlToggleRow.setGravity(Gravity.CENTER_VERTICAL);
+        hlToggleRow.setPadding(dp(10), dp(7), dp(10), dp(7));
+        hlToggleRow.setBackground(UiTheme.roundedShape(this, theme.glassTileBg, 10f, theme.glassRimStroke, 1f));
+        hlToggleRow.addView(makeText("Log Big Play Highlight (Sack, INT, TFL)", 11.8f, theme.textSecondary, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        hlToggleRow.addView(makeText(scoreboardHighlightsExpanded ? "▴" : "▾", 13f, theme.textSecondary, true));
+        hlToggleRow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                scoreboardHighlightsExpanded = !scoreboardHighlightsExpanded;
+                soundEngine.triggerTick();
+                renderCurrentTab();
+            }
+        });
+        card.addView(hlToggleRow);
+
+        if (scoreboardHighlightsExpanded) {
+            card.addView(spaceV(8));
+            HorizontalScrollView hlScroll = new HorizontalScrollView(this);
+            hlScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout hlRow = new LinearLayout(this);
+            hlRow.setOrientation(LinearLayout.HORIZONTAL);
+            for (final String hl : lvl.highlights) {
+                hlRow.addView(makeTopChip(hl, theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        recordScoringOrHighlightPlay(scoringTargetSide, 0, hl, false);
+                    }
+                }));
+                hlRow.addView(spaceH(7));
+            }
+            hlScroll.addView(hlRow);
+            card.addView(hlScroll);
         }
-        hlScroll.addView(hlRow);
-        card.addView(hlScroll);
 
         return card;
     }
@@ -4529,19 +4614,19 @@ public class MainActivity extends Activity {
         LinearLayout btn = new LinearLayout(this);
         btn.setOrientation(LinearLayout.HORIZONTAL);
         btn.setGravity(Gravity.CENTER);
-        btn.setMinimumHeight(dp(40));
-        btn.setPadding(dp(10), dp(6), dp(10), dp(6));
+        btn.setMinimumHeight(dp(38));
+        btn.setPadding(dp(10), dp(5), dp(10), dp(5));
         if (active) {
-            btn.setBackground(UiTheme.roundedShape(this, theme.primary, 999f, theme.glassRimStroke, 1f));
+            btn.setBackground(UiTheme.roundedShape(this, theme.primary, 10f, theme.glassRimStroke, 1f));
         }
 
         ProStudioUi.TeamCrestView crest = new ProStudioUi.TeamCrestView(this);
         crest.bindTeam(label, teamColor, logoUrl, active);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(22), dp(22));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(20), dp(20));
         clp.rightMargin = dp(6);
         btn.addView(crest, clp);
 
-        TextView tv = makeText(label, 13f, active ? theme.onPrimary : theme.textSecondary, true);
+        TextView tv = makeText(label, 12.8f, active ? theme.onPrimary : theme.textSecondary, true);
         tv.setMaxLines(1);
         tv.setEllipsize(TextUtils.TruncateAt.END);
         btn.addView(tv);
@@ -4573,55 +4658,56 @@ public class MainActivity extends Activity {
         }
 
         LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.HORIZONTAL);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
         if (play.isTD) {
-            tile.setOrientation(LinearLayout.HORIZONTAL);
-            tile.setGravity(Gravity.BOTTOM);
-            tile.setMinimumHeight(dp(116));
-            tile.setPadding(dp(18), dp(16), dp(18), dp(16));
+            tile.setMinimumHeight(dp(66));
+            tile.setPadding(dp(14), dp(10), dp(14), dp(10));
             tile.setBackground(ProStudioUi.createPhotographicCardDrawable(
                     this,
                     photoRes,
                     getHighlightedTeamColor(),
                     0xFF071019,
-                    24f,
-                    124));
+                    14f,
+                    134));
 
-            LinearLayout leftCol = new LinearLayout(this);
-            leftCol.setOrientation(LinearLayout.VERTICAL);
-            TextView tvKick = makeText("ENDZONE SCORE", 9.5f, GOLD_BANNER_BG, true);
-            ProStudioUi.applyMicroLabel(tvKick);
-            leftCol.addView(tvKick);
-            TextView tvLbl = makeText(play.label.toUpperCase(Locale.US), 19f, Color.WHITE, true);
-            ProStudioUi.applyTabularDisplay(tvLbl, 0.03f);
-            leftCol.addView(tvLbl);
-            tile.addView(leftCol, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            TextView ptsTv = makeText("+" + play.points, 36f, GOLD_BANNER_BG, true);
-            ProStudioUi.applyTabularDisplay(ptsTv, -0.02f);
+            TextView ptsTv = makeText("+" + play.points, 24f, 0xFF090C11, true);
+            ProStudioUi.applyTabularDisplay(ptsTv, -0.01f);
+            ptsTv.setGravity(Gravity.CENTER);
+            ptsTv.setPadding(dp(10), dp(3), dp(10), dp(3));
+            ptsTv.setBackground(UiTheme.roundedShape(this, GOLD_BANNER_BG, 8f, 0, 0f));
             tile.addView(ptsTv);
+            tile.addView(spaceH(12));
+
+            TextView tvLbl = makeText(play.label.toUpperCase(Locale.US), 19f, Color.WHITE, true);
+            ProStudioUi.applyTabularDisplay(tvLbl, 0.04f);
+            tile.addView(tvLbl, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         } else {
-            tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setGravity(Gravity.BOTTOM);
-            tile.setMinimumHeight(dp(96));
-            tile.setPadding(dp(15), dp(13), dp(15), dp(13));
+            tile.setMinimumHeight(dp(54));
+            tile.setPadding(dp(11), dp(8), dp(11), dp(8));
             tile.setBackground(ProStudioUi.createPhotographicCardDrawable(
                     this,
                     photoRes,
                     getHighlightedTeamColor(),
                     0xFF060E18,
-                    22f,
-                    136));
+                    12f,
+                    148));
 
-            TextView ptsTv = makeText("+" + play.points, 27f, Color.WHITE, true);
+            TextView ptsTv = makeText("+" + play.points, 19f, GOLD_BANNER_BG, true);
             ProStudioUi.applyTabularDisplay(ptsTv, -0.01f);
+            ptsTv.setGravity(Gravity.CENTER);
+            ptsTv.setPadding(dp(8), dp(2), dp(8), dp(2));
+            ptsTv.setBackground(UiTheme.roundedShape(this, 0x66000000, 6f, 0x22FFFFFF, 1f));
             tile.addView(ptsTv);
-            tile.addView(spaceV(2));
-            TextView tvLbl = makeText(play.label.toUpperCase(Locale.US), 13.5f, GOLD_BANNER_BG, true);
-            ProStudioUi.applyTabularDisplay(tvLbl, 0.02f);
+            tile.addView(spaceH(9));
+
+            TextView tvLbl = makeText(play.label.toUpperCase(Locale.US), 13.5f, Color.WHITE, true);
+            ProStudioUi.applyTabularDisplay(tvLbl, 0.03f);
             tvLbl.setMaxLines(1);
             tvLbl.setEllipsize(TextUtils.TruncateAt.END);
-            tile.addView(tvLbl);
+            tile.addView(tvLbl, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
 
         tile.setOnClickListener(new View.OnClickListener() {
@@ -5492,22 +5578,20 @@ public class MainActivity extends Activity {
         LinearLayout heroChips = new LinearLayout(this);
         heroChips.setOrientation(LinearLayout.HORIZONTAL);
 
-        TextView btnCombine = makeTopChip("40-Yd Combine", GOLD_BANNER_BG, GOLD_BANNER_FG,
+        heroChips.addView(makeTopChip("NFL & NCAA Rosters", GOLD_BANNER_BG, GOLD_BANNER_FG,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        showCombineLabSheet();
+                        showRosterDirectorySheet();
                     }
-                });
-        ProStudioUi.attachStartIcon(this, btnCombine, ProStudioUi.ICON_STOPWATCH, GOLD_BANNER_FG, 14f, 5f);
-        heroChips.addView(btnCombine);
+                }));
         heroChips.addView(spaceH(6));
 
-        heroChips.addView(makeTopChip("Motion Play", 0xD8111B27, Color.WHITE,
+        heroChips.addView(makeTopChip("BAYFL Youth Clubs", 0xD8111B27, Color.WHITE,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        Wave8ProEcosystemSuite.showAnimatedPlaybookSheet(MainActivity.this, theme);
+                        showBayflYouthHubSheet();
                     }
                 }));
         heroChips.addView(spaceH(6));
@@ -5521,134 +5605,140 @@ public class MainActivity extends Activity {
                 });
         ProStudioUi.attachStartIcon(this, btnDepth, ProStudioUi.ICON_FORMATION, GOLD_BANNER_BG, 14f, 5f);
         heroChips.addView(btnDepth);
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("Film Room", GOLD_BANNER_BG, GOLD_BANNER_FG,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Wave12FlagshipSuite.showFilmRoomTelestratorSheet(
-                                MainActivity.this, theme, game);
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("2D Spray & Gaps", GOLD_BANNER_BG, GOLD_BANNER_FG,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Wave12FlagshipSuite.showNextGenSprayAndRunGapSheet(
-                                MainActivity.this, theme, game);
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("Coverage Board", GOLD_BANNER_BG, GOLD_BANNER_FG,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Wave13V5MajorSuite.showDefensiveCoverageBoardSheet(
-                                MainActivity.this, theme, game);
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("Call Sheet", GOLD_BANNER_BG, GOLD_BANNER_FG,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Wave13V5MajorSuite.showCoordinatorCallSheetDialog(
-                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("Special Teams Lab", 0xD8111B27, GOLD_BANNER_BG,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Wave13V5MajorSuite.showSpecialTeamsLabSheet(
-                                MainActivity.this, theme, game);
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("2027 Offseason Log", 0xD8111B27, Color.WHITE,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Wave10Season2027Suite.showOffseasonProgressionSheet(
-                                MainActivity.this, theme, dbHelper.listFamilyPlayers(), 0.0);
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("Practice Horn", 0xD8111B27, Color.WHITE,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Wave10Season2027Suite.showPracticeScriptTimerSheet(
-                                MainActivity.this, theme, soundEngine);
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("Gear & Forms", 0xD8111B27, Color.WHITE,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Wave9UtilitySuite.showEquipmentAndPaperworkVaultSheet(
-                                MainActivity.this, theme, dbHelper.listFamilyPlayers());
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("Safety Log", 0xD8111B27, Color.WHITE,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Wave9UtilitySuite.showSidelineInjuryAndEmergencySheet(
-                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        TextView btnCards = makeTopChip("Foil Cards", 0xD8111B27, Color.WHITE,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showHolographicTradingCardSheet(null);
-                    }
-                });
-        ProStudioUi.attachStartIcon(this, btnCards, ProStudioUi.ICON_CARD, GOLD_BANNER_BG, 14f, 5f);
-        heroChips.addView(btnCards);
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("BAYFL Clubs", 0xD8111B27, Color.WHITE,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showBayflYouthHubSheet();
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("NFL & NCAA", 0xD8111B27, Color.WHITE,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showRosterDirectorySheet();
-                    }
-                }));
         heroScroll.addView(heroChips);
 
         contentColumn.addView(ProStudioUi.buildPhotographicHeroCard(
                 this,
                 R.drawable.bg_helmet_turf,
                 theme.primary,
-                "ROSTER  •  COMBINE  •  SCOUT  •  MOTION",
-                "ATHLETES & DEPTH CHART",
+                "TEAM ROSTERS  •  NFL & NCAA  •  YOUTH CLUBS",
+                "ROSTERS & LINEUPS",
                 heroScroll));
+        contentColumn.addView(spaceV(10));
+
+        // Progressive Drawer: 12 Coaching, Film & Combine Tools
+        LinearLayout subtoolsCard = makeGlassCard(theme.glassCardBg);
+        subtoolsCard.setPadding(dp(14), dp(10), dp(14), dp(10));
+        LinearLayout stHdr = new LinearLayout(this);
+        stHdr.setOrientation(LinearLayout.HORIZONTAL);
+        stHdr.setGravity(Gravity.CENTER_VERTICAL);
+        stHdr.addView(makeText("Coaching, Film & Combine Tools (12)", 12.5f, theme.textSecondary, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        stHdr.addView(makeText(rosterToolsExpanded ? "▴" : "▾", 14f, theme.textSecondary, true));
+        stHdr.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                rosterToolsExpanded = !rosterToolsExpanded;
+                soundEngine.triggerTick();
+                renderCurrentTab();
+            }
+        });
+        subtoolsCard.addView(stHdr);
+
+        if (rosterToolsExpanded) {
+            subtoolsCard.addView(spaceV(10));
+            HorizontalScrollView tScroll1 = new HorizontalScrollView(this);
+            tScroll1.setHorizontalScrollBarEnabled(false);
+            LinearLayout r1 = new LinearLayout(this);
+            r1.setOrientation(LinearLayout.HORIZONTAL);
+            r1.addView(makeTopChip("Film Room", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave12FlagshipSuite.showFilmRoomTelestratorSheet(MainActivity.this, theme, game);
+                }
+            }));
+            r1.addView(spaceH(6));
+            r1.addView(makeTopChip("2D Spray & Gaps", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave12FlagshipSuite.showNextGenSprayAndRunGapSheet(MainActivity.this, theme, game);
+                }
+            }));
+            r1.addView(spaceH(6));
+            r1.addView(makeTopChip("Coverage Board", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave13V5MajorSuite.showDefensiveCoverageBoardSheet(MainActivity.this, theme, game);
+                }
+            }));
+            r1.addView(spaceH(6));
+            r1.addView(makeTopChip("Call Sheet", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave13V5MajorSuite.showCoordinatorCallSheetDialog(
+                            MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+                }
+            }));
+            r1.addView(spaceH(6));
+            r1.addView(makeTopChip("Motion Playbook", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave8ProEcosystemSuite.showAnimatedPlaybookSheet(MainActivity.this, theme);
+                }
+            }));
+            r1.addView(spaceH(6));
+            r1.addView(makeTopChip("Special Teams", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave13V5MajorSuite.showSpecialTeamsLabSheet(MainActivity.this, theme, game);
+                }
+            }));
+            tScroll1.addView(r1);
+            subtoolsCard.addView(tScroll1);
+            subtoolsCard.addView(spaceV(6));
+
+            HorizontalScrollView tScroll2 = new HorizontalScrollView(this);
+            tScroll2.setHorizontalScrollBarEnabled(false);
+            LinearLayout r2 = new LinearLayout(this);
+            r2.setOrientation(LinearLayout.HORIZONTAL);
+            r2.addView(makeTopChip("40-Yd Combine", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showCombineLabSheet();
+                }
+            }));
+            r2.addView(spaceH(6));
+            r2.addView(makeTopChip("Offseason Log", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave10Season2027Suite.showOffseasonProgressionSheet(
+                            MainActivity.this, theme, dbHelper.listFamilyPlayers(), 0.0);
+                }
+            }));
+            r2.addView(spaceH(6));
+            r2.addView(makeTopChip("Practice Horn", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave10Season2027Suite.showPracticeScriptTimerSheet(MainActivity.this, theme, soundEngine);
+                }
+            }));
+            r2.addView(spaceH(6));
+            r2.addView(makeTopChip("Gear & Forms", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave9UtilitySuite.showEquipmentAndPaperworkVaultSheet(
+                            MainActivity.this, theme, dbHelper.listFamilyPlayers());
+                }
+            }));
+            r2.addView(spaceH(6));
+            r2.addView(makeTopChip("Safety Log", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave9UtilitySuite.showSidelineInjuryAndEmergencySheet(
+                            MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+                }
+            }));
+            r2.addView(spaceH(6));
+            r2.addView(makeTopChip("Player Cards", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showHolographicTradingCardSheet(null);
+                }
+            }));
+            tScroll2.addView(r2);
+            subtoolsCard.addView(tScroll2);
+        }
+        contentColumn.addView(subtoolsCard);
         contentColumn.addView(spaceV(12));
 
         List<GameState.RosterPlayer> players = dbHelper.listFamilyPlayers();
@@ -5836,79 +5926,30 @@ public class MainActivity extends Activity {
         LinearLayout heroChips = new LinearLayout(this);
         heroChips.setOrientation(LinearLayout.HORIZONTAL);
 
-        TextView btnVault = makeTopChip("Backup Vault", GOLD_BANNER_BG, GOLD_BANNER_FG,
+        heroChips.addView(makeTopChip("Schedule", GOLD_BANNER_BG, GOLD_BANNER_FG,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        showSeasonBackupVaultSheet();
-                    }
-                });
-        ProStudioUi.attachStartIcon(this, btnVault, ProStudioUi.ICON_VAULT, GOLD_BANNER_FG, 14f, 5f);
-        heroChips.addView(btnVault);
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("Google Dreambeans", GOLD_BANNER_BG, GOLD_BANNER_FG,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openDreambeansBridgeSheet(false);
+                        showSeasonScheduleAndDutiesSheet();
                     }
                 }));
         heroChips.addView(spaceH(6));
 
-        heroChips.addView(makeTopChip("Press-Box Stat Crew", GOLD_BANNER_BG, GOLD_BANNER_FG,
+        heroChips.addView(makeTopChip("Playoff Bracket", 0xD8111B27, Color.WHITE,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        Wave13V5MajorSuite.showPressBoxStatCrewSheet(
-                                MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+                        showPlayoffBracketSheet();
                     }
                 }));
         heroChips.addView(spaceH(6));
 
-        heroChips.addView(makeTopChip("Tourney Director", GOLD_BANNER_BG, GOLD_BANNER_FG,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openWave12TournamentDirector();
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("2027 Rollover", 0xD8111B27, Color.WHITE,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openWave10SeasonRolloverWizard();
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("Volunteer Crew", 0xD8111B27, Color.WHITE,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        Wave10Season2027Suite.showVolunteerDutySheet(
-                                MainActivity.this, theme, game);
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("Export .CSV", 0xD8111B27, GOLD_BANNER_BG,
+        heroChips.addView(makeTopChip("Export .CSV", 0xD8111B27, Color.WHITE,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         Wave9UtilitySuite.showCsvExporterSheet(
                                 MainActivity.this, theme, game, dbHelper.listSavedGames());
-                    }
-                }));
-        heroChips.addView(spaceH(6));
-
-        heroChips.addView(makeTopChip("Gazette", 0xD8111B27, Color.WHITE,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showGazetteAndAwardsSheet();
                     }
                 }));
         heroScroll.addView(heroChips);
@@ -5917,53 +5958,97 @@ public class MainActivity extends Activity {
                 this,
                 R.drawable.bg_stadium_aerial,
                 theme.primary,
-                "STANDINGS  •  ARCHIVE  •  VAULT",
-                "SEASON HUB",
+                "SAVED GAMES  •  SCHEDULE  •  BRACKETS",
+                "SEASON & STANDINGS",
                 heroScroll));
         contentColumn.addView(spaceV(10));
 
-        // 3-Card Photographic Studio Showcase: 9:16 STORY | SCHEDULE | BRACKET
-        LinearLayout showcaseRow = new LinearLayout(this);
-        showcaseRow.setOrientation(LinearLayout.HORIZONTAL);
-        showcaseRow.addView(
-                makePhotoQuickLaunchMiniCard(
-                        R.drawable.bg_td_pylon,
-                        "REEL",
-                        "9:16 STORY",
-                        new View.OnClickListener() {
-                            @Override
-                            public void onClick(View v) {
-                                showGameStoryReelGeneratorSheet();
-                            }
-                        }),
+        // Progressive Drawer: Season, Media & League Tools
+        LinearLayout seasonToolsCard = makeGlassCard(theme.glassCardBg);
+        seasonToolsCard.setPadding(dp(14), dp(10), dp(14), dp(10));
+        LinearLayout stHdr = new LinearLayout(this);
+        stHdr.setOrientation(LinearLayout.HORIZONTAL);
+        stHdr.setGravity(Gravity.CENTER_VERTICAL);
+        stHdr.addView(makeText("More Season, Media & League Tools", 12.5f, theme.textSecondary, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        showcaseRow.addView(spaceH(8));
-        showcaseRow.addView(
-                makePhotoQuickLaunchMiniCard(
-                        R.drawable.bg_football_macro,
-                        "CALENDAR",
-                        "SCHEDULE",
-                        new View.OnClickListener() {
-                            @Override
-                            public void onClick(View v) {
-                                showSeasonScheduleAndDutiesSheet();
-                            }
-                        }),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        showcaseRow.addView(spaceH(8));
-        showcaseRow.addView(
-                makePhotoQuickLaunchMiniCard(
-                        R.drawable.bg_fg_uprights,
-                        "PLAYOFFS",
-                        "BRACKET",
-                        new View.OnClickListener() {
-                            @Override
-                            public void onClick(View v) {
-                                showPlayoffBracketSheet();
-                            }
-                        }),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        contentColumn.addView(showcaseRow);
+        stHdr.addView(makeText(seasonToolsExpanded ? "▴" : "▾", 14f, theme.textSecondary, true));
+        stHdr.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                seasonToolsExpanded = !seasonToolsExpanded;
+                soundEngine.triggerTick();
+                renderCurrentTab();
+            }
+        });
+        seasonToolsCard.addView(stHdr);
+
+        if (seasonToolsExpanded) {
+            seasonToolsCard.addView(spaceV(10));
+            HorizontalScrollView sScroll = new HorizontalScrollView(this);
+            sScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout sRow = new LinearLayout(this);
+            sRow.setOrientation(LinearLayout.HORIZONTAL);
+
+            sRow.addView(makeTopChip("9:16 Game Story", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showGameStoryReelGeneratorSheet();
+                }
+            }));
+            sRow.addView(spaceH(6));
+            sRow.addView(makeTopChip("Press-Box Stats", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave13V5MajorSuite.showPressBoxStatCrewSheet(
+                            MainActivity.this, theme, game, dbHelper.listFamilyPlayers());
+                }
+            }));
+            sRow.addView(spaceH(6));
+            sRow.addView(makeTopChip("Tourney Director", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openWave12TournamentDirector();
+                }
+            }));
+            sRow.addView(spaceH(6));
+            sRow.addView(makeTopChip("Google Dreambeans", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openDreambeansBridgeSheet(false);
+                }
+            }));
+            sRow.addView(spaceH(6));
+            sRow.addView(makeTopChip("2027 Rollover", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openWave10SeasonRolloverWizard();
+                }
+            }));
+            sRow.addView(spaceH(6));
+            sRow.addView(makeTopChip("Volunteer Crew", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Wave10Season2027Suite.showVolunteerDutySheet(MainActivity.this, theme, game);
+                }
+            }));
+            sRow.addView(spaceH(6));
+            sRow.addView(makeTopChip("Gazette", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showGazetteAndAwardsSheet();
+                }
+            }));
+            sRow.addView(spaceH(6));
+            sRow.addView(makeTopChip("Backup Vault", theme.glassTileBg, theme.textPrimary, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showSeasonBackupVaultSheet();
+                }
+            }));
+            sScroll.addView(sRow);
+            seasonToolsCard.addView(sScroll);
+        }
+        contentColumn.addView(seasonToolsCard);
         contentColumn.addView(spaceV(12));
 
         if (!rollup.teamStandings.isEmpty() || !rollup.athleteLeaders.isEmpty()) {
@@ -7375,7 +7460,7 @@ public class MainActivity extends Activity {
     private void updateLiveClockViewsOnly() {
         if (tvClockReadout != null) {
             tvClockReadout.setText(GameState.formatClock(game.clockSeconds));
-            tvClockReadout.setTextColor(gameClockRunning ? theme.bugRunningGreen : theme.bugLedGold);
+            tvClockReadout.setTextColor(gameClockRunning ? theme.bugRunningGreen : Color.WHITE);
         }
         if (btnClockToggle != null) {
             btnClockToggle.setText(gameClockRunning ? "Pause Clock" : "Start Clock");

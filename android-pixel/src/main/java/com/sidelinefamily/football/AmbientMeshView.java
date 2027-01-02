@@ -20,15 +20,15 @@ public final class AmbientMeshView extends View {
     private final Paint homeOrbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bottomOrbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private int baseSurfaceColor = 0xFFF3F7F0;
-    private int awayColor = 0xFFC44D21;
-    private int homeColor = 0xFF1B5E3A;
+    private int baseSurfaceColor = 0xFFF2F4F8;
+    private int awayColor = 0xFFD50A0A;
+    private int homeColor = 0xFF0B4F9F;
     private float awayFocusRatio = 1.0f; // 1.0 = Away highlighted, 0.0 = Home highlighted
     private boolean isNight = false;
 
-    private int targetSurfaceColor = 0xFFF3F7F0;
-    private int targetAwayColor = 0xFFC44D21;
-    private int targetHomeColor = 0xFF1B5E3A;
+    private int targetSurfaceColor = 0xFFF2F4F8;
+    private int targetAwayColor = 0xFFD50A0A;
+    private int targetHomeColor = 0xFF0B4F9F;
     private float targetFocusRatio = 1.0f;
     private boolean initializedOnce = false;
 
@@ -120,45 +120,30 @@ public final class AmbientMeshView extends View {
 
         float r = awayFocusRatio;
         float invR = 1f - r;
-        int activeAlpha = isNight ? 98 : 74;
-        int passiveAlpha = isNight ? 28 : 20;
-        int bottomAlpha = isNight ? 64 : 46;
-        float maxDim = Math.max(w, h);
+        int activeAlpha = isNight ? 32 : 18;
+        int passiveAlpha = isNight ? 18 : 10;
+        float topRad = Math.max(w * 0.72f, h * 0.34f);
 
         int awayAlpha = Math.round(passiveAlpha + (activeAlpha - passiveAlpha) * r);
-        float awayX = w * (0.08f + 0.16f * r);
-        float awayRad = maxDim * (0.50f + 0.30f * r);
-
         awayOrbPaint.setShader(new RadialGradient(
-                awayX,
-                h * 0.09f,
-                awayRad,
+                w * 0.16f,
+                0f,
+                topRad,
                 new int[] {UiTheme.withAlpha(awayColor, awayAlpha), Color.TRANSPARENT},
                 null,
                 Shader.TileMode.CLAMP));
 
         int homeAlpha = Math.round(passiveAlpha + (activeAlpha - passiveAlpha) * invR);
-        float homeX = w * (0.92f - 0.16f * invR);
-        float homeRad = maxDim * (0.50f + 0.30f * invR);
-
         homeOrbPaint.setShader(new RadialGradient(
-                homeX,
-                h * 0.11f,
-                homeRad,
+                w * 0.84f,
+                0f,
+                topRad,
                 new int[] {UiTheme.withAlpha(homeColor, homeAlpha), Color.TRANSPARENT},
                 null,
                 Shader.TileMode.CLAMP));
 
-        int activeMix = UiTheme.blendColors(homeColor, awayColor, r);
-        int accentWash = UiTheme.blendColors(
-                activeMix, UiTheme.blendColors(awayColor, homeColor, r), 0.18f);
-        bottomOrbPaint.setShader(new RadialGradient(
-                w * 0.5f,
-                h * 0.92f,
-                maxDim * 0.88f,
-                new int[] {UiTheme.withAlpha(accentWash, bottomAlpha), Color.TRANSPARENT},
-                null,
-                Shader.TileMode.CLAMP));
+        bottomOrbPaint.setShader(null);
+        bottomOrbPaint.setColor(Color.TRANSPARENT);
     }
 
     @Override
@@ -167,6 +152,5 @@ public final class AmbientMeshView extends View {
         if (lastW <= 0 || lastH <= 0) return;
         canvas.drawRect(0, 0, lastW, lastH, awayOrbPaint);
         canvas.drawRect(0, 0, lastW, lastH, homeOrbPaint);
-        canvas.drawRect(0, 0, lastW, lastH, bottomOrbPaint);
     }
 }

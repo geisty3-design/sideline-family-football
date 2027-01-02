@@ -134,14 +134,14 @@ public final class GameState {
     public String status = "live"; // "live" | "halftime" | "final"
 
     public String awayName = "Tigers";
-    public String awayColorHex = "#C44D21";
+    public String awayColorHex = "#D50A0A";
     public String awayLogoUrl = "";
     public int awayScore = 0;
     public int awayTimeouts = 2;
     public final List<Integer> awayPeriodScores = new ArrayList<>();
 
     public String homeName = "Eagles";
-    public String homeColorHex = "#1B5E3A";
+    public String homeColorHex = "#0B4F9F";
     public String homeLogoUrl = "";
     public int homeScore = 0;
     public int homeTimeouts = 2;

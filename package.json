@@ -1,7 +1,7 @@
 {
   "name": "sideline-family-football",
-  "version": "10.0.5",
-  "description": "Sideline Family v10.0.5 (Wave 4 + Waves 11–14) — Youth Athlete Progress Cards & Parent Rules PNGs, QB Progression & RPO Read Lab, WR 0-9 Route-Tree & Passing Concept Atlas, O-Line Slide Protection & Run-Blocking Lab, RB/TE Hybrid Vision & YAContact Suite + V10 Multi-Device Sideline Mesh",
+  "version": "11.0.0",
+  "description": "Sideline Family v11.0.0 (ESPN / FOX Sports Broadcast Edition) — Ground-up Broadcast Network visual system, horizontal TV Scorebug, field-first Gamecast hierarchy, 1-thumb broadcast scoring deck, 19 official rulebooks & standalone Pixel / Watch 4 apps",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"

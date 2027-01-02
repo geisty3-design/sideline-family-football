@@ -758,63 +758,22 @@ public final class Wave7LiveHubSuite {
             LinearLayout heroPills = new LinearLayout(activity);
             heroPills.setOrientation(LinearLayout.HORIZONTAL);
 
-            String[][] secs = {
-                {"scores", "Live Scores"},
-                {"quadbox", "Quad-Box 4-Up"},
-                {"fantasy", "My Fantasy"},
-                {"playoffs", "Playoff Sim"},
-                {"standings", "Standings & Top 25"},
-                {"news", "News Wire"}
-            };
-            for (int i = 0; i < secs.length; i++) {
-                final String secKey = secs[i][0];
-                boolean sel = secKey.equals(activeSection);
-                TextView pill = makeChip(
-                        secs[i][1],
-                        sel ? GOLD_BG : 0xD8111B27,
-                        sel ? GOLD_FG : Color.WHITE);
-                pill.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        activeSection = secKey;
-                        callbacks.onRequestReRender();
-                    }
-                });
-                heroPills.addView(pill);
-                heroPills.addView(spaceH(6));
-            }
-
-            TextView btnBowls = makeChip("Bowls & Playoffs", GOLD_BG, GOLD_FG);
-            btnBowls.setOnClickListener(new View.OnClickListener() {
+            TextView btnRef = makeChip("Refresh Scores", GOLD_BG, GOLD_FG);
+            btnRef.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    Wave13V5MajorSuite.showPostseasonBowlCenterSheet(
-                            activity, theme, rosterClient);
+                    refreshAllAsync(true);
+                    Toast.makeText(activity, "Refreshing live NFL & NCAA feeds...", Toast.LENGTH_SHORT).show();
                 }
             });
-            heroPills.addView(btnBowls);
-            heroPills.addView(spaceH(6));
-
-            TextView btnCarAudio = makeChip("Car Audio", GOLD_BG, GOLD_FG);
-            btnCarAudio.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (activity instanceof MainActivity) {
-                        ((MainActivity) activity).openCarAudioMode();
-                    } else {
-                        Wave12FlagshipSuite.showCarAudioDriveHomeDialog(
-                                activity, theme, rosterClient, new StadiumPaAnnouncer(activity));
-                    }
-                }
-            });
-            heroPills.addView(btnCarAudio);
+            heroPills.addView(btnRef);
             heroPills.addView(spaceH(6));
 
             boolean alertsOn = Wave8ProEcosystemSuite.isMyTeamAlertsEnabled(activity);
             TextView btnAlerts = makeChip(
                     alertsOn ? "Alerts: ON" : "Alerts: OFF",
-                    alertsOn ? 0x3350E39A : 0xD8111B27,
-                    alertsOn ? 0xFF50E39A : Color.WHITE);
+                    alertsOn ? 0x334ADE80 : 0xD8111B27,
+                    alertsOn ? 0xFF4ADE80 : Color.WHITE);
             btnAlerts.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -829,24 +788,73 @@ public final class Wave7LiveHubSuite {
             heroPills.addView(btnAlerts);
             heroPills.addView(spaceH(6));
 
-            TextView btnRef = makeChip("Refresh", 0xD8111B27, GOLD_BG);
-            btnRef.setOnClickListener(new View.OnClickListener() {
+            TextView btnBowls = makeChip("Bowls", 0xD8111B27, Color.WHITE);
+            btnBowls.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    refreshAllAsync(true);
-                    Toast.makeText(activity, "Refreshing live NFL & NCAA feeds...", Toast.LENGTH_SHORT).show();
+                    Wave13V5MajorSuite.showPostseasonBowlCenterSheet(
+                            activity, theme, rosterClient);
                 }
             });
-            heroPills.addView(btnRef);
+            heroPills.addView(btnBowls);
+            heroPills.addView(spaceH(6));
+
+            TextView btnCarAudio = makeChip("Audio", 0xD8111B27, Color.WHITE);
+            btnCarAudio.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (activity instanceof MainActivity) {
+                        ((MainActivity) activity).openCarAudioMode();
+                    } else {
+                        Wave12FlagshipSuite.showCarAudioDriveHomeDialog(
+                                activity, theme, rosterClient, new StadiumPaAnnouncer(activity));
+                    }
+                }
+            });
+            heroPills.addView(btnCarAudio);
             heroScroll.addView(heroPills);
 
             contentColumn.addView(ProStudioUi.buildPhotographicHeroCard(
                     activity,
                     stadiumHeroResId,
                     theme.primary,
-                    "QUAD-BOX  •  FANTASY FPTS  •  PLAYOFF SIM  •  INJURIES",
-                    "GAMEDAY LIVE HUB",
+                    "NFL  •  NCAA D1–D3  •  TOP 25  •  REDZONE",
+                    "LIVE SCORES & STANDINGS",
                     heroScroll));
+            contentColumn.addView(spaceV(10));
+
+            HorizontalScrollView subnavScroll = new HorizontalScrollView(activity);
+            subnavScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout subnavPills = new LinearLayout(activity);
+            subnavPills.setOrientation(LinearLayout.HORIZONTAL);
+
+            String[][] secs = {
+                {"scores", "Scores"},
+                {"standings", "Standings & Top 25"},
+                {"quadbox", "Quad-Box"},
+                {"playoffs", "Playoff Picture"},
+                {"fantasy", "Fantasy"},
+                {"news", "News"}
+            };
+            for (int i = 0; i < secs.length; i++) {
+                final String secKey = secs[i][0];
+                boolean sel = secKey.equals(activeSection);
+                TextView pill = makeChip(
+                        secs[i][1],
+                        sel ? GOLD_BG : theme.glassCardBg,
+                        sel ? GOLD_FG : theme.textSecondary);
+                pill.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        activeSection = secKey;
+                        callbacks.onRequestReRender();
+                    }
+                });
+                subnavPills.addView(pill);
+                subnavPills.addView(spaceH(6));
+            }
+            subnavScroll.addView(subnavPills);
+            contentColumn.addView(subnavScroll);
             contentColumn.addView(spaceV(12));
 
             if ("quadbox".equals(activeSection)) {

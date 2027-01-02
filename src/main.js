@@ -440,12 +440,12 @@ function createFreshGameState(levelId = 'youth_flag') {
     status: 'live',
     isSharedWithFamily: false,
     awayName: 'Tigers',
-    awayColor: '#C44D21',
+    awayColor: '#D50A0A',
     awayScore: 0,
     awayTimeouts: lvl.timeoutsPerHalf,
     awayPeriodScores: Array(lvl.totalPeriods).fill(0),
     homeName: 'Eagles',
-    homeColor: '#1B5E3A',
+    homeColor: '#0B4F9F',
     homeScore: 0,
     homeTimeouts: lvl.timeoutsPerHalf,
     homePeriodScores: Array(lvl.totalPeriods).fill(0),
@@ -2678,12 +2678,12 @@ function applyHighlightedTeamPalette() {
   if (awayCard) {
     awayCard.classList.toggle('is-highlighted-team', activeSide === 'away');
     const tag = awayCard.querySelector('.team-role-tag');
-    if (tag) tag.textContent = activeSide === 'away' ? '★ AWAY • ACTIVE' : 'AWAY';
+    if (tag) tag.textContent = 'AWAY';
   }
   if (homeCard) {
     homeCard.classList.toggle('is-highlighted-team', activeSide === 'home');
     const tag = homeCard.querySelector('.team-role-tag');
-    if (tag) tag.textContent = activeSide === 'home' ? '★ HOME • ACTIVE' : 'HOME';
+    if (tag) tag.textContent = 'HOME';
   }
 }
 
@@ -2704,7 +2704,7 @@ function renderScorebug() {
       game.awayName,
       game.awayColor,
       game.awayLogoUrl || '',
-      38,
+      42,
       scoringTargetSide === 'away'
     );
   }
@@ -2714,7 +2714,7 @@ function renderScorebug() {
       game.homeName,
       game.homeColor,
       game.homeLogoUrl || '',
-      38,
+      42,
       scoringTargetSide === 'home'
     );
   }
@@ -4292,6 +4292,16 @@ function initEventListeners() {
     if (actionBtn && actionBtn.id !== 'btn-autopilot-toggle') {
       $('modal-toolbox')?.classList.add('hidden');
     }
+  });
+
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('details.broadcast-more-menu[open]').forEach((menuEl) => {
+      if (!menuEl.contains(e.target)) {
+        menuEl.removeAttribute('open');
+      } else if (e.target.closest('button') && !e.target.closest('#btn-sound-toggle, #btn-wakelock-toggle, #btn-theme-toggle, #btn-v10-split-toggle')) {
+        menuEl.removeAttribute('open');
+      }
+    });
   });
 
   // Android 18 Live Updates Status Capsule (tap to return to top of Live Scoreboard)
