@@ -336,6 +336,9 @@ import {
   toggleV10SplitCockpitMode,
   getV10MeshConfig,
 } from './wave31V10MultiDeviceMeshSuite.js';
+import { initWave32YouthAthleteDevSuite } from './wave32YouthAthleteDevSuite.js';
+import { initWave33QbAndWrPassingLabSuite } from './wave33QbAndWrPassingLabSuite.js';
+import { initWave34OlineAndRbTeLabSuite } from './wave34OlineAndRbTeLabSuite.js';
 
 let bleacherLiveAudioEnabled = false;
 let lastBleacherCommentarySeq = 0;
@@ -10592,6 +10595,16 @@ function initWave14V6MajorSuite() {
       }
     }
   );
+
+  const wave32To34Ctx = {
+    openModal: openOverachieverModal,
+    getGame: () => game,
+    getRoster: () => familyRoster,
+    showToast: notify,
+  };
+  initWave32YouthAthleteDevSuite(wave32To34Ctx);
+  initWave33QbAndWrPassingLabSuite(wave32To34Ctx);
+  initWave34OlineAndRbTeLabSuite(wave32To34Ctx);
 
   renderTop8FavoritesBar(openOverachieverModal, { onNotify: notify });
 

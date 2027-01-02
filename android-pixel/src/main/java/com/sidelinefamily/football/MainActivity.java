@@ -2102,6 +2102,14 @@ public class MainActivity extends Activity {
                 Wave14V6MajorSuite.showRefereeCrewSyncSheet(MainActivity.this, theme, game, soundEngine, buildV6PersonaCallbacks());
             }
         }));
+        tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_SHIELD, "Jersey & 50-79 Auditor", "Duplicates & eligible #s",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave32YouthAthleteDevSuite.showJerseyConflictAuditorDialog(
+                        MainActivity.this, game, dbHelper.listFamilyPlayers());
+            }
+        }));
         tiles.add(new StudioTileSpec("officiating", ProStudioUi.ICON_RULES, "Rulebook Atlas", "6 Org sections • 19 rules",
                 theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2468,6 +2476,76 @@ public class MainActivity extends Activity {
                 Wave30SpecialTeamsMasterySuite.showOnsideHandsChecklistSheet(MainActivity.this, theme);
             }
         }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FORMATION, "QB MOFC / MOFO Lab", "1-High vs 2-High & Box",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave33QbAndWrPassingLabSuite.showQbMofcTrainerDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_BOLT, "RPO Conflict-Key Sim", "Give / Pull / Bubble",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave33QbAndWrPassingLabSuite.showRpoKeySimulatorDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_CHECK, "Red-Zone QB Checklist", "Fade, Smash, Stick, Boot",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave33QbAndWrPassingLabSuite.showRedZoneChecklistDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FORMATION, "Passing Concept Anim", "Mesh, Flood, 4-Verts, Snag",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave33QbAndWrPassingLabSuite.showPassingConceptAnimatorDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_RADAR, "Scramble-Drill Guide", "Near down • Deep over",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave33QbAndWrPassingLabSuite.showScrambleDrillGuideDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_SHIELD, "O-Line Slide Board", "Half/Full/BOB/Max Pro",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave34OlineAndRbTeLabSuite.showOlPassProSlideDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FORMATION, "Run-Scheme Canvas", "IZ/OZ, Power, Counter GT",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave34OlineAndRbTeLabSuite.showOlRunSchemeDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_BOLT, "Blitz Pickup Mike-ID", "Declare point & Hot read",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave34OlineAndRbTeLabSuite.showBlitzPickupTrainerDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_SHIELD, "RB Pass-Pro Scan Lab", "Inside-out A->B->Edge",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave34OlineAndRbTeLabSuite.showRbPassProScanDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_FORMATION, "Tight End Y/H/F Atlas", "In-Line, Wing, Sniffer, Nub",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave34OlineAndRbTeLabSuite.showTeAlignmentDictionaryDialog(MainActivity.this);
+            }
+        }));
         tiles.add(new StudioTileSpec("coaching", ProStudioUi.ICON_TROPHY, "★ Pin Top-8 Tools", "Customize quick-launch",
                 GOLD_BANNER_BG, GOLD_BANNER_FG, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2486,6 +2564,87 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 Wave19PositionRecognitionSuite.showOLineTrenchWarfareSheet(MainActivity.this, theme, game, dbHelper);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_CHECK, "Position Mastery Passport", "Two-way OFF/DEF/ST 0/12",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave32YouthAthleteDevSuite.showPositionMasteryPassportDialog(
+                        MainActivity.this, dbHelper.listFamilyPlayers());
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_STOPWATCH, "QB Dropback Metronome", "1.25s / 1.80s / 2.30s",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave33QbAndWrPassingLabSuite.showQbDropbackMetronomeDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_RADAR, "QB 9-Zone Strike Chart", "High/Mid/Low accuracy",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave33QbAndWrPassingLabSuite.showQbNineZoneChartDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_FORMATION, "0-9 WR Route Tree", "Stem depth & break angle",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave33QbAndWrPassingLabSuite.showWrRouteTreeDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_BOLT, "WR Press-Release Drills", "Split, Speed, Diamond",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave33QbAndWrPassingLabSuite.showWrPressReleaseDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_FOOTBALL, "WR Target & YAC Ledger", "Share %, CIT, drops & CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave33QbAndWrPassingLabSuite.showWrTargetYacLedgerDialog(
+                        MainActivity.this, dbHelper.listFamilyPlayers());
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_CLOCK, "Silent-Count Snap Timer", "Visual strobe & cadence",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave34OlineAndRbTeLabSuite.showSilentCountCadenceDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_SHIELD, "O-Line Trench Efficiency", "Clean pocket %, climbs & CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave34OlineAndRbTeLabSuite.showOlUnitEfficiencyDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_FORMATION, "RB Bang/Bend/Bounce", "Cutback vision canvas",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave34OlineAndRbTeLabSuite.showRbBangBendBounceDialog(MainActivity.this);
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_FOOTBALL, "5-Point Ball-Security", "Fumble-free streak log",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave34OlineAndRbTeLabSuite.showBallSecurityCounterDialog(
+                        MainActivity.this, dbHelper.listFamilyPlayers());
+            }
+        }));
+        tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_TROPHY, "YAContact & Effort Log", "After-contact & broken tkls",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave34OlineAndRbTeLabSuite.showYardsAfterContactDialog(
+                        MainActivity.this, dbHelper.listFamilyPlayers());
             }
         }));
         tiles.add(new StudioTileSpec("positions", ProStudioUi.ICON_BOLT, "Explosive & Miss Leak", "15+ yd & tackle audit",
@@ -2676,6 +2835,30 @@ public class MainActivity extends Activity {
         }));
 
         // --- HUB 5: TEAM OPERATIONS, PARENTS & EQUIPMENT ---
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_CARD, "Player Progress Card", "1080x1350 parent PNG",
+                theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave32YouthAthleteDevSuite.showCoachProgressCardDialog(
+                        MainActivity.this, game, dbHelper.listFamilyPlayers());
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_TROPHY, "Captain Fairness Log", "Equal coin-toss turns",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave32YouthAthleteDevSuite.showCaptainFairnessDialog(
+                        MainActivity.this, game, dbHelper.listFamilyPlayers());
+            }
+        }));
+        tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_TROPHY, "Effort Sticker Board", "Practice decals & .CSV",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave32YouthAthleteDevSuite.showHelmetStickerBoardDialog(
+                        MainActivity.this, dbHelper.listFamilyPlayers());
+            }
+        }));
         tiles.add(new StudioTileSpec("teamops", ProStudioUi.ICON_SYNC, "Profile & Top-8 Sync", "Cross-device PIN bridge",
                 theme.primaryContainer, theme.onPrimaryContainer, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -3071,6 +3254,13 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 dlg.dismiss();
                 showBayflYouthHubSheet();
+            }
+        }));
+        tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_CARD, "Parent Rules One-Pager", "1080x1350 division PNG",
+                theme.glassCardBg, theme.textPrimary, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg.dismiss();
+                Wave32YouthAthleteDevSuite.showParentDivisionOnePagerDialog(MainActivity.this, game);
             }
         }));
         tiles.add(new StudioTileSpec("leagues", ProStudioUi.ICON_PLAYERS, "BAYFL Tweener Monitor", "Varsity/JV cap & 7-day",
